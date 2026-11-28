@@ -202,3 +202,6 @@ reasonix.toml
 docs-site/node_modules/
 docs-site/.vitepress/cache/
 docs-site/.vitepress/dist/
+
+# Win10 native runtime binaries (kept locally / fetched via checksum manifest)
+desktopApp/native/win-x64/*.dll

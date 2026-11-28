@@ -1,23 +1,23 @@
 package com.android.purebilibili.desktop
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.android.purebilibili.core.network.policy.GithubMirrorSettings
 import com.android.purebilibili.core.store.DEFAULT_PLAYBACK_SPEED_OPTIONS
+import com.android.purebilibili.desktop.player.DesktopPlayerHostScreen
+import com.android.purebilibili.desktop.player.DesktopPlayerSessionController
+import com.android.purebilibili.desktop.player.DesktopPlayerSmokeRunner
 import com.android.purebilibili.plugin.sdk.DesktopPluginPlatformContext
 import com.android.purebilibili.plugin.sdk.PluginPlatformContext
 
@@ -46,53 +46,53 @@ fun main(args: Array<String>) {
         return
     }
 
+    if ("--smoke-player" in args) {
+        DesktopPlayerSmokeRunner.run(storageConfig)
+        return
+    }
+
     application {
-        val windowState = rememberWindowState(width = 1120.dp, height = 720.dp)
-        Window(
-            onCloseRequest = ::exitApplication,
-            state = windowState,
-            title = "BiliPai (Windows 10 KMP Skeleton)",
-        ) {
-            BiliPaiDesktopSkeletonApp(
+        val controller = remember {
+            DesktopPlayerSessionController.createDefault(
+                headless = false,
                 storageConfig = storageConfig,
-                runtimePolicy = runtimePolicy,
             )
         }
-    }
-}
+        DisposableEffect(controller) {
+            onDispose { controller.close() }
+        }
 
-@Composable
-private fun BiliPaiDesktopSkeletonApp(
-    storageConfig: PortableStorageConfig,
-    runtimePolicy: Win10RuntimePolicy,
-) {
-    MaterialTheme(colorScheme = darkColorScheme()) {
-        Surface(modifier = Modifier.fillMaxSize()) {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = "BiliPai Windows 10 KMP Desktop",
-                    style = MaterialTheme.typography.headlineSmall,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Portable data root: ${storageConfig.rootDir}",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text(
-                    text = "Config file: ${storageConfig.configFile}",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Text(
-                    text = "Image cache: ${storageConfig.imageCacheDir} (48 MB memory cap)",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Text(
-                    text = "OS policy: ${runtimePolicy.osName} ${runtimePolicy.osVersion} | Win11 Mica: ${runtimePolicy.enableWin11MicaBackdrop}",
-                    style = MaterialTheme.typography.bodySmall,
-                )
+        val uiState by controller.uiState.collectAsState()
+        val windowState = rememberWindowState(width = 1280.dp, height = 780.dp)
+        LaunchedEffect(uiState.isFullscreen) {
+            windowState.placement = if (uiState.isFullscreen) {
+                WindowPlacement.Fullscreen
+            } else {
+                WindowPlacement.Floating
+            }
+        }
+
+        Window(
+            onCloseRequest = {
+                controller.close()
+                exitApplication()
+            },
+            state = windowState,
+            title = "BiliPai (Windows 10 KMP Desktop Player)",
+        ) {
+            MaterialTheme(colorScheme = darkColorScheme()) {
+                Surface {
+                    DesktopPlayerHostScreen(
+                        controller = controller,
+                        onRequestFullscreenToggle = { fullscreen ->
+                            windowState.placement = if (fullscreen) {
+                                WindowPlacement.Fullscreen
+                            } else {
+                                WindowPlacement.Floating
+                            }
+                        },
+                    )
+                }
             }
         }
     }
