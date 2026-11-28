@@ -1,48 +1,67 @@
 plugins {
-    id("com.android.library")
-    // AGP 9+ built-in Kotlin
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.kotlin.multiplatform.library)
 }
 
-android {
-    namespace = "com.bytedance.danmaku.render.engine"
-    compileSdk {
-        version = release(37) {
-            minorApiLevel = 0
+kotlin {
+    compilerOptions {
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
+
+    @OptIn(org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi::class)
+    applyDefaultHierarchyTemplate {
+        common {
+            group("jvmCommon") {
+                withJvm()
+                withCompilations { it.target.name == "android" }
+            }
         }
     }
 
-    defaultConfig {
+    android {
+        namespace = "com.bytedance.danmaku.render.engine"
+        compileSdk = 37
         minSdk = 26
-    }
 
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
-    }
-
-    kotlin {
-        jvmToolchain(21)
-    }
-
-    buildFeatures {
-        buildConfig = true
-    }
-
-    testOptions {
-        unitTests.all {
-            it.useJUnitPlatform()
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
         }
-        unitTests.isReturnDefaultValues = true
+
+        withHostTest {}
+    }
+
+    jvm("desktop") {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+        }
+    }
+
+    sourceSets {
+        commonMain.dependencies {
+            api(libs.kotlinx.coroutines.core)
+        }
+
+        androidMain.dependencies {
+            implementation(libs.androidx.core.ktx)
+        }
+
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+        }
+
+        val jvmCommonTest by getting {
+            dependencies {
+                implementation(libs.kotlin.test.junit5)
+                implementation(libs.junit.jupiter)
+                implementation(libs.junit)
+                runtimeOnly(libs.junit.jupiter.engine)
+                runtimeOnly(libs.junit.vintage.engine)
+                runtimeOnly("org.junit.platform:junit-platform-launcher:1.10.2")
+            }
+        }
     }
 }
 
-dependencies {
-    implementation(libs.androidx.core.ktx)
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
-
-    testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
-    testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:5.10.2")
-    testImplementation("org.jetbrains.kotlin:kotlin-test-junit5:${libs.versions.kotlin.get()}")
-    // android.jar 的 org.json 是桩；BAS(JSON) 解析单测需要真实实现
-    testImplementation("org.json:json:20240303")
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
 }

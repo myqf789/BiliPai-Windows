@@ -1,0 +1,91 @@
+package com.android.purebilibili.core.player.dash
+
+import com.android.purebilibili.data.model.response.DashAudio
+import com.android.purebilibili.data.model.response.DashVideo
+import com.android.purebilibili.data.model.response.SegmentBase
+
+fun buildLocalDashManifest(
+    durationMs: Long,
+    minBufferTimeMs: Long,
+    videoTracks: List<DashVideo>,
+    audioTracks: List<DashAudio>
+): String {
+    return buildString {
+        append("""<?xml version="1.0" encoding="UTF-8"?>""")
+        append('\n')
+        append(
+            """
+            <MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" profiles="urn:mpeg:dash:profile:isoff-on-demand:2011" mediaPresentationDuration="${durationMs.toIsoDuration()}" minBufferTime="${minBufferTimeMs.toIsoDuration()}">
+              <Period>
+            """.trimIndent()
+        )
+        append('\n')
+        if (videoTracks.isNotEmpty()) {
+            val mimeType = videoTracks.first().mimeType.ifBlank { "video/mp4" }
+            append("""    <AdaptationSet contentType="video" mimeType="${mimeType.escapeXml()}">""")
+            append('\n')
+            videoTracks.forEach { track ->
+                appendRepresentation(track)
+            }
+            append("    </AdaptationSet>\n")
+        }
+        if (audioTracks.isNotEmpty()) {
+            val mimeType = audioTracks.first().mimeType.ifBlank { "audio/mp4" }
+            append("""    <AdaptationSet contentType="audio" mimeType="${mimeType.escapeXml()}">""")
+            append('\n')
+            audioTracks.forEach { track ->
+                appendRepresentation(track)
+            }
+            append("    </AdaptationSet>\n")
+        }
+        append("  </Period>\n")
+        append("</MPD>\n")
+    }
+}
+
+private fun StringBuilder.appendRepresentation(track: DashVideo) {
+    append(
+        """      <Representation id="${track.id}" bandwidth="${track.bandwidth}" codecs="${track.codecs.escapeXml()}" width="${track.width}" height="${track.height}" frameRate="${track.frameRate.escapeXml()}">"""
+    )
+    append('\n')
+    append("        <BaseURL>${track.getValidUrl().escapeXml()}</BaseURL>\n")
+    appendSegmentBase(track.segmentBase)
+    append("      </Representation>\n")
+}
+
+private fun StringBuilder.appendRepresentation(track: DashAudio) {
+    append(
+        """      <Representation id="${track.id}" bandwidth="${track.bandwidth}" codecs="${track.codecs.escapeXml()}">"""
+    )
+    append('\n')
+    append("        <BaseURL>${track.getValidUrl().escapeXml()}</BaseURL>\n")
+    appendSegmentBase(track.segmentBase)
+    append("      </Representation>\n")
+}
+
+private fun StringBuilder.appendSegmentBase(segmentBase: SegmentBase?) {
+    if (segmentBase == null) return
+    val indexRange = segmentBase.indexRange?.takeIf { it.isNotBlank() } ?: return
+    append("""        <SegmentBase indexRange="${indexRange.escapeXml()}">""")
+    append('\n')
+    segmentBase.initialization?.takeIf { it.isNotBlank() }?.let { initialization ->
+        append("""          <Initialization range="${initialization.escapeXml()}"/>""")
+        append('\n')
+    }
+    append("        </SegmentBase>\n")
+}
+
+private fun Long.toIsoDuration(): String {
+    val safeMs = coerceAtLeast(0L)
+    val seconds = safeMs / 1000L
+    val millis = (safeMs % 1000L).toString().padStart(3, '0')
+    return "PT$seconds.${millis}S"
+}
+
+private fun String.escapeXml(): String {
+    return this
+        .replace("&", "&amp;")
+        .replace("\"", "&quot;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+}
