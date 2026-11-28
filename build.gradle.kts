@@ -16,11 +16,15 @@ plugins {
     // AGP ≥ 9.1 required by Compose BOM 2026.06 / Material3 alpha25 / Lifecycle 2.11 / Nav3 1.2
     id("com.android.application") version "9.3.2" apply false
     id("com.android.library") version "9.3.2" apply false
+    id("com.android.kotlin.multiplatform.library") version "9.3.2" apply false
     id("com.android.test") version "9.3.2" apply false
 
     id("com.google.devtools.ksp") version "2.3.10" apply false
 
-    // 2. Kotlin 插件（AGP 9+ 内置 Kotlin，无需 org.jetbrains.kotlin.android）
+    // 2. Kotlin 与 Compose Multiplatform 插件（AGP 9+ Android 模块内置 Kotlin；KMP 模块显式应用 multiplatform）
+    id("org.jetbrains.kotlin.multiplatform") version "2.4.21" apply false
+    id("org.jetbrains.kotlin.jvm") version "2.4.21" apply false
+    id("org.jetbrains.compose") version "1.12.2" apply false
     // Compose 编译器插件
     id("org.jetbrains.kotlin.plugin.compose") version "2.4.21" apply false
     // 序列化插件
@@ -36,5 +40,10 @@ plugins {
 subprojects {
     plugins.withId("com.android.library") {
         dependencies.add("lintChecks", project(":ci-lint"))
+    }
+    plugins.withId("com.android.kotlin.multiplatform.library") {
+        if (configurations.findByName("lintChecks") != null) {
+            dependencies.add("lintChecks", project(":ci-lint"))
+        }
     }
 }

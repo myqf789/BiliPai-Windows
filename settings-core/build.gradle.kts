@@ -1,32 +1,30 @@
 plugins {
-    id("com.android.library")
-    // AGP 9+ built-in Kotlin
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.kotlin.multiplatform.library)
 }
 
-android {
-    namespace = "com.android.purebilibili.settings.core"
-    compileSdk {
-        version = release(37) {
-            minorApiLevel = 0
+kotlin {
+    android {
+        namespace = "com.android.purebilibili.settings.core"
+        compileSdk = 37
+        minSdk = 26
+
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+        }
+
+        withHostTest {}
+    }
+
+    jvm("desktop") {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
         }
     }
 
-    defaultConfig {
-        minSdk = 26
+    sourceSets {
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+        }
     }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
-    }
-
-    kotlin {
-        jvmToolchain(21)
-    }
-
-}
-
-dependencies {
-    testImplementation("junit:junit:4.13.2")
-    testImplementation("org.jetbrains.kotlin:kotlin-test:1.9.22")
 }
