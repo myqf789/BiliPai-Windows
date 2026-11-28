@@ -263,6 +263,121 @@ class PureApplication : Application(), SingletonImageLoader.Factory, ComponentCa
         com.android.purebilibili.core.util.CoreLogger.sink = { tag, message ->
             com.android.purebilibili.core.util.Logger.d(tag, message)
         }
+        com.android.purebilibili.core.platform.AppRuntimeContext.set(this)
+        com.android.purebilibili.core.network.CoreNetworkRuntime.appVersionName = BuildConfig.VERSION_NAME
+        com.android.purebilibili.core.bridge.CoreFeatureRuntime.apply {
+            isDebugBuild = BuildConfig.DEBUG
+            versionName = BuildConfig.VERSION_NAME
+            versionCode = BuildConfig.VERSION_CODE
+            buildType = BuildConfig.BUILD_TYPE
+            buildCommitSha = BuildConfig.BUILD_COMMIT_SHA
+            verboseDebugLogsEnabled = BuildConfig.ENABLE_VERBOSE_DEBUG_LOGS
+            verboseRuntimeLogPersistenceEnabled = BuildConfig.ENABLE_VERBOSE_RUNTIME_LOG_PERSISTENCE
+        }
+        com.android.purebilibili.core.bridge.SharedFeatureInit.ensureWired()
+        com.android.purebilibili.core.bridge.PluginFeatureHooks.apply {
+            onSponsorBlockEnabledChanged = { enabled ->
+                PluginManager.setEnabled(
+                    com.android.purebilibili.core.plugin.BuiltinPluginIds.SPONSOR_BLOCK,
+                    enabled,
+                )
+            }
+            defaultCdnServiceStorageValueProvider = {
+                com.android.purebilibili.feature.plugin.PlaybackCdnPreference.DEFAULT.storageValue
+            }
+        }
+        com.android.purebilibili.core.bridge.AppThemeLauncherHooks.onSyncThemeIcon = { ctx, idx ->
+            com.android.purebilibili.core.store.syncAppThemeLauncherIcon(ctx, idx)
+        }
+        com.android.purebilibili.core.bridge.AppLocaleAndNightModeHooks.apply {
+            onApplyLanguageValue = { value ->
+                com.android.purebilibili.feature.settings.applyAppLanguage(
+                    com.android.purebilibili.feature.settings.AppLanguage.fromValue(value)
+                )
+            }
+            onApplyNightModeValue = { value ->
+                val mode = com.android.purebilibili.feature.settings.AppThemeMode.fromValue(value)
+                val nightMode = when (mode) {
+                    com.android.purebilibili.feature.settings.AppThemeMode.FOLLOW_SYSTEM ->
+                        androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+                    com.android.purebilibili.feature.settings.AppThemeMode.LIGHT ->
+                        androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
+                    com.android.purebilibili.feature.settings.AppThemeMode.DARK ->
+                        androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
+                }
+                androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(nightMode)
+            }
+        }
+        com.android.purebilibili.core.bridge.VideoCardSourceInstancesHooks.onRecordClick = { bvid, bounds ->
+            com.android.purebilibili.core.ui.transition.VideoCardSourceInstances.recordClick(bvid, bounds)
+        }
+        com.android.purebilibili.core.bridge.GamepadInputHooks.hasConnectedGamepad = { ctx ->
+            com.android.purebilibili.core.input.gamepad.GamepadControlEngine.hasConnectedGamepad(ctx)
+        }
+        val bgState = kotlinx.coroutines.flow.MutableStateFlow(BackgroundManager.isInBackground)
+        BackgroundManager.addListener(object : BackgroundManager.BackgroundStateListener {
+            override fun onEnterBackground() { bgState.value = true }
+            override fun onEnterForeground() { bgState.value = false }
+        })
+        com.android.purebilibili.core.bridge.AppLifecycleHooks.isInBackgroundFlow = bgState
+        com.android.purebilibili.core.bridge.ThermalMonitorHooks.ensureStarted = { ctx ->
+            com.android.purebilibili.core.ui.performance.DeviceThermalMonitor.ensureStarted(ctx)
+        }
+        com.android.purebilibili.core.bridge.PerformanceTraceHooks.beginNavigationWork = { stage ->
+            com.android.purebilibili.core.performance.PerformanceCapture.beginNavigationWork(stage)
+        }
+        com.android.purebilibili.core.bridge.PerformanceTraceHooks.finishNavigationWork = { token ->
+            (token as? com.android.purebilibili.core.performance.PerformanceWorkToken)
+                ?.let(com.android.purebilibili.core.performance.PerformanceCapture::finishNavigationWork)
+        }
+        com.android.purebilibili.core.bridge.AnalyticsShareHooks.logShare = { bvid, channel ->
+            AnalyticsHelper.logShare(bvid, channel)
+        }
+        com.android.purebilibili.core.bridge.PrivacyModeTileHooks.onPrivacyModeChanged = { ctx ->
+            com.android.purebilibili.feature.tile.IncognitoModeTileService.requestListeningState(ctx)
+        }
+        com.android.purebilibili.core.bridge.DiagnosticExportHooks.apply {
+            onStartupStage = { stage ->
+                com.android.purebilibili.core.performance.ProcessExitContextRecorder.stage(stage)
+            }
+            extractAbnormalExitMeta = { throwable ->
+                val abnormal = throwable as? com.android.purebilibili.core.performance.AbnormalProcessExitException
+                abnormal?.let {
+                    com.android.purebilibili.core.bridge.AbnormalExitDiagnosticMeta(
+                        exitTimestampMillis = it.exitTimestampMillis,
+                        nativeTraceSummary = it.nativeTrace?.let { trace ->
+                            com.android.purebilibili.core.performance.nativeExitTraceSummary(trace)
+                        },
+                        rawTraceBytes = it.nativeTrace?.let { trace ->
+                            com.android.purebilibili.core.performance.decodeNativeExitTrace(trace)
+                        },
+                    )
+                }
+            }
+            recentProcessExitSummaries = { ctx ->
+                com.android.purebilibili.core.performance.Android17Diagnostics.recentProcessExitSummaries(ctx)
+            }
+            retainedProfileArtifacts = { ctx ->
+                com.android.purebilibili.core.performance.Android17Diagnostics.retainedArtifacts(ctx).map { it.absolutePath }
+            }
+            copyRetainedProfileArtifactsToDir = { ctx, dirPath ->
+                com.android.purebilibili.core.performance.Android17Diagnostics
+                    .copyRetainedArtifactsTo(ctx, java.io.File(dirPath))
+                    .map { it.absolutePath }
+            }
+        }
+        com.android.purebilibili.data.repository.CoreDataRepoHooks.apply {
+            playUrlDataProvider = { bvid, cid, qn ->
+                com.android.purebilibili.data.repository.VideoRepository.getPlayUrlData(
+                    bvid = bvid,
+                    cid = cid,
+                    qn = qn,
+                )
+            }
+            dynamicCommentPreviewEnricher = { items ->
+                com.android.purebilibili.data.repository.DynamicCommentPreviewRepository.enrich(items)
+            }
+        }
         if (com.android.purebilibili.feature.message.notification.isLightweightServiceProcess(this)) {
             super.onCreate()
             com.android.purebilibili.feature.message.notification.initializeMessageNotificationProcess(this)

@@ -8,6 +8,7 @@ import kotlin.concurrent.Volatile
 data class CoreNetworkConfig(
     val debug: Boolean = false,
     val allowHardcodedDnsFallback: Boolean = false,
+    val appVersionName: String = "0.10.6",
     val log: (String, String, String, Throwable?) -> Unit = { level, tag, message, error ->
         when (level) {
             "D" -> PlatformLog.d(tag, message)

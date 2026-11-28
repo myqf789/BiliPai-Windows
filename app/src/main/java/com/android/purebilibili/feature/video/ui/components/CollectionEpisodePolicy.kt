@@ -7,12 +7,6 @@ import com.android.purebilibili.data.model.response.UgcSection
 import com.android.purebilibili.feature.video.playback.next.inPublishOrder
 import com.android.purebilibili.feature.video.playback.next.publishTimestamp
 
-enum class CollectionSortMode(val label: String) {
-    ASCENDING("正序"),
-    DESCENDING("倒序"),
-    RECENT("最近观看")
-}
-
 internal fun resolveCurrentUgcEpisodeIndex(
     episodes: List<UgcEpisode>,
     currentBvid: String,

@@ -109,6 +109,7 @@ include(":brand-motion")
 include(":dolby-ffmpeg-decoder")
 include(":danmaku-engine")
 include(":miuix-navigation")
+include(":shared-feature")
 include(":ci-lint")
 include(":desktopApp")
 

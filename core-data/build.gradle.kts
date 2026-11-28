@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kotlin.multiplatform.library)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
 }
 
 kotlin {
@@ -44,6 +45,8 @@ kotlin {
             api(libs.kotlinx.serialization.json)
             implementation("androidx.collection:collection:1.5.0")
             api(libs.androidx.datastore.preferences.core)
+            api(libs.androidx.room.runtime)
+            api(libs.androidx.sqlite.bundled)
         }
 
         val jvmCommonMain by getting {
@@ -53,6 +56,7 @@ kotlin {
                 api("com.squareup.okhttp3:okhttp:5.5.0")
                 implementation("com.squareup.okhttp3:okhttp-brotli:5.5.0")
                 implementation("com.google.protobuf:protobuf-javalite:4.28.3")
+                implementation("org.brotli:dec:0.1.2")
             }
         }
 
@@ -94,4 +98,14 @@ tasks.withType<Test>().configureEach {
         "bilipai.data.dir",
         layout.buildDirectory.dir("test-data").get().asFile.absolutePath,
     )
+}
+
+ksp {
+    arg("room.incremental", "true")
+    arg("room.generateKotlin", "true")
+}
+
+dependencies {
+    add("kspAndroid", libs.androidx.room.compiler)
+    add("kspDesktop", libs.androidx.room.compiler)
 }

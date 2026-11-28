@@ -5,7 +5,7 @@ package com.android.purebilibili.core.platform
  * - Android: `android.content.Context`
  * - Desktop: portable runtime context carrying [PortableStorageConfig]
  */
-expect class PlatformContext
+expect abstract class PlatformContext
 
 expect fun PlatformContext.appScopeContext(): PlatformContext
 

@@ -1,0 +1,272 @@
+package com.android.purebilibili.core.store.navigation
+
+import com.android.purebilibili.core.util.decodeUrlComponentCompat
+import com.android.purebilibili.core.util.encodeUrlComponentCompat
+
+import com.android.purebilibili.core.platform.PlatformContext
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.android.purebilibili.core.store.AppNavigationSettings
+import com.android.purebilibili.core.store.mapAppNavigationSettingsFromPreferences
+import com.android.purebilibili.core.store.resolveListenVideoBottomTabMigration
+import com.android.purebilibili.core.store.settingsDataStore
+import com.android.purebilibili.core.util.isLargeScreenOrFoldablePlatform
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
+
+val bottomBarItemLabelsPreferencesKey = stringPreferencesKey("bottom_bar_item_labels")
+val liquidIndicatorWobblePreferencesKey = booleanPreferencesKey("liquid_indicator_wobble_enabled")
+val liquidIndicatorDynamicLengthPreferencesKey = booleanPreferencesKey("liquid_indicator_dynamic_length_enabled")
+val miuixPredictiveBackMaxProgressPercentPreferencesKey =
+    intPreferencesKey("miuix_predictive_back_max_progress_percent")
+
+private fun normalizeBottomBarLabelItemId(rawId: String): String {
+    val id = rawId.trim()
+    if (id.isBlank()) return ""
+    return when (id.lowercase()) {
+        "home" -> "HOME"
+        "dynamic" -> "DYNAMIC"
+        "story", "shortvideo", "short_video" -> "STORY"
+        "history" -> "HISTORY"
+        "listen_video" -> "LISTEN_VIDEO"
+        "profile", "mine", "my" -> "PROFILE"
+        "favorite", "favourite" -> "FAVORITE"
+        "live" -> "LIVE"
+        "watchlater", "watch_later" -> "WATCHLATER"
+        "settings" -> "SETTINGS"
+        "plugins", "plugin", "plugin_center" -> "PLUGINS"
+        else -> id.uppercase()
+    }
+}
+
+fun normalizeBottomBarCustomLabel(rawLabel: String): String = rawLabel
+    .trim()
+    .replace(Regex("\\s+"), " ")
+    .take(12)
+
+fun parseBottomBarItemLabels(raw: String): Map<String, String> {
+    if (raw.isBlank()) return emptyMap()
+    return raw.split(',').mapNotNull { entry ->
+        val separator = entry.indexOf('=')
+        if (separator <= 0) return@mapNotNull null
+        val itemId = normalizeBottomBarLabelItemId(entry.substring(0, separator))
+        if (itemId.isBlank()) return@mapNotNull null
+        val decoded = runCatching {
+            decodeUrlComponentCompat(entry.substring(separator + 1))
+        }.getOrNull() ?: return@mapNotNull null
+        normalizeBottomBarCustomLabel(decoded)
+            .takeIf(String::isNotBlank)
+            ?.let { itemId to it }
+    }.toMap()
+}
+
+object NavigationSettingsStore {
+    private val keyVideoCompanionEnabled = booleanPreferencesKey("video_companion_enabled")
+    private val keyVideoCompanionSplitFraction = floatPreferencesKey("video_companion_split_fraction")
+
+    fun getVideoCompanionEnabled(context: PlatformContext): Flow<Boolean> = context.settingsDataStore.data
+        .map { it[keyVideoCompanionEnabled] ?: true }
+        .distinctUntilChanged()
+
+    suspend fun setVideoCompanionEnabled(context: PlatformContext, enabled: Boolean) {
+        context.settingsDataStore.edit { it[keyVideoCompanionEnabled] = enabled }
+    }
+
+    fun getVideoCompanionSplitFraction(context: PlatformContext): Flow<Float?> = context.settingsDataStore.data
+        .map { it[keyVideoCompanionSplitFraction]?.takeIf { v -> v.isFinite() && v in 0.15f..0.85f } }
+        .distinctUntilChanged()
+
+    suspend fun setVideoCompanionSplitFraction(context: PlatformContext, fraction: Float) {
+        if (!fraction.isFinite()) return
+        context.settingsDataStore.edit {
+            it[keyVideoCompanionSplitFraction] = fraction.coerceIn(0.15f, 0.85f)
+        }
+    }
+
+    private val keyTabletUseSidebar = booleanPreferencesKey("tablet_use_sidebar")
+    private val keySidebarExpanded = booleanPreferencesKey("sidebar_expanded")
+    private val keySidebarAccountSwitcherEnabled =
+        booleanPreferencesKey("sidebar_account_switcher_enabled")
+    private val keyPredictiveBackEnabled = booleanPreferencesKey("predictive_back_enabled")
+    private val keyPredictiveBackAnimationStyle = stringPreferencesKey("predictive_back_animation_style")
+    private val keyPredictiveBackExitDirection = stringPreferencesKey("predictive_back_exit_direction")
+    private val keyMiuixTransitionBlurEnabled =
+        booleanPreferencesKey("miuix_transition_blur_enabled")
+    private val keySettingsContainerMorphEnabled =
+        booleanPreferencesKey("settings_container_morph_enabled")
+    private val keyFullScreenSwipeBackEnabled =
+        booleanPreferencesKey("full_screen_swipe_back_enabled")
+    private val keyBottomBarOrder = stringPreferencesKey("bottom_bar_order")
+    private val keyBottomBarVisibleTabs = stringPreferencesKey("bottom_bar_visible_tabs")
+    private val keyListenVideoMigrationComplete = booleanPreferencesKey("listen_video_bottom_tab_migration_complete")
+
+    fun mapFromPreferences(
+        preferences: Preferences,
+        defaultTabletUseSidebar: Boolean = false
+    ): AppNavigationSettings {
+        return mapAppNavigationSettingsFromPreferences(
+            preferences = preferences,
+            defaultTabletUseSidebar = defaultTabletUseSidebar
+        )
+    }
+
+    fun observe(context: PlatformContext): Flow<AppNavigationSettings> {
+        val defaultTabletUseSidebar =
+            isLargeScreenOrFoldablePlatform(context)
+        return context.settingsDataStore.data
+            .map { preferences ->
+                mapFromPreferences(
+                    preferences = preferences,
+                    defaultTabletUseSidebar = defaultTabletUseSidebar
+                )
+            }
+            .distinctUntilChanged()
+    }
+
+    fun observeBottomBarItemLabels(context: PlatformContext): Flow<Map<String, String>> =
+        context.settingsDataStore.data
+            .map { preferences ->
+                parseBottomBarItemLabels(preferences[bottomBarItemLabelsPreferencesKey].orEmpty())
+            }
+            .distinctUntilChanged()
+
+    suspend fun setBottomBarItemLabel(context: PlatformContext, itemId: String, label: String) {
+        context.settingsDataStore.edit { preferences ->
+            val labels = parseBottomBarItemLabels(
+                preferences[bottomBarItemLabelsPreferencesKey].orEmpty()
+            ).toMutableMap()
+            val normalizedItemId = normalizeBottomBarLabelItemId(itemId)
+            if (normalizedItemId.isBlank()) return@edit
+            val normalizedLabel = normalizeBottomBarCustomLabel(label)
+            if (normalizedLabel.isBlank()) {
+                labels.remove(normalizedItemId)
+            } else {
+                labels[normalizedItemId] = normalizedLabel
+            }
+            preferences[bottomBarItemLabelsPreferencesKey] = labels.entries
+                .joinToString(",") { (id, value) ->
+                    val encoded = encodeUrlComponentCompat(value)
+                    "$id=$encoded"
+                }
+        }
+    }
+
+    suspend fun clearBottomBarItemLabels(context: PlatformContext) {
+        context.settingsDataStore.edit { preferences ->
+            preferences.remove(bottomBarItemLabelsPreferencesKey)
+        }
+    }
+
+    suspend fun ensureListenVideoBottomTabMigration(context: PlatformContext) {
+        context.settingsDataStore.edit { preferences ->
+            val order = (preferences[keyBottomBarOrder]
+                ?: "HOME,DYNAMIC,HISTORY,LISTEN_VIDEO,PROFILE")
+                .split(',')
+                .filter(String::isNotBlank)
+            val visible = (preferences[keyBottomBarVisibleTabs]
+                ?: "HOME,DYNAMIC,HISTORY,LISTEN_VIDEO,PROFILE")
+                .split(',')
+                .filter(String::isNotBlank)
+                .toSet()
+            val migration = resolveListenVideoBottomTabMigration(
+                order = order,
+                visible = visible,
+                migrationComplete = preferences[keyListenVideoMigrationComplete] ?: false
+            )
+            if (migration.order != order) {
+                preferences[keyBottomBarOrder] = migration.order.joinToString(",")
+            }
+            if (migration.visible != visible) {
+                preferences[keyBottomBarVisibleTabs] = migration.visible.joinToString(",")
+            }
+            if (migration.markComplete) {
+                preferences[keyListenVideoMigrationComplete] = true
+            }
+        }
+    }
+
+    suspend fun setTabletUseSidebar(context: PlatformContext, useSidebar: Boolean) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[keyTabletUseSidebar] = useSidebar
+        }
+    }
+
+    suspend fun setSidebarExpanded(context: PlatformContext, expanded: Boolean) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[keySidebarExpanded] = expanded
+        }
+    }
+
+    suspend fun setSidebarAccountSwitcherEnabled(context: PlatformContext, enabled: Boolean) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[keySidebarAccountSwitcherEnabled] = enabled
+        }
+    }
+
+    suspend fun setPredictiveBackEnabled(context: PlatformContext, enabled: Boolean) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[keyPredictiveBackEnabled] = enabled
+        }
+    }
+
+    suspend fun setLiquidIndicatorDynamicLengthEnabled(context: PlatformContext, enabled: Boolean) {
+        context.settingsDataStore.edit { it[liquidIndicatorDynamicLengthPreferencesKey] = enabled }
+    }
+
+    suspend fun setLiquidIndicatorWobbleEnabled(context: PlatformContext, enabled: Boolean) {
+        context.settingsDataStore.edit { it[liquidIndicatorWobblePreferencesKey] = enabled }
+    }
+
+    suspend fun setPredictiveBackAnimationStyle(context: PlatformContext, style: String) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[keyPredictiveBackAnimationStyle] = style
+        }
+    }
+
+    suspend fun setPredictiveBackExitDirection(context: PlatformContext, direction: String) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[keyPredictiveBackExitDirection] = direction
+        }
+    }
+
+    suspend fun setMiuixTransitionBlurEnabled(context: PlatformContext, enabled: Boolean) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[keyMiuixTransitionBlurEnabled] = enabled
+        }
+    }
+
+    suspend fun setMiuixPredictiveBackMaxProgressPercent(context: PlatformContext, percent: Int) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[miuixPredictiveBackMaxProgressPercentPreferencesKey] =
+                percent.coerceIn(0, 100)
+        }
+    }
+
+    /** 设置容器形变开关：开启时设置页入口以条目容器形变展开，关闭走默认导航转场。 */
+    fun getSettingsContainerMorphEnabled(context: PlatformContext): Flow<Boolean> =
+        context.settingsDataStore.data
+            .map { preferences -> preferences[keySettingsContainerMorphEnabled] ?: true }
+
+    suspend fun setSettingsContainerMorphEnabled(context: PlatformContext, enabled: Boolean) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[keySettingsContainerMorphEnabled] = enabled
+        }
+    }
+
+    /** Miuix 全屏滑动返回（默认关闭，仅保留系统边缘预测返回）。 */
+    fun getFullScreenSwipeBackEnabled(context: PlatformContext): Flow<Boolean> =
+        context.settingsDataStore.data
+            .map { preferences -> preferences[keyFullScreenSwipeBackEnabled] ?: false }
+
+    suspend fun setFullScreenSwipeBackEnabled(context: PlatformContext, enabled: Boolean) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[keyFullScreenSwipeBackEnabled] = enabled
+        }
+    }
+}

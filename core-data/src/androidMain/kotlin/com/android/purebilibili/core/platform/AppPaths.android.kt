@@ -18,6 +18,13 @@ actual object AppPaths {
         return dir.absolutePath
     }
 
+    actual fun filesDir(context: PlatformContext, subDir: String): String {
+        val base = context.appScopeContext().filesDir
+        val dir = if (subDir.isBlank()) base else File(base, subDir)
+        dir.mkdirs()
+        return dir.absolutePath
+    }
+
     actual fun downloadsDir(context: PlatformContext): String {
         val base = context.appScopeContext().getExternalFilesDir(null) ?: context.appScopeContext().filesDir
         val dir = File(base, "downloads")

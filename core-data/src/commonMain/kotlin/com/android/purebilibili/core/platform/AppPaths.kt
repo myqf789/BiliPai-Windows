@@ -15,6 +15,7 @@ expect object AppPaths {
     fun configFile(context: PlatformContext, fileName: String): String
     fun dbFile(context: PlatformContext, fileName: String): String
     fun cacheDir(context: PlatformContext, name: String): String
+    fun filesDir(context: PlatformContext, subDir: String = ""): String
     fun downloadsDir(context: PlatformContext): String
     fun logsDir(context: PlatformContext): String
 }

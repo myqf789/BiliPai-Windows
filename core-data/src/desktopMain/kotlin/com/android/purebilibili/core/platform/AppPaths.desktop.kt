@@ -121,6 +121,13 @@ actual object AppPaths {
         return dir.toAbsolutePath().normalize().toString()
     }
 
+    actual fun filesDir(context: PlatformContext, subDir: String): String {
+        val base = Paths.get(context.storageConfig.rootDir).resolve("files")
+        val dir = if (subDir.isBlank()) base else base.resolve(subDir)
+        Files.createDirectories(dir)
+        return dir.toAbsolutePath().normalize().toString()
+    }
+
     actual fun downloadsDir(context: PlatformContext): String {
         val dir = Paths.get(context.storageConfig.downloadsDir)
         Files.createDirectories(dir)

@@ -9,14 +9,6 @@ import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 
-/** 回顾时间窗：今日 / 近七天 / 近一个月。 */
-@kotlinx.serialization.Serializable
-enum class PersonalRecapWindow(val label: String) {
-    TODAY("今日"),
-    LAST_SEVEN_DAYS("近七天"),
-    LAST_MONTH("近一个月"),
-}
-
 /** 窗口起点：今日取当天零点，其余按滚动 24h 窗口。 */
 fun resolvePersonalRecapWindowStart(nowMs: Long, window: PersonalRecapWindow): Long {
     return when (window) {
@@ -30,34 +22,6 @@ fun resolvePersonalRecapWindowStart(nowMs: Long, window: PersonalRecapWindow): L
         PersonalRecapWindow.LAST_MONTH -> nowMs - 30L * 24 * 60 * 60 * 1000
     }
 }
-
-@androidx.compose.runtime.Immutable
-data class PersonalRssRecapStats(
-    val readCount: Int = 0,
-    val topSourceKey: String? = null,
-    val readTimestampsMs: List<Long> = emptyList(),
-)
-
-@androidx.compose.runtime.Immutable
-@kotlinx.serialization.Serializable
-data class PersonalUpRecap(
-    val mid: Long,
-    val name: String,
-    val face: String,
-    val watchCount: Int,
-    val totalDurationSec: Long,
-)
-
-@androidx.compose.runtime.Immutable
-@kotlinx.serialization.Serializable
-data class PersonalVideoRecapStats(
-    val videoCount: Int = 0,
-    val totalDurationSec: Long = 0L,
-    val finishedCount: Int = 0,
-    val topUps: List<PersonalUpRecap> = emptyList(),
-    val watchTimestampsMs: List<Long> = emptyList(),
-    val historyMayBeIncomplete: Boolean = false,
-)
 
 /** RSS 侧回顾：统计窗口内已读条数与最常读的订阅源（sourceId）。 */
 fun aggregatePersonalRssRecap(

@@ -13,6 +13,8 @@ import java.util.concurrent.ConcurrentHashMap
 @Serializable
 private data class DesktopKeyValueSnapshot(
     val strings: Map<String, String> = emptyMap(),
+    val ints: Map<String, Int> = emptyMap(),
+    val floats: Map<String, Float> = emptyMap(),
     val longs: Map<String, Long> = emptyMap(),
     val booleans: Map<String, Boolean> = emptyMap(),
     val stringSets: Map<String, Set<String>> = emptyMap(),
@@ -28,6 +30,8 @@ private class DesktopKeyValueStore(
     }
 
     private var strings = mutableMapOf<String, String>()
+    private var ints = mutableMapOf<String, Int>()
+    private var floats = mutableMapOf<String, Float>()
     private var longs = mutableMapOf<String, Long>()
     private var booleans = mutableMapOf<String, Boolean>()
     private var stringSets = mutableMapOf<String, Set<String>>()
@@ -38,6 +42,18 @@ private class DesktopKeyValueStore(
 
     override fun getString(key: String, defValue: String?): String? = synchronized(lock) {
         strings[key] ?: defValue
+    }
+
+    override fun getInt(key: String, defValue: Int): Int = synchronized(lock) {
+        ints[key] ?: defValue
+    }
+
+    override fun getIntOrNull(key: String): Int? = synchronized(lock) {
+        ints[key]
+    }
+
+    override fun getFloat(key: String, defValue: Float): Float = synchronized(lock) {
+        floats[key] ?: defValue
     }
 
     override fun getLong(key: String, defValue: Long): Long = synchronized(lock) {
@@ -52,6 +68,10 @@ private class DesktopKeyValueStore(
         stringSets[key]?.toSet() ?: defValues
     }
 
+    override fun contains(key: String): Boolean = synchronized(lock) {
+        key in strings || key in ints || key in floats || key in longs || key in booleans || key in stringSets
+    }
+
     override fun edit(): KeyValueEditor = Editor()
 
     private fun loadFromDisk() {
@@ -62,6 +82,8 @@ private class DesktopKeyValueStore(
                 if (raw.isBlank()) return
                 val snapshot = json.decodeFromString<DesktopKeyValueSnapshot>(raw)
                 strings = snapshot.strings.toMutableMap()
+                ints = snapshot.ints.toMutableMap()
+                floats = snapshot.floats.toMutableMap()
                 longs = snapshot.longs.toMutableMap()
                 booleans = snapshot.booleans.toMutableMap()
                 stringSets = snapshot.stringSets.mapValues { it.value.toSet() }.toMutableMap()
@@ -76,6 +98,8 @@ private class DesktopKeyValueStore(
         val payload = json.encodeToString(
             DesktopKeyValueSnapshot(
                 strings = strings.toMap(),
+                ints = ints.toMap(),
+                floats = floats.toMap(),
                 longs = longs.toMap(),
                 booleans = booleans.toMap(),
                 stringSets = stringSets.mapValues { it.value.toSet() },
@@ -107,6 +131,14 @@ private class DesktopKeyValueStore(
             }
         }
 
+        override fun putInt(key: String, value: Int): KeyValueEditor = apply {
+            ops += { ints[key] = value }
+        }
+
+        override fun putFloat(key: String, value: Float): KeyValueEditor = apply {
+            ops += { floats[key] = value }
+        }
+
         override fun putLong(key: String, value: Long): KeyValueEditor = apply {
             ops += { longs[key] = value }
         }
@@ -124,6 +156,8 @@ private class DesktopKeyValueStore(
         override fun remove(key: String): KeyValueEditor = apply {
             ops += {
                 strings.remove(key)
+                ints.remove(key)
+                floats.remove(key)
                 longs.remove(key)
                 booleans.remove(key)
                 stringSets.remove(key)

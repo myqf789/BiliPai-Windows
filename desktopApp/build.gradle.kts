@@ -44,6 +44,7 @@ kotlin {
                 implementation(project(":network-core"))
                 implementation(project(":settings-core"))
                 implementation(project(":plugin-sdk"))
+                implementation(project(":shared-feature"))
             }
         }
         val desktopTest by getting {

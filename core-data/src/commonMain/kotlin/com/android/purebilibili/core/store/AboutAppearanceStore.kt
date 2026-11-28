@@ -1,0 +1,50 @@
+package com.android.purebilibili.core.store
+import com.android.purebilibili.core.platform.AppPreferencesStoreFactory
+
+import com.android.purebilibili.core.platform.PlatformContext
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
+enum class AboutBackgroundMode(val label: String) {
+    DEFAULT("默认渐变"),
+    THEME("跟随主题"),
+    CUSTOM("自定义颜色"),
+    NONE("纯色背景"),
+}
+
+data class AboutBackgroundSettings(
+    val mode: AboutBackgroundMode = AboutBackgroundMode.DEFAULT,
+    val topColor: Int = 0xFFC5B8F5.toInt(),
+    val bottomColor: Int = 0xFFF6D3E6.toInt(),
+    val glowColor: Int = 0xFFD9E5FC.toInt(),
+)
+
+object AboutAppearanceStore {
+    val modeKey = stringPreferencesKey("about_miuix_background_mode")
+    val topColorKey = intPreferencesKey("about_miuix_background_top")
+    val bottomColorKey = intPreferencesKey("about_miuix_background_bottom")
+    val glowColorKey = intPreferencesKey("about_miuix_background_glow")
+
+    fun observe(context: PlatformContext) = AppPreferencesStoreFactory.get(context, "settings_prefs").data.map { preferences ->
+        val defaults = AboutBackgroundSettings()
+        AboutBackgroundSettings(
+            mode = AboutBackgroundMode.entries.firstOrNull { it.name == preferences[modeKey] }
+                ?: defaults.mode,
+            topColor = preferences[topColorKey] ?: defaults.topColor,
+            bottomColor = preferences[bottomColorKey] ?: defaults.bottomColor,
+            glowColor = preferences[glowColorKey] ?: defaults.glowColor,
+        )
+    }.distinctUntilChanged()
+
+    suspend fun save(context: PlatformContext, settings: AboutBackgroundSettings) {
+        AppPreferencesStoreFactory.get(context, "settings_prefs").edit {
+            it[modeKey] = settings.mode.name
+            it[topColorKey] = settings.topColor
+            it[bottomColorKey] = settings.bottomColor
+            it[glowColorKey] = settings.glowColor
+        }
+    }
+}

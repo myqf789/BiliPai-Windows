@@ -4,10 +4,6 @@ import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.roundToInt
 
-internal data class AmbientSettings(val enabled: Boolean = false, val strength: Int = 1, val powerSaving: Boolean = false) {
-    val opacity: Float get() = when (strength) { 0 -> 0.18f; 2 -> 0.42f; else -> 0.30f }
-}
-
 internal fun ambientSampleSize(width: Int, height: Int, longEdge: Int = 96): Pair<Int, Int> {
     val w = width.coerceAtLeast(1)
     val h = height.coerceAtLeast(1)

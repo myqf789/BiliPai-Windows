@@ -13,7 +13,11 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.android.purebilibili.core.bridge.CoreFeatureRuntime
+import com.android.purebilibili.core.bridge.SharedFeatureInit
 import com.android.purebilibili.core.network.policy.GithubMirrorSettings
+import com.android.purebilibili.core.platform.AppRuntimeContext
+import com.android.purebilibili.core.platform.PlatformContext
 import com.android.purebilibili.core.store.DEFAULT_PLAYBACK_SPEED_OPTIONS
 import com.android.purebilibili.desktop.player.DesktopPlayerHostScreen
 import com.android.purebilibili.desktop.player.DesktopPlayerSessionController
@@ -24,6 +28,22 @@ import com.android.purebilibili.plugin.sdk.PluginPlatformContext
 fun main(args: Array<String>) {
     val storageConfig = PortableDataPaths.loadOrInitialize()
     val logger = DesktopLogging.initialize(storageConfig.logsDir)
+    val coreStorageConfig = com.android.purebilibili.core.platform.PortableStorageConfig(
+        rootDir = storageConfig.rootDir.toString(),
+        configDir = storageConfig.configDir.toString(),
+        dbDir = storageConfig.dbDir.toString(),
+        cacheDir = storageConfig.cacheDir.toString(),
+        imageCacheDir = storageConfig.imageCacheDir.toString(),
+        downloadsDir = storageConfig.downloadsDir.toString(),
+        logsDir = storageConfig.logsDir.toString(),
+        configFile = storageConfig.configFile.toString(),
+    )
+    AppRuntimeContext.set(PlatformContext(coreStorageConfig))
+    com.android.purebilibili.core.util.CoreLogger.sink = { tag, message ->
+        logger.info("[$tag] $message")
+    }
+    CoreFeatureRuntime.isDebugBuild = false
+    SharedFeatureInit.ensureWired()
     val runtimePolicy = Win10Compatibility.resolveRuntimePolicy()
     DesktopCoilConfig.configure(storageConfig.imageCacheDir)
 

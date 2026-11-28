@@ -6,3 +6,5 @@ expect object MonotonicClock {
 }
 
 fun monotonicElapsedMs(): Long = MonotonicClock.elapsedRealtimeMs()
+
+expect fun currentEpochMillis(): Long

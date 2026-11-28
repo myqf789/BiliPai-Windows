@@ -22,6 +22,15 @@ coroutines = "1.11.0"
 kotlinxSerialization = "1.11.0"
 coil = "3.6.3"
 ksp = "2.3.10"
+quickjsKt = "1.0.19"
+nanohttpd = "2.3.1"
+jsoup = "1.23.2"
+tinyPinyin = "2.0.3.RELEASE"
+readability4j = "1.0.8"
+richeditorCompose = "1.0.0-cmp-1.12.0-beta03"
+materialKolor = "6.0.0-beta01"
+colorpickerCompose = "1.1.4"
+zxing = "3.5.4"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -59,6 +68,15 @@ kotlinx-coroutines-swing = { group = "org.jetbrains.kotlinx", name = "kotlinx-co
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
+quickjs-kt = { group = "io.github.dokar3", name = "quickjs-kt", version.ref = "quickjsKt" }
+nanohttpd = { group = "org.nanohttpd", name = "nanohttpd", version.ref = "nanohttpd" }
+jsoup = { group = "org.jsoup", name = "jsoup", version.ref = "jsoup" }
+tinypinyin = { group = "io.github.biezhi", name = "TinyPinyin", version.ref = "tinyPinyin" }
+readability4j = { group = "net.dankito.readability4j", name = "readability4j", version.ref = "readability4j" }
+richeditor-compose = { group = "com.mohamedrejeb.richeditor", name = "richeditor-compose", version.ref = "richeditorCompose" }
+material-kolor-material3 = { group = "com.materialkolor", name = "material-kolor-material3", version.ref = "materialKolor" }
+colorpicker-compose = { group = "com.github.skydoves", name = "colorpicker-compose", version.ref = "colorpickerCompose" }
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 kotlin-test = { group = "org.jetbrains.kotlin", name = "kotlin-test", version.ref = "kotlin" }
 kotlin-test-junit5 = { group = "org.jetbrains.kotlin", name = "kotlin-test-junit5", version.ref = "kotlin" }
 junit-jupiter = { group = "org.junit.jupiter", name = "junit-jupiter", version.ref = "junit5" }
