@@ -41,12 +41,16 @@ class DampedDragAnimationPolicyTest {
         )
     }
 
+    private fun readDampedDragSource(): String = listOf(
+        File("design-system/src/commonMain/kotlin/com/android/purebilibili/core/ui/animation/DampedDragAnimation.kt"),
+        File("src/commonMain/kotlin/com/android/purebilibili/core/ui/animation/DampedDragAnimation.kt"),
+        File("design-system/src/main/java/com/android/purebilibili/core/ui/animation/DampedDragAnimation.kt"),
+        File("src/main/java/com/android/purebilibili/core/ui/animation/DampedDragAnimation.kt"),
+    ).first { it.exists() }.readText()
+
     @Test
     fun `shared drag animation uses 9-0-0 gesture detection with BiliPai drag scale`() {
-        val source = listOf(
-            File("design-system/src/main/java/com/android/purebilibili/core/ui/animation/DampedDragAnimation.kt"),
-            File("src/main/java/com/android/purebilibili/core/ui/animation/DampedDragAnimation.kt"),
-        ).first { it.exists() }.readText()
+        val source = readDampedDragSource()
         val dragSource = source
             .substringAfter("fun onDrag(")
             .substringBefore("fun onDragEnd(")
@@ -88,10 +92,7 @@ class DampedDragAnimationPolicyTest {
 
     @Test
     fun `drag velocity uses BiliPai value tracker for indicator deformation`() {
-        val source = listOf(
-            File("design-system/src/main/java/com/android/purebilibili/core/ui/animation/DampedDragAnimation.kt"),
-            File("src/main/java/com/android/purebilibili/core/ui/animation/DampedDragAnimation.kt"),
-        ).first { it.exists() }.readText()
+        val source = readDampedDragSource()
         val dragSource = source
             .substringAfter("fun onDrag(")
             .substringBefore("fun setPressed(")
@@ -114,10 +115,7 @@ class DampedDragAnimationPolicyTest {
 
     @Test
     fun `settle pulse counters distinguish drag release and click selection`() {
-        val source = listOf(
-            File("design-system/src/main/java/com/android/purebilibili/core/ui/animation/DampedDragAnimation.kt"),
-            File("src/main/java/com/android/purebilibili/core/ui/animation/DampedDragAnimation.kt"),
-        ).first { it.exists() }.readText()
+        val source = readDampedDragSource()
         val releaseSource = source
             .substringAfter("fun onDragEnd(")
             .substringBefore("fun updateIndex(")
@@ -135,10 +133,7 @@ class DampedDragAnimationPolicyTest {
 
     @Test
     fun `click index update keeps press progress until target settles`() {
-        val source = listOf(
-            File("design-system/src/main/java/com/android/purebilibili/core/ui/animation/DampedDragAnimation.kt"),
-            File("src/main/java/com/android/purebilibili/core/ui/animation/DampedDragAnimation.kt"),
-        ).first { it.exists() }.readText()
+        val source = readDampedDragSource()
         val updateIndexSource = source
             .substringAfter("fun updateIndex(index: Int)")
             .substringBefore("private const val BILIPAI_PRESSED_SCALE")

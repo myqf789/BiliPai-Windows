@@ -188,6 +188,8 @@ class AdaptiveListComponentPolicyTest {
     @Test
     fun `md3 native preference rows keep the selected global icon treatment`() {
         val source = listOf(
+            java.io.File("design-system/src/commonMain/kotlin/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt"),
+            java.io.File("src/commonMain/kotlin/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt"),
             java.io.File("design-system/src/main/java/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt"),
             java.io.File("src/main/java/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt"),
         ).first { it.exists() }.readText()
@@ -366,9 +368,12 @@ class AdaptiveListComponentPolicyTest {
 
     @Test
     fun `miuix search bar implementation uses official input field`() {
-        val source = java.io.File("design-system/src/main/java/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt")
-            .takeIf { it.exists() }
-            ?: java.io.File("src/main/java/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt")
+        val source = listOf(
+            java.io.File("design-system/src/commonMain/kotlin/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt"),
+            java.io.File("src/commonMain/kotlin/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt"),
+            java.io.File("design-system/src/main/java/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt"),
+            java.io.File("src/main/java/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt"),
+        ).first { it.exists() }
         val text = source.readText()
         val miuixSearchBarStart = text.indexOf("private fun MiuixAdaptiveSearchBar")
         assertTrue(miuixSearchBarStart >= 0)
@@ -382,6 +387,8 @@ class AdaptiveListComponentPolicyTest {
     @Test
     fun `force expanded search bar uses outlined text field on material3`() {
         val source = listOf(
+            java.io.File("design-system/src/commonMain/kotlin/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt"),
+            java.io.File("src/commonMain/kotlin/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt"),
             java.io.File("design-system/src/main/java/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt"),
             java.io.File("src/main/java/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt"),
         ).first { it.exists() }.readText()
@@ -424,10 +431,14 @@ class AdaptiveListComponentPolicyTest {
     @Test
     fun `settings search bar uses expanded miuix input field`() {
         val neutralApiSource = listOf(
+            java.io.File("design-system/src/commonMain/kotlin/com/android/purebilibili/core/ui/components/AppPreferenceComponents.kt"),
+            java.io.File("src/commonMain/kotlin/com/android/purebilibili/core/ui/components/AppPreferenceComponents.kt"),
             java.io.File("design-system/src/main/java/com/android/purebilibili/core/ui/components/AppPreferenceComponents.kt"),
             java.io.File("src/main/java/com/android/purebilibili/core/ui/components/AppPreferenceComponents.kt"),
         ).first { it.exists() }.readText()
         val rendererSource = listOf(
+            java.io.File("design-system/src/commonMain/kotlin/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt"),
+            java.io.File("src/commonMain/kotlin/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt"),
             java.io.File("design-system/src/main/java/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt"),
             java.io.File("src/main/java/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt"),
         ).first { it.exists() }.readText()
@@ -445,9 +456,12 @@ class AdaptiveListComponentPolicyTest {
 
     @Test
     fun `miuix generic search bar does not auto expand before user interaction`() {
-        val source = java.io.File("design-system/src/main/java/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt")
-            .takeIf { it.exists() }
-            ?: java.io.File("src/main/java/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt")
+        val source = listOf(
+            java.io.File("design-system/src/commonMain/kotlin/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt"),
+            java.io.File("src/commonMain/kotlin/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt"),
+            java.io.File("design-system/src/main/java/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt"),
+            java.io.File("src/main/java/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt"),
+        ).first { it.exists() }
         val text = source.readText()
         val miuixSearchBarStart = text.indexOf("private fun MiuixAdaptiveSearchBar")
         assertTrue(miuixSearchBarStart >= 0)

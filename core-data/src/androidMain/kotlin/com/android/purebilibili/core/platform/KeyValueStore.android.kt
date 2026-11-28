@@ -1,0 +1,49 @@
+package com.android.purebilibili.core.platform
+
+import android.content.Context
+import android.content.SharedPreferences
+
+private class AndroidKeyValueEditor(
+    private val delegate: SharedPreferences.Editor,
+) : KeyValueEditor {
+    override fun putString(key: String, value: String?): KeyValueEditor = apply {
+        delegate.putString(key, value)
+    }
+
+    override fun putLong(key: String, value: Long): KeyValueEditor = apply {
+        delegate.putLong(key, value)
+    }
+
+    override fun putBoolean(key: String, value: Boolean): KeyValueEditor = apply {
+        delegate.putBoolean(key, value)
+    }
+
+    override fun putStringSet(key: String, values: Set<String>?): KeyValueEditor = apply {
+        delegate.putStringSet(key, values)
+    }
+
+    override fun remove(key: String): KeyValueEditor = apply {
+        delegate.remove(key)
+    }
+
+    override fun apply() {
+        delegate.apply()
+    }
+
+    override fun commit(): Boolean = delegate.commit()
+}
+
+private class AndroidKeyValueStore(
+    private val prefs: SharedPreferences,
+) : KeyValueStore {
+    override fun getString(key: String, defValue: String?): String? = prefs.getString(key, defValue)
+    override fun getLong(key: String, defValue: Long): Long = prefs.getLong(key, defValue)
+    override fun getBoolean(key: String, defValue: Boolean): Boolean = prefs.getBoolean(key, defValue)
+    override fun getStringSet(key: String, defValues: Set<String>?): Set<String>? = prefs.getStringSet(key, defValues)
+    override fun edit(): KeyValueEditor = AndroidKeyValueEditor(prefs.edit())
+}
+
+actual object KeyValueStoreFactory {
+    actual fun open(context: PlatformContext, name: String): KeyValueStore =
+        AndroidKeyValueStore(context.appScopeContext().getSharedPreferences(name, Context.MODE_PRIVATE))
+}

@@ -325,20 +325,26 @@ class AppPrimitiveComponentsStructureTest {
     }
 
     private fun loadSource(): String {
-        val path = "src/main/java/com/android/purebilibili/core/ui/components/AppPrimitiveComponents.kt"
+        val commonPath = "src/commonMain/kotlin/com/android/purebilibili/core/ui/components/AppPrimitiveComponents.kt"
+        val legacyPath = "src/main/java/com/android/purebilibili/core/ui/components/AppPrimitiveComponents.kt"
         return listOf(
-            File(path),
-            File("design-system/$path"),
+            File(commonPath),
+            File("design-system/$commonPath"),
+            File(legacyPath),
+            File("design-system/$legacyPath"),
         ).firstOrNull(File::exists)?.readText()
             ?: error("Cannot locate AppPrimitiveComponents.kt from ${File(".").absolutePath}")
     }
 
     private fun loadSource(relativePath: String): String {
-        val path = "src/main/java/com/android/purebilibili/core/ui/$relativePath"
+        val commonPath = "src/commonMain/kotlin/com/android/purebilibili/core/ui/$relativePath"
+        val legacyPath = "src/main/java/com/android/purebilibili/core/ui/$relativePath"
         return listOf(
-            File(path),
-            File("design-system/$path"),
+            File(commonPath),
+            File("design-system/$commonPath"),
+            File(legacyPath),
+            File("design-system/$legacyPath"),
         ).firstOrNull(File::exists)?.readText()
-            ?: error("Cannot locate $path from ${File(".").absolutePath}")
+            ?: error("Cannot locate $relativePath from ${File(".").absolutePath}")
     }
 }

@@ -23,11 +23,7 @@ class AppDialogComponentsPolicyTest {
                 uiStyle = AppUiStyle.MIUIX
             )
         )
-        val source = java.io.File(
-            "src/main/java/com/android/purebilibili/core/ui/AdaptiveDialogComponents.kt"
-        ).takeIf { it.exists() } ?: java.io.File(
-            "design-system/src/main/java/com/android/purebilibili/core/ui/AdaptiveDialogComponents.kt"
-        )
+        val source = loadDesignSystemSource("core/ui/AdaptiveDialogComponents.kt")
         val dialogSource = source.readText()
         assertTrue(dialogSource.contains("WindowDialog("))
         assertTrue(dialogSource.contains("backgroundColor = Color.Transparent"))
@@ -72,21 +68,11 @@ class AppDialogComponentsPolicyTest {
 
     @Test
     fun `popup facades select native hosts and preserve the injected hinge surface`() {
-        val popupSurface = java.io.File(
-            "src/main/java/com/android/purebilibili/core/ui/AppPopupSurface.kt"
-        ).readText()
-        val sheet = java.io.File(
-            "src/main/java/com/android/purebilibili/core/ui/AppSheetComponents.kt"
-        ).readText()
-        val selection = java.io.File(
-            "src/main/java/com/android/purebilibili/core/ui/components/AppSelectionPreferenceComponents.kt"
-        ).readText()
-        val primitives = java.io.File(
-            "src/main/java/com/android/purebilibili/core/ui/components/AppPrimitiveComponents.kt"
-        ).readText()
-        val actionMenu = java.io.File(
-            "src/main/java/com/android/purebilibili/core/ui/components/AppWindowActionMenu.kt"
-        ).readText()
+        val popupSurface = loadDesignSystemSource("core/ui/AppPopupSurface.kt").readText()
+        val sheet = loadDesignSystemSource("core/ui/AppSheetComponents.kt").readText()
+        val selection = loadDesignSystemSource("core/ui/components/AppSelectionPreferenceComponents.kt").readText()
+        val primitives = loadDesignSystemSource("core/ui/components/AppPrimitiveComponents.kt").readText()
+        val actionMenu = loadDesignSystemSource("core/ui/components/AppWindowActionMenu.kt").readText()
 
         assertTrue(popupSurface.contains("LocalAppPopupSurfaceRenderer"))
         assertTrue(popupSurface.contains("renderer.Render("))
@@ -98,5 +84,15 @@ class AppDialogComponentsPolicyTest {
         assertTrue(primitives.contains("LocalAppUiStyle.current == AppUiStyle.MIUIX &&"))
         assertTrue(actionMenu.contains("WindowCascadingListPopup("))
         assertTrue(actionMenu.contains("action.onClick?.invoke()"))
+    }
+
+    private fun loadDesignSystemSource(relativePath: String): java.io.File {
+        return listOf(
+            java.io.File("src/commonMain/kotlin/com/android/purebilibili/$relativePath"),
+            java.io.File("design-system/src/commonMain/kotlin/com/android/purebilibili/$relativePath"),
+            java.io.File("src/main/java/com/android/purebilibili/$relativePath"),
+            java.io.File("design-system/src/main/java/com/android/purebilibili/$relativePath"),
+        ).firstOrNull { it.exists() }
+            ?: error("Cannot locate $relativePath from ${java.io.File(".").absolutePath}")
     }
 }

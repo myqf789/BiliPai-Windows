@@ -1,19 +1,33 @@
 plugins {
-    id("com.android.library")
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.kotlin.multiplatform.library)
 }
 
-android {
-    namespace = "com.android.purebilibili.materialicons"
-    compileSdk { version = release(37) { minorApiLevel = 0 } }
-    defaultConfig { minSdk = 26 }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
+kotlin {
+    android {
+        namespace = "com.android.purebilibili.materialicons"
+        compileSdk = 37
+        minSdk = 26
+
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+        }
     }
-    kotlin { jvmToolchain(21) }
-}
 
-dependencies {
-    api(platform(libs.androidx.compose.bom))
-    api("androidx.compose.material:material-icons-core:1.7.8")
+    jvm("desktop") {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+        }
+    }
+
+    sourceSets {
+        commonMain.dependencies {
+            val composeVersion = libs.versions.composeMultiplatform.get()
+            api("org.jetbrains.compose.material:material-icons-core:1.7.3")
+            api("org.jetbrains.compose.ui:ui:$composeVersion")
+        }
+        androidMain.dependencies {
+            api("androidx.compose.material:material-icons-core:1.7.8")
+        }
+    }
 }
