@@ -16,7 +16,6 @@ internal enum class BottomBarSelectionAction {
 }
 
 
-
 internal data class BottomPagerRenderBudget(
     val isTransitionRunning: Boolean,
     val forceLowBlurBudget: Boolean,
@@ -82,6 +81,8 @@ internal fun shouldScrollToTopOnBottomBarReselect(item: BottomNavItem): Boolean 
         BottomNavItem.HISTORY,
         BottomNavItem.PROFILE,
         BottomNavItem.FAVORITE,
+        BottomNavItem.FAVORITE_SUBSCRIBED,
+        BottomNavItem.SUBSCRIPTIONS,
         BottomNavItem.LIVE,
         BottomNavItem.WATCHLATER -> true
         BottomNavItem.LISTEN_VIDEO,
@@ -91,20 +92,22 @@ internal fun shouldScrollToTopOnBottomBarReselect(item: BottomNavItem): Boolean 
     }
 }
 
+internal fun resolveBottomBarBackTargetPage(visibleItems: List<BottomNavItem>): Int =
+    visibleItems.indexOf(BottomNavItem.HOME).coerceAtLeast(0)
+
 internal fun resolveAppSystemBackAction(
     isAtMainHostRoot: Boolean,
     currentBottomItem: BottomNavItem,
-    homeItem: BottomNavItem = BottomNavItem.HOME
+    rootBottomItem: BottomNavItem,
 ): AppSystemBackAction {
     if (!isAtMainHostRoot) {
         return AppSystemBackAction.NAVIGATE_UP
     }
-    if (currentBottomItem != homeItem) {
-        return AppSystemBackAction.RETURN_TO_HOME_TAB
+    if (currentBottomItem != rootBottomItem) {
+        return AppSystemBackAction.RETURN_TO_ROOT_TAB
     }
     return AppSystemBackAction.FINISH_ACTIVITY
 }
-
 
 
 internal fun resolveBottomPagerPageForRoute(
@@ -154,6 +157,14 @@ internal fun shouldPreferInAppBottomPagerOverSystemCardWindow(
         visibleItems = visibleBottomBarItems,
     ) != null
 }
+
+internal fun shouldAllowHomeForegroundRefreshForRoute(
+    topKey: BiliPaiNavKey?,
+    selectedItem: BottomNavItem,
+    feedPaneVisible: Boolean,
+    officialVideoChildActive: Boolean,
+): Boolean = topKey == BiliPaiNavKey.MainHost && selectedItem == BottomNavItem.HOME &&
+    feedPaneVisible && !officialVideoChildActive
 
 internal fun resolveBottomPagerItemForPage(
     page: Int,

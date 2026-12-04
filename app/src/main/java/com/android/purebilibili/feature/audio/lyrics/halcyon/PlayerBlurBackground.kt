@@ -8,19 +8,22 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import kotlin.math.cos
@@ -119,59 +122,91 @@ internal fun FluidLyricBackground(
     } else {
         0.28f
     }
+    val currentPulseState = rememberUpdatedState(pulse)
 
-    Canvas(
+    Spacer(
         modifier = modifier
             .background(palette.middle)
             .then(animationGate?.modifier ?: Modifier)
-    ) {
-        val drift = driftState?.value ?: 0.36f
-        drawRect(
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    palette.top.copy(alpha = 0.98f),
-                    palette.middle.copy(alpha = 0.98f),
-                    palette.bottom.copy(alpha = 1f),
-                ),
-            ),
-        )
-        val w = size.width
-        val h = size.height
-        val t = drift * Math.PI.toFloat() * 2f
-        val centers = listOf(
-            Offset((0.18f + 0.04f * sin(t)) * w, (0.24f + 0.08f * cos(t * 0.7f)) * h),
-            Offset((0.82f + 0.05f * cos(t * 0.8f)) * w, (0.20f + 0.06f * sin(t)) * h),
-            Offset((0.48f + 0.08f * sin(t * 0.55f)) * w, (0.62f + 0.05f * cos(t * 0.9f)) * h),
-            Offset((0.72f + 0.06f * sin(t * 0.95f)) * w, (0.86f + 0.04f * cos(t * 0.6f)) * h),
-        )
-        val colors = listOf(
-            palette.accent.copy(alpha = 0.22f + pulse * 0.05f),
-            Color.White.copy(alpha = 0.10f),
-            palette.top.copy(alpha = 0.20f),
-            Color.Black.copy(alpha = 0.20f),
-        )
-        centers.forEachIndexed { index, center ->
-            val radius = minOf(w, h) * (0.34f + index * 0.055f)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(colors[index], Color.Transparent),
-                    center = center,
-                    radius = radius,
-                ),
-                radius = radius,
-                center = center,
-            )
-        }
-        drawRect(
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    Color.Black.copy(alpha = 0.10f),
-                    Color.Transparent,
-                    Color.Black.copy(alpha = 0.42f),
-                ),
-            ),
-        )
-    }
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                val minDim = minOf(w, h).coerceAtLeast(1f)
+                val r0 = minDim * 0.34f
+                val r1 = minDim * 0.395f
+                val r2 = minDim * 0.45f
+                val r3 = minDim * 0.505f
+                val baseGradient = Brush.verticalGradient(
+                    colors = listOf(
+                        palette.top.copy(alpha = 0.98f),
+                        palette.middle.copy(alpha = 0.98f),
+                        palette.bottom.copy(alpha = 1f),
+                    ),
+                )
+                val blob0 = Brush.radialGradient(
+                    colors = listOf(palette.accent, Color.Transparent),
+                    center = Offset.Zero,
+                    radius = r0,
+                )
+                val blob1 = Brush.radialGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.10f), Color.Transparent),
+                    center = Offset.Zero,
+                    radius = r1,
+                )
+                val blob2 = Brush.radialGradient(
+                    colors = listOf(palette.top.copy(alpha = 0.20f), Color.Transparent),
+                    center = Offset.Zero,
+                    radius = r2,
+                )
+                val blob3 = Brush.radialGradient(
+                    colors = listOf(Color.Black.copy(alpha = 0.20f), Color.Transparent),
+                    center = Offset.Zero,
+                    radius = r3,
+                )
+                val vignetteGradient = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.Black.copy(alpha = 0.10f),
+                        Color.Transparent,
+                        Color.Black.copy(alpha = 0.42f),
+                    ),
+                )
+                onDrawBehind {
+                    val drift = driftState?.value ?: 0.36f
+                    val t = drift * Math.PI.toFloat() * 2f
+                    drawRect(brush = baseGradient)
+                    translate(
+                        left = (0.18f + 0.04f * sin(t)) * w,
+                        top = (0.24f + 0.08f * cos(t * 0.7f)) * h,
+                    ) {
+                        drawCircle(
+                            brush = blob0,
+                            radius = r0,
+                            center = Offset.Zero,
+                            alpha = (0.22f + currentPulseState.value * 0.05f).coerceIn(0f, 1f),
+                        )
+                    }
+                    translate(
+                        left = (0.82f + 0.05f * cos(t * 0.8f)) * w,
+                        top = (0.20f + 0.06f * sin(t)) * h,
+                    ) {
+                        drawCircle(brush = blob1, radius = r1, center = Offset.Zero)
+                    }
+                    translate(
+                        left = (0.48f + 0.08f * sin(t * 0.55f)) * w,
+                        top = (0.62f + 0.05f * cos(t * 0.9f)) * h,
+                    ) {
+                        drawCircle(brush = blob2, radius = r2, center = Offset.Zero)
+                    }
+                    translate(
+                        left = (0.72f + 0.06f * sin(t * 0.95f)) * w,
+                        top = (0.86f + 0.04f * cos(t * 0.6f)) * h,
+                    ) {
+                        drawCircle(brush = blob3, radius = r3, center = Offset.Zero)
+                    }
+                    drawRect(brush = vignetteGradient)
+                }
+            }
+    )
 }
 
 /** Halcyon `BeautifulLyricsDynamicBackground` (sampled cover colors + drifting blobs). */
@@ -201,6 +236,7 @@ internal fun BeautifulLyricsDynamicBackground(
     } else {
         0.36f
     }
+    val currentPulseState = rememberUpdatedState(pulse)
     val brightnessAlpha = (brightness.coerceIn(30, 120) / 100f).coerceIn(0.3f, 1.2f)
     val sampledColors = remember(coverBitmap, palette) {
         beautifulLyricsSampleColors(coverBitmap, palette)
@@ -208,7 +244,7 @@ internal fun BeautifulLyricsDynamicBackground(
     val lowBlurBudget = com.android.purebilibili.core.ui.performance.isLowBlurBudgetForced()
     val effectiveBlurDp = if (lowBlurBudget) 0.dp else blurPx.coerceIn(0, 80).dp
 
-    Canvas(
+    Spacer(
         modifier = modifier
             .background(palette.middle)
             .then(animationGate?.modifier ?: Modifier)
@@ -216,67 +252,99 @@ internal fun BeautifulLyricsDynamicBackground(
             .graphicsLayer {
                 scaleX = 1.08f
                 scaleY = 1.08f
+            }
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                val maxDim = maxOf(w, h).coerceAtLeast(1f)
+                val r0 = maxDim * 0.70f
+                val r1 = maxDim * 0.62f
+                val r2 = maxDim * 0.58f
+                val r3 = maxDim * 0.72f
+                val baseGradient = Brush.linearGradient(
+                    colors = listOf(
+                        sampledColors[0].copy(alpha = 1f),
+                        sampledColors[1].copy(alpha = (0.92f * brightnessAlpha).coerceIn(0.55f, 1f)),
+                        sampledColors[2].copy(alpha = 1f),
+                    ),
+                    start = Offset(0f, 0f),
+                    end = Offset(w, h),
+                )
+                val blob0 = Brush.radialGradient(
+                    colors = listOf(sampledColors[3].copy(alpha = 1f), Color.Transparent),
+                    center = Offset.Zero,
+                    radius = r0,
+                )
+                val blob1 = Brush.radialGradient(
+                    colors = listOf(
+                        sampledColors[4].copy(alpha = (0.66f * brightnessAlpha).coerceIn(0f, 1f)),
+                        Color.Transparent,
+                    ),
+                    center = Offset.Zero,
+                    radius = r1,
+                )
+                val blob2 = Brush.radialGradient(
+                    colors = listOf(
+                        sampledColors[5].copy(alpha = (0.58f * brightnessAlpha).coerceIn(0f, 1f)),
+                        Color.Transparent,
+                    ),
+                    center = Offset.Zero,
+                    radius = r2,
+                )
+                val blob3 = Brush.radialGradient(
+                    colors = listOf(
+                        sampledColors[6].copy(alpha = (0.72f * brightnessAlpha).coerceIn(0f, 1f)),
+                        Color.Transparent,
+                    ),
+                    center = Offset.Zero,
+                    radius = r3,
+                )
+                val vignetteGradient = Brush.verticalGradient(
+                    colorStops = arrayOf(
+                        0.0f to Color.Transparent,
+                        0.68f to Color.Transparent,
+                        1.0f to Color.Black.copy(alpha = 0.14f),
+                    ),
+                )
+                onDrawBehind {
+                    val activeDrift = activeDriftState?.value ?: 0.42f
+                    val t = activeDrift.coerceIn(0f, 1f) * Math.PI.toFloat() * 2f
+                    val blob0Alpha = ((0.70f + currentPulseState.value * 0.18f) * brightnessAlpha)
+                        .coerceIn(0f, 1f)
+                    drawRect(brush = baseGradient)
+                    translate(
+                        left = (0.12f + 0.42f * sin(t)) * w,
+                        top = (0.18f + 0.34f * cos(t)) * h,
+                    ) {
+                        drawCircle(
+                            brush = blob0,
+                            radius = r0,
+                            center = Offset.Zero,
+                            alpha = blob0Alpha,
+                        )
+                    }
+                    translate(
+                        left = (0.86f + 0.36f * cos(t * 2f + 0.35f)) * w,
+                        top = (0.26f + 0.36f * sin(t + 0.8f)) * h,
+                    ) {
+                        drawCircle(brush = blob1, radius = r1, center = Offset.Zero)
+                    }
+                    translate(
+                        left = (0.44f + 0.46f * sin(t * 2f + 1.4f)) * w,
+                        top = (0.58f + 0.32f * cos(t * 3f + 0.25f)) * h,
+                    ) {
+                        drawCircle(brush = blob2, radius = r2, center = Offset.Zero)
+                    }
+                    translate(
+                        left = (0.72f + 0.42f * cos(t + 2.1f)) * w,
+                        top = (0.84f + 0.28f * sin(t * 2f + 1.1f)) * h,
+                    ) {
+                        drawCircle(brush = blob3, radius = r3, center = Offset.Zero)
+                    }
+                    drawRect(brush = vignetteGradient)
+                }
             },
-    ) {
-        val activeDrift = activeDriftState?.value ?: 0.42f
-        val w = size.width
-        val h = size.height
-        drawRect(
-            brush = Brush.linearGradient(
-                colors = listOf(
-                    sampledColors[0].copy(alpha = 1f),
-                    sampledColors[1].copy(alpha = (0.92f * brightnessAlpha).coerceIn(0.55f, 1f)),
-                    sampledColors[2].copy(alpha = 1f),
-                ),
-                start = Offset(0f, 0f),
-                end = Offset(w, h),
-            ),
-        )
-        val centers = beautifulLyricsBlobCenters(activeDrift)
-        val blobs = listOf(
-            Triple(
-                sampledColors[3].copy(alpha = (0.70f + pulse * 0.18f) * brightnessAlpha),
-                Offset(centers[0].x * w, centers[0].y * h),
-                0.70f,
-            ),
-            Triple(
-                sampledColors[4].copy(alpha = 0.66f * brightnessAlpha),
-                Offset(centers[1].x * w, centers[1].y * h),
-                0.62f,
-            ),
-            Triple(
-                sampledColors[5].copy(alpha = 0.58f * brightnessAlpha),
-                Offset(centers[2].x * w, centers[2].y * h),
-                0.58f,
-            ),
-            Triple(
-                sampledColors[6].copy(alpha = 0.72f * brightnessAlpha),
-                Offset(centers[3].x * w, centers[3].y * h),
-                0.72f,
-            ),
-        )
-        blobs.forEach { (color, center, radiusFactor) ->
-            val radius = maxOf(w, h) * radiusFactor
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(color, Color.Transparent),
-                    center = center,
-                    radius = radius,
-                ),
-                radius = radius,
-                center = center,
-            )
-        }
-        drawRect(
-            brush = Brush.verticalGradient(
-                colorStops = arrayOf(
-                    0.0f to Color.Transparent,
-                    0.68f to Color.Transparent,
-                    1.0f to Color.Black.copy(alpha = 0.14f),
-                ),
-            ),
-        )
-    }
+    )
 }
 
 @Composable

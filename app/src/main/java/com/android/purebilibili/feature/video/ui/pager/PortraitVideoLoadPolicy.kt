@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
-import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.android.purebilibili.core.network.NetworkModule
 import com.android.purebilibili.core.player.PlaybackMediaCache
@@ -267,6 +266,7 @@ internal fun resolvePortraitPlaybackStreamUrls(
     targetQuality: Int = PORTRAIT_PLAYBACK_TARGET_QUALITY,
     isHevcSupported: Boolean = MediaUtils.isHevcSupported(),
     isAv1Supported: Boolean = MediaUtils.isAv1Supported(),
+    isDolbyVisionSupported: Boolean = MediaUtils.isDolbyVisionSupported(),
     isDolbyAudioSupported: Boolean = MediaUtils.isDolbyAtmosAudioSupported(),
     isDolbyAudioSoftwareDecoded: Boolean = MediaUtils.isDolbySoftwareAudioDecoderRequired(),
     requestedAudioQuality: Int = -1,
@@ -277,7 +277,7 @@ internal fun resolvePortraitPlaybackStreamUrls(
 ): PortraitPlaybackStreamUrls? {
     val dash = playData.dash
     if (dash != null) {
-        val playableVideos = videoTrackFilter(dash.video)
+        val playableVideos = videoTrackFilter(dash.video.filter { it.id != 126 || isDolbyVisionSupported })
         if (dash.video.isNotEmpty() && playableVideos.isEmpty()) return null
         val dashVideo = dash.copy(video = playableVideos).getBestVideo(
             targetQn = resolvePortraitDisplayedQualityId(
@@ -287,6 +287,7 @@ internal fun resolvePortraitPlaybackStreamUrls(
             ),
             isHevcSupported = isHevcSupported,
             isAv1Supported = isAv1Supported,
+            isDolbyVisionSupported = isDolbyVisionSupported,
             preferCodec = preferCodec,
             secondPreferCodec = secondPreferCodec,
         )
@@ -494,8 +495,6 @@ internal suspend fun prefetchPortraitPlaybackHead(
 internal fun buildPortraitCachedMediaSourceFactory(context: Context): DefaultMediaSourceFactory {
     val headers = buildPortraitPlaybackHttpHeaders()
     val upstreamFactory = com.android.purebilibili.core.player.PlaybackHttpDataSourceFactory.create(
-        context = context,
-        fallbackClient = NetworkModule.playbackOkHttpClient,
         headers = headers,
     )
     val dataSourceFactory: DataSource.Factory =

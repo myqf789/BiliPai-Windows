@@ -3,6 +3,7 @@ package com.android.purebilibili.feature.settings
 
 import com.android.purebilibili.core.ui.AppContentColors
 import com.android.purebilibili.core.ui.components.AppIcon
+import com.android.purebilibili.core.ui.components.AppSurface
 import com.android.purebilibili.core.ui.components.AppText
 
 import com.android.purebilibili.core.ui.components.AppSegmentOption
@@ -76,6 +77,8 @@ import com.android.purebilibili.feature.screenshot.AppScreenshotGestureMode
 import com.android.purebilibili.feature.video.subtitle.SubtitleAutoPreference
 import com.android.purebilibili.feature.video.subtitle.isSubtitleFeatureEnabledForUser
 import com.android.purebilibili.feature.plugin.PlaybackCdnPreference
+import com.android.purebilibili.feature.settings.AI_REPLY_FILTER_SETTING_ID
+import com.android.purebilibili.feature.settings.AiReplyFilterPreference
 import com.android.purebilibili.feature.settings.PlaybackCdnPreferenceMenu
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
@@ -195,6 +198,7 @@ fun PlaybackSettingsContent(
     val modeControlsEnabled = !stopPlaybackOnExit && backgroundPlaybackEnabled
     var pipPermissionGranted by remember(context) { mutableStateOf<Boolean?>(null) }
     val audioFocusEnabled = playbackPreferences.audioFocusEnabled
+    val superIslandMediaShareEnabled = playbackPreferences.superIslandMediaShareEnabled
     val audioModeAutoPipEnabled = playbackPreferences.audioModeAutoPipEnabled
     val audioNowPlayingBarEnabled = playbackPreferences.audioNowPlayingBarEnabled
     val audioNowPlayingBarDeleteButton by remember(context) {
@@ -202,6 +206,7 @@ fun PlaybackSettingsContent(
     }.collectAsStateWithLifecycle(initialValue = true)
     val audioNowPlayingBarImmersiveEnabled = playbackPreferences.audioNowPlayingBarImmersiveEnabled
     val audioNowPlayingBarOpensAudioMode = playbackPreferences.audioNowPlayingBarOpensAudioMode
+    val musicPlayerUiStyle = playbackPreferences.musicPlayerUiStyle
     val musicLyricsUiStyle = playbackPreferences.musicLyricsUiStyle
     val loudnessNormalizationEnabled = playbackPreferences.loudnessNormalizationEnabled
     val audioSpectrumEnabled = playbackPreferences.audioSpectrumEnabled
@@ -209,7 +214,7 @@ fun PlaybackSettingsContent(
     val playerDiagnosticLoggingEnabled by remember(context) { com.android.purebilibili.core.store.SettingsManager.getPlayerDiagnosticLoggingEnabled(context) }
         .collectAsStateWithLifecycle(initialValue = DEFAULT_PLAYER_DIAGNOSTIC_LOGGING_ENABLED)
     val playerInsightMode by remember(context) { SettingsManager.getPlayerInsightMode(context) }
-        .collectAsStateWithLifecycle(initialValue = SettingsManager.getPlayerInsightModeSync(context))
+        .collectAsStateWithLifecycle(initialValue = remember(context) { SettingsManager.getPlayerInsightModeSync(context) })
     val dashSegmentRequestsEnabled by remember(context) { com.android.purebilibili.core.store.SettingsManager.getDashSegmentRequestsEnabled(context) }
         .collectAsStateWithLifecycle(initialValue = DEFAULT_DASH_SEGMENT_REQUESTS_ENABLED)
     val qualitySwitchFailureDialogEnabled by remember(context) { SettingsManager.getQualitySwitchFailureDialogEnabled(context) }
@@ -489,7 +494,9 @@ SettingsItemAnchor("playback.video_second_codec_preference") {
                         AppPreferenceDivider()
                         val longPressSpeedLockEnabled by remember(context) {
                             SettingsManager.getLongPressSpeedLockEnabled(context)
-                        }.collectAsStateWithLifecycle(initialValue = SettingsManager.getLongPressSpeedLockEnabledSync(context))
+                        }.collectAsStateWithLifecycle(
+                            initialValue = remember(context) { SettingsManager.getLongPressSpeedLockEnabledSync(context) }
+                        )
                         SettingsItemAnchor("playback.long_press_speed_lock_enabled") {
                             AppSwitchPreference(
                                 icon = rememberSettingsSemanticIcon(SettingsIconRole.FULLSCREEN_LOCK),
@@ -498,6 +505,30 @@ SettingsItemAnchor("playback.video_second_codec_preference") {
                                 checked = longPressSpeedLockEnabled,
                                 onCheckedChange = { enabled ->
                                     scope.launch { SettingsManager.setLongPressSpeedLockEnabled(context, enabled) }
+                                },
+                                iconTint = AppContentColors.secondaryText(),
+                            )
+                        }
+                        AppPreferenceDivider()
+                        val longPressSpeedLockFeedbackEnabled by remember(context) {
+                            SettingsManager.getLongPressSpeedLockFeedbackEnabled(context)
+                        }.collectAsStateWithLifecycle(
+                            initialValue = remember(context) { SettingsManager.getLongPressSpeedLockFeedbackEnabledSync(context) }
+                        )
+                        SettingsItemAnchor("playback.long_press_speed_lock_feedback_enabled") {
+                            AppSwitchPreference(
+                                icon = rememberSettingsSemanticIcon(SettingsIconRole.LONG_PRESS_SPEED_LOCK_FEEDBACK),
+                                title = playbackSettingTitle("playback.long_press_speed_lock_feedback_enabled"),
+                                subtitle = if (longPressSpeedLockFeedbackEnabled) {
+                                    "锁定或解除倍速锁定时显示底部提示气泡"
+                                } else {
+                                    "锁定或解除倍速锁定时静默生效，不弹出提示气泡"
+                                },
+                                checked = longPressSpeedLockFeedbackEnabled,
+                                onCheckedChange = { enabled ->
+                                    scope.launch {
+                                        SettingsManager.setLongPressSpeedLockFeedbackEnabled(context, enabled)
+                                    }
                                 },
                                 iconTint = AppContentColors.secondaryText(),
                             )
@@ -565,7 +596,7 @@ SettingsItemAnchor("playback.video_second_codec_preference") {
                                         color = AppContentColors.secondaryText()
                                     )
                                 }
-                                Surface(
+                                AppSurface(
                                     shape = AppShapes.container(ContainerLevel.Pill),
                                     color = MaterialTheme.colorScheme.primaryContainer
                                 ) {
@@ -611,7 +642,7 @@ SettingsItemAnchor("playback.video_second_codec_preference") {
                                         color = AppContentColors.secondaryText()
                                     )
                                 }
-                                Surface(
+                                AppSurface(
                                     shape = AppShapes.container(ContainerLevel.Pill),
                                     color = MaterialTheme.colorScheme.primaryContainer
                                 ) {
@@ -707,12 +738,9 @@ SettingsItemAnchor("playback.video_second_codec_preference") {
             }
             miniPlayerPreferenceGroup(PlaybackMiniPlayerGroup.BACKGROUND) {
                 val miniPlayerOptions = remember {
-                    listOf(
-                        AppSegmentOption(SettingsManager.MiniPlayerMode.OFF, "默认"),
-                        AppSegmentOption(SettingsManager.MiniPlayerMode.IN_APP_ONLY, "小窗"),
-                        AppSegmentOption(SettingsManager.MiniPlayerMode.SYSTEM_PIP, "画中画"),
-                        AppSegmentOption(SettingsManager.MiniPlayerMode.IN_APP_AND_SYSTEM_PIP, "两种小窗"),
-                    )
+                    SettingsManager.MiniPlayerMode.entries.map { mode ->
+                        AppSegmentOption(mode, mode.label, description = mode.description)
+                    }
                 }
                 SettingsItemAnchor("playback.stop_playback_on_exit") {
                     AppSwitchPreference(
@@ -768,6 +796,26 @@ SettingsItemAnchor("playback.video_second_codec_preference") {
                             settingsScope.launch {
                                 com.android.purebilibili.core.store.SettingsManager
                                     .setAudioFocusEnabled(context, it)
+                            }
+                        },
+                        iconTint = AppContentColors.secondaryText()
+                    )
+                }
+                AppPreferenceDivider()
+                SettingsItemAnchor("playback.super_island_media_share_enabled") {
+                    AppSwitchPreference(
+                        icon = rememberSettingsSemanticIcon(SettingsIconRole.SETTINGS_SHARE),
+                        title = playbackSettingTitle("playback.super_island_media_share_enabled"),
+                        subtitle = if (superIslandMediaShareEnabled) {
+                            "在小米 HyperOS 3+ 设备后台或小窗播放时，支持直接从超级岛拖出分享链接"
+                        } else {
+                            "关闭后不再向媒体通知写入小米超级岛拖拽分享参数"
+                        },
+                        checked = superIslandMediaShareEnabled,
+                        onCheckedChange = { enabled ->
+                            settingsScope.launch {
+                                com.android.purebilibili.core.store.SettingsManager
+                                    .setSuperIslandMediaShareEnabled(context, enabled)
                             }
                         },
                         iconTint = AppContentColors.secondaryText()
@@ -912,10 +960,14 @@ SettingsItemAnchor("playback.video_second_codec_preference") {
                 AppPreferenceDivider()
                 val sleepTimerFadeOutEnabled by remember(context) {
                     SettingsManager.getSleepTimerFadeOutEnabled(context)
-                }.collectAsStateWithLifecycle(initialValue = SettingsManager.getSleepTimerFadeOutEnabledSync(context))
+                }.collectAsStateWithLifecycle(
+                    initialValue = remember(context) { SettingsManager.getSleepTimerFadeOutEnabledSync(context) }
+                )
                 val sleepTimerFadeDurationSec by remember(context) {
                     SettingsManager.getSleepTimerFadeDurationSec(context)
-                }.collectAsStateWithLifecycle(initialValue = SettingsManager.getSleepTimerFadeDurationSecSync(context))
+                }.collectAsStateWithLifecycle(
+                    initialValue = remember(context) { SettingsManager.getSleepTimerFadeDurationSecSync(context) }
+                )
                 SettingsItemAnchor("playback.sleep_timer_fade_out_enabled") {
                     AppSwitchPreference(
                         icon = rememberSettingsSemanticIcon(SettingsIconRole.LOUDNESS_NORMALIZATION),
@@ -964,6 +1016,117 @@ SettingsItemAnchor("playback.video_second_codec_preference") {
                         iconTint = AppContentColors.secondaryText()
                     )
                 }
+                val bluetoothMonoAudioEnabled by remember(context) {
+                    com.android.purebilibili.core.store.player.PiliPlayerMenuStore.monoAudioEnabled(context)
+                }.collectAsStateWithLifecycle(initialValue = false)
+                val bluetoothSafeGainEnabled by remember(context) {
+                    com.android.purebilibili.core.store.player.PiliPlayerMenuStore.bluetoothSafeGainEnabled(context)
+                }.collectAsStateWithLifecycle(initialValue = true)
+                val bluetoothDisconnectRewindEnabled by remember(context) {
+                    com.android.purebilibili.core.store.player.PiliPlayerMenuStore.bluetoothDisconnectRewindEnabled(context)
+                }.collectAsStateWithLifecycle(initialValue = true)
+                val bluetoothHeadphoneHiResPolicyEnabled by remember(context) {
+                    com.android.purebilibili.core.store.player.PiliPlayerMenuStore.bluetoothHeadphoneHiResPolicyEnabled(context)
+                }.collectAsStateWithLifecycle(initialValue = false)
+                val bluetoothMediaButtonBehavior by remember(context) {
+                    com.android.purebilibili.core.store.player.PiliPlayerMenuStore.bluetoothMediaButtonBehavior(context)
+                }.collectAsStateWithLifecycle(
+                    initialValue = com.android.purebilibili.core.player.audio.BluetoothMediaButtonBehavior.QUEUE_TRACK
+                )
+                AppPreferenceDivider()
+                SettingsItemAnchor("playback.bluetooth_mono_audio_enabled") {
+                    AppSwitchPreference(
+                        icon = rememberSettingsSemanticIcon(SettingsIconRole.BLUETOOTH_MONO_AUDIO),
+                        title = playbackSettingTitle("playback.bluetooth_mono_audio_enabled"),
+                        subtitle = "只戴一只耳机时实时合并左右声道，避免分轨人声缺失",
+                        checked = bluetoothMonoAudioEnabled,
+                        onCheckedChange = { enabled ->
+                            settingsScope.launch {
+                                com.android.purebilibili.core.store.player.PiliPlayerMenuStore
+                                    .setMonoAudioEnabled(context, enabled)
+                            }
+                        },
+                        iconTint = AppContentColors.secondaryText(),
+                    )
+                }
+                AppPreferenceDivider()
+                SettingsItemAnchor("playback.bluetooth_safe_gain_enabled") {
+                    AppSwitchPreference(
+                        icon = rememberSettingsSemanticIcon(SettingsIconRole.BLUETOOTH_SAFE_GAIN),
+                        title = playbackSettingTitle("playback.bluetooth_safe_gain_enabled"),
+                        subtitle = "连接蓝牙或有线耳机时自动将高于 100% 的软件增益重置为 100%",
+                        checked = bluetoothSafeGainEnabled,
+                        onCheckedChange = { enabled ->
+                            settingsScope.launch {
+                                com.android.purebilibili.core.store.player.PiliPlayerMenuStore
+                                    .setBluetoothSafeGainEnabled(context, enabled)
+                            }
+                        },
+                        iconTint = AppContentColors.secondaryText(),
+                    )
+                }
+                AppPreferenceDivider()
+                SettingsItemAnchor("playback.bluetooth_disconnect_rewind_enabled") {
+                    AppSwitchPreference(
+                        icon = rememberSettingsSemanticIcon(SettingsIconRole.BLUETOOTH_DISCONNECT_REWIND),
+                        title = playbackSettingTitle("playback.bluetooth_disconnect_rewind_enabled"),
+                        subtitle = "蓝牙断连后 10 分钟内续播自动回退 2.5 秒并柔和淡入（含后台听视频）",
+                        checked = bluetoothDisconnectRewindEnabled,
+                        onCheckedChange = { enabled ->
+                            settingsScope.launch {
+                                com.android.purebilibili.core.store.player.PiliPlayerMenuStore
+                                    .setBluetoothDisconnectRewindEnabled(context, enabled)
+                            }
+                        },
+                        iconTint = AppContentColors.secondaryText(),
+                    )
+                }
+                AppPreferenceDivider()
+                SettingsItemAnchor("playback.bluetooth_headphone_hires_policy_enabled") {
+                    AppSwitchPreference(
+                        icon = rememberSettingsSemanticIcon(SettingsIconRole.BLUETOOTH_HEADPHONE_HIRES),
+                        title = playbackSettingTitle("playback.bluetooth_headphone_hires_policy_enabled"),
+                        subtitle = "普通视频和后台收听会随输出切换音质。耳机优先尝试 Hi-Res，外放优先常规音轨",
+                        checked = bluetoothHeadphoneHiResPolicyEnabled,
+                        onCheckedChange = { enabled ->
+                            settingsScope.launch {
+                                com.android.purebilibili.core.store.player.PiliPlayerMenuStore
+                                    .setBluetoothHeadphoneHiResPolicyEnabled(context, enabled)
+                            }
+                        },
+                        iconTint = AppContentColors.secondaryText(),
+                    )
+                }
+                AppPreferenceDivider()
+                SettingsItemAnchor("playback.bluetooth_media_button_behavior") {
+                    SettingsSingleChoicePreference(
+                        icon = rememberSettingsSemanticIcon(SettingsIconRole.BLUETOOTH_MEDIA_BUTTON),
+                        title = playbackSettingTitle("playback.bluetooth_media_button_behavior"),
+                        subtitle = bluetoothMediaButtonBehavior.description,
+                        options = listOf(
+                            AppSegmentOption(
+                                com.android.purebilibili.core.player.audio.BluetoothMediaButtonBehavior.QUEUE_TRACK,
+                                "切曲",
+                            ),
+                            AppSegmentOption(
+                                com.android.purebilibili.core.player.audio.BluetoothMediaButtonBehavior.SMART_VIDEO_SEEK,
+                                "智能",
+                            ),
+                            AppSegmentOption(
+                                com.android.purebilibili.core.player.audio.BluetoothMediaButtonBehavior.SEEK_15S,
+                                "快进退15s",
+                            ),
+                        ),
+                        selectedValue = bluetoothMediaButtonBehavior,
+                        onSelectionChange = { behavior ->
+                            settingsScope.launch {
+                                com.android.purebilibili.core.store.player.PiliPlayerMenuStore
+                                    .setBluetoothMediaButtonBehavior(context, behavior)
+                            }
+                        },
+                        iconTint = AppContentColors.secondaryText(),
+                    )
+                }
                 AppPreferenceDivider()
                 SettingsItemAnchor("playback.startup_auto_play_enabled") {
                     AppSwitchPreference(
@@ -979,6 +1142,36 @@ SettingsItemAnchor("playback.video_second_codec_preference") {
                             settingsScope.launch {
                                 com.android.purebilibili.core.store.SettingsManager
                                     .setStartupAutoPlayEnabled(context, it)
+                            }
+                        },
+                        iconTint = AppContentColors.secondaryText()
+                    )
+                }
+                AppPreferenceDivider()
+                SettingsItemAnchor("playback.music_player_ui_style") {
+                    SettingsSingleChoicePreference(
+                        icon = rememberSettingsSemanticIcon(SettingsIconRole.DISPLAY_STYLE),
+                        title = settingItemTitle("playback.music_player_ui_style"),
+                        subtitle = when (musicPlayerUiStyle) {
+                            SettingsManager.MusicPlayerUiStyle.ALBUM ->
+                                "专辑封面双页沉浸；可在听视频菜单中切换"
+                            SettingsManager.MusicPlayerUiStyle.PODCAST ->
+                                "播客随听卡片；包含作者关注、互动统计与 15 秒快进退"
+                        },
+                        options = listOf(
+                            AppSegmentOption(
+                                SettingsManager.MusicPlayerUiStyle.ALBUM,
+                                SettingsManager.MusicPlayerUiStyle.ALBUM.label
+                            ),
+                            AppSegmentOption(
+                                SettingsManager.MusicPlayerUiStyle.PODCAST,
+                                SettingsManager.MusicPlayerUiStyle.PODCAST.label
+                            ),
+                        ),
+                        selectedValue = musicPlayerUiStyle,
+                        onSelectionChange = { style ->
+                            settingsScope.launch {
+                                SettingsManager.setMusicPlayerUiStyle(context, style)
                             }
                         },
                         iconTint = AppContentColors.secondaryText()
@@ -1308,7 +1501,17 @@ SettingsItemAnchor("playback.video_second_codec_preference") {
                     val autoHighestQualityEnabled = playbackPreferences.autoHighestQualityEnabled
                     val directedTrafficEnabled = playbackPreferences.directedTrafficEnabled
                     val resilientVideoBuffer by remember(context) { SettingsManager.getResilientVideoBuffer(context) }
-                        .collectAsStateWithLifecycle(initialValue = SettingsManager.getResilientVideoBufferSync(context))
+                        .collectAsStateWithLifecycle(
+                            initialValue = remember(context) { SettingsManager.getResilientVideoBufferSync(context) }
+                        )
+                    val weakNetworkDegradePromptEnabled by remember(context) {
+                        SettingsManager.getWeakNetworkDegradePromptEnabled(context)
+                    }.collectAsStateWithLifecycle(initialValue = true)
+                    val weakNetworkAdaptiveState by remember(context) {
+                        SettingsManager.getWeakNetworkAdaptiveLearningState(context)
+                    }.collectAsStateWithLifecycle(
+                        initialValue = com.android.purebilibili.feature.video.ui.overlay.WeakNetworkAdaptiveState()
+                    )
                     val isLoggedIn = com.android.purebilibili.data.repository.VideoRepository.isPlaybackLoggedIn()
                     val isVip = com.android.purebilibili.data.repository.VideoRepository.isPlaybackVip()
 
@@ -1355,6 +1558,52 @@ SettingsItemAnchor("playback.video_second_codec_preference") {
                                     scope.launch { SettingsManager.setResilientVideoBuffer(context, enabled) }
                                 },
                                 iconTint = AppContentColors.secondaryText(),
+                            )
+                        }
+                        AppPreferenceDivider()
+
+                        SettingsItemAnchor("playback.weak_network_degrade_prompt_enabled") {
+                            AppSwitchPreference(
+                                icon = rememberSettingsSemanticIcon(SettingsIconRole.WEAK_NETWORK_DEGRADE_PROMPT),
+                                title = playbackSettingTitle("playback.weak_network_degrade_prompt_enabled"),
+                                subtitle = com.android.purebilibili.feature.video.ui.overlay.resolveWeakNetworkDegradeSettingSubtitle(
+                                    enabled = weakNetworkDegradePromptEnabled,
+                                    state = weakNetworkAdaptiveState,
+                                ),
+                                checked = weakNetworkDegradePromptEnabled,
+                                onCheckedChange = { enabled ->
+                                    scope.launch {
+                                        SettingsManager.setWeakNetworkDegradePromptEnabled(context, enabled)
+                                    }
+                                },
+                                iconTint = AppContentColors.secondaryText(),
+                                titleTrailingContent = if (weakNetworkDegradePromptEnabled && weakNetworkAdaptiveState.hasLearnedFeedback) {
+                                    {
+                                        AppSurface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                            onClick = {
+                                                scope.launch {
+                                                    SettingsManager.resetWeakNetworkPromptLearning(context)
+                                                }
+                                                android.widget.Toast.makeText(
+                                                    context,
+                                                    "已重置弱网提示习惯",
+                                                    android.widget.Toast.LENGTH_SHORT,
+                                                ).show()
+                                            },
+                                        ) {
+                                            Text(
+                                                text = "重置习惯",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    null
+                                },
                             )
                         }
                         AppPreferenceDivider()
@@ -1633,9 +1882,18 @@ private fun PlaybackInteractionSettingsSection(
     val autoPlayEnabled by remember(context) { com.android.purebilibili.core.store.SettingsManager.getAutoPlay(context) }.collectAsStateWithLifecycle(initialValue = true)
     val showDetailRelatedVideos by remember(context) { SettingsManager.getShowDetailRelatedVideos(context) }
         .collectAsStateWithLifecycle(initialValue = true)
-    val nextWatchHintEnabled by remember(context) { SettingsManager.getNextWatchHintEnabled(context) }
-        .collectAsStateWithLifecycle(initialValue = true)
+    val endScreenNextPromptMode by remember(context) {
+        SettingsManager.getEndScreenNextPromptMode(context)
+    }.collectAsStateWithLifecycle(
+        initialValue = com.android.purebilibili.core.store.EndScreenNextPromptMode.BOTTOM_RIGHT_COUNTDOWN
+    )
+    val completionKeepsakePromptEnabled by remember(context) {
+        SettingsManager.getCompletionKeepsakePromptEnabled(context)
+    }.collectAsStateWithLifecycle(initialValue = true)
     val externalPlaylistAutoContinueEnabled by remember(context) { com.android.purebilibili.core.store.SettingsManager.getExternalPlaylistAutoContinue(context) }.collectAsStateWithLifecycle(initialValue = true)
+    val spaceCollectionContinueToUploadsEnabled by remember(context) {
+        com.android.purebilibili.core.store.SettingsManager.getSpaceCollectionContinueToUploads(context)
+    }.collectAsStateWithLifecycle(initialValue = false)
     val resumePlaybackPromptEnabled by remember(context) { com.android.purebilibili.core.store.SettingsManager.getResumePlaybackPromptEnabled(context) }.collectAsStateWithLifecycle(initialValue = true)
     val spacePlayedVideoLocatePromptEnabled by remember(context) { com.android.purebilibili.core.store.SettingsManager.getSpacePlayedVideoLocatePromptEnabled(context) }.collectAsStateWithLifecycle(initialValue = true)
     val playbackCompletionBehavior by remember(context) { com.android.purebilibili.core.store.SettingsManager.getPlaybackCompletionBehavior(context) }
@@ -1817,15 +2075,55 @@ private fun PlaybackInteractionSettingsSection(
         }
         AppPreferenceDivider()
         SettingsItemAnchor("playback.next_watch_hint_enabled") {
-            AppSwitchPreference(
+            val endScreenPromptOptions = remember {
+                listOf(
+                    AppSegmentOption(
+                        com.android.purebilibili.core.store.EndScreenNextPromptMode.OFF,
+                        com.android.purebilibili.core.store.EndScreenNextPromptMode.OFF.label,
+                    ),
+                    AppSegmentOption(
+                        com.android.purebilibili.core.store.EndScreenNextPromptMode.TOP_RIGHT_HINT,
+                        com.android.purebilibili.core.store.EndScreenNextPromptMode.TOP_RIGHT_HINT.label,
+                    ),
+                    AppSegmentOption(
+                        com.android.purebilibili.core.store.EndScreenNextPromptMode.BOTTOM_RIGHT_COUNTDOWN,
+                        com.android.purebilibili.core.store.EndScreenNextPromptMode.BOTTOM_RIGHT_COUNTDOWN.label,
+                    ),
+                )
+            }
+            SettingsSingleChoicePreference(
                 icon = rememberSettingsSemanticIcon(SettingsIconRole.NEXT_VIDEO_HINT),
                 title = playbackSettingTitle("playback.next_watch_hint_enabled"),
-                subtitle = "视频最后 5 秒显示“接下来观看”提示条（与全屏片尾倒计时浮卡独立控制），关闭不影响自动续播",
-                checked = nextWatchHintEnabled,
-                onCheckedChange = { enabled ->
-                    scope.launch { SettingsManager.setNextWatchHintEnabled(context, enabled) }
+                subtitle = when (endScreenNextPromptMode) {
+                    com.android.purebilibili.core.store.EndScreenNextPromptMode.OFF ->
+                        "片尾不显示下一集或推荐浮卡，关闭不影响自动续播"
+                    com.android.purebilibili.core.store.EndScreenNextPromptMode.TOP_RIGHT_HINT ->
+                        "片尾最后 5 秒在右上角显示轻量下一集提示条，关闭不影响自动续播"
+                    com.android.purebilibili.core.store.EndScreenNextPromptMode.BOTTOM_RIGHT_COUNTDOWN ->
+                        "片尾最后 8 秒在右下角显示倒计时卡片；番剧、离线与竖屏页自动回退为右上角提示"
                 },
-                iconTint = AppContentColors.secondaryText()
+                options = endScreenPromptOptions,
+                selectedValue = endScreenNextPromptMode,
+                onSelectionChange = { mode ->
+                    scope.launch { SettingsManager.setEndScreenNextPromptMode(context, mode) }
+                },
+            )
+        }
+        AppPreferenceDivider()
+        SettingsItemAnchor("playback.completion_keepsake_prompt_enabled") {
+            AppSwitchPreference(
+                icon = rememberSettingsSemanticIcon(SettingsIconRole.COMPLETION_KEEPSAKE_PROMPT),
+                title = playbackSettingTitle("playback.completion_keepsake_prompt_enabled"),
+                subtitle = if (completionKeepsakePromptEnabled) {
+                    "追番、合集或多 P 看完最后一集时，弹出完结纪念与短评记录面板"
+                } else {
+                    "关闭后播完不再弹出；个人回顾中已保存的完结纪念仍可查看与编辑"
+                },
+                checked = completionKeepsakePromptEnabled,
+                onCheckedChange = { enabled ->
+                    scope.launch { SettingsManager.setCompletionKeepsakePromptEnabled(context, enabled) }
+                },
+                iconTint = AppContentColors.secondaryText(),
             )
         }
         AppPreferenceDivider()
@@ -1890,6 +2188,26 @@ private fun PlaybackInteractionSettingsSection(
                     scope.launch {
                         com.android.purebilibili.core.store.SettingsManager
                             .setExternalPlaylistAutoContinue(context, it)
+                    }
+                },
+                iconTint = AppContentColors.secondaryText()
+            )
+        }
+        AppPreferenceDivider()
+        SettingsItemAnchor("playback.space_collection_continue_to_uploads_enabled") {
+            AppSwitchPreference(
+                icon = rememberSettingsSemanticIcon(SettingsIconRole.SPACE_COLLECTION_CONTINUE_TO_UPLOADS),
+                title = playbackSettingTitle("playback.space_collection_continue_to_uploads_enabled"),
+                subtitle = if (spaceCollectionContinueToUploadsEnabled) {
+                    "从 UP 主主页进入合集时，播完当前合集后继续播放该 UP 主的其他投稿"
+                } else {
+                    "从 UP 主主页进入合集时，播完当前合集即停止，不自动跳到其他投稿"
+                },
+                checked = spaceCollectionContinueToUploadsEnabled,
+                onCheckedChange = {
+                    scope.launch {
+                        com.android.purebilibili.core.store.SettingsManager
+                            .setSpaceCollectionContinueToUploads(context, it)
                     }
                 },
                 iconTint = AppContentColors.secondaryText()
@@ -2256,6 +2574,10 @@ SettingsItemAnchor("playback.comment_collapsed_reply_preview_limit") {
         )
 }
         AppPreferenceDivider()
+        SettingsItemAnchor(AI_REPLY_FILTER_SETTING_ID) {
+            AiReplyFilterPreference()
+        }
+        AppPreferenceDivider()
         SettingsItemAnchor(SUB_REPLY_STYLE_SETTING_ID) {
             SettingsSingleChoicePreference(
                 icon = rememberSettingsSemanticIcon(SettingsIconRole.SUB_REPLY_THREADED),
@@ -2426,6 +2748,7 @@ internal enum class PlaybackMiniPlayerGroup(
         "playback.stop_playback_on_exit",
         "playback.background_playback_enabled",
         "playback.audio_focus_enabled",
+        "playback.super_island_media_share_enabled",
         "playback.mini_player_mode",
     ),
     NOW_PLAYING_BAR(
@@ -2442,6 +2765,7 @@ internal enum class PlaybackMiniPlayerGroup(
         "playback.sleep_timer_fade_duration_sec",
         "playback.audio_spectrum_enabled",
         "playback.startup_auto_play_enabled",
+        "playback.music_player_ui_style",
         "playback.music_lyrics_ui_style",
         "playback.music_theme_color_mode",
     ),
@@ -2485,6 +2809,7 @@ internal enum class PlaybackFullscreenGroup(private vararg val settingIds: Strin
         "playback.pause_on_player_collapse_enabled",
         "playback.portrait_swipe_to_fullscreen_enabled",
         "playback.direct_portrait_story_entry",
+        "playback.fullscreen_button_opens_portrait_feed",
         "playback.portrait_only_vertical_recommendations",
         "playback.launch_to_portrait_feed_on_startup",
         "playback.portrait_swipe_down_minimize_enabled",
@@ -2544,7 +2869,6 @@ internal enum class PlaybackFullscreenGroup(private vararg val settingIds: Strin
         "playback.show_fullscreen_time",
         "playback.fullscreen_action_counts",
         "playback.show_fullscreen_action_items",
-        "playback.end_screen_next_countdown_enabled",
     ),
     PROGRESS(
         "playback.chapter_display_mode",
@@ -2552,6 +2876,7 @@ internal enum class PlaybackFullscreenGroup(private vararg val settingIds: Strin
         "playback.progress_peak_danmaku_enabled",
         "playback.progress_fine_scrubbing_enabled",
         "playback.progress_snap_and_origin_cancel_enabled",
+        "playback.progress_relative_drag_enabled",
     );
 
     val itemKey: String
@@ -2870,6 +3195,9 @@ SettingsItemAnchor("playback.seek_backward_seconds") {
         .collectAsStateWithLifecycle(initialValue = false)
         val portraitSwipeToFullscreenEnabled = playerConfiguration.portraitSwipeToFullscreenEnabled
         val directPortraitStoryEntry = playerConfiguration.directPortraitStoryEntry
+        val fullscreenButtonOpensPortraitFeed by remember(context) {
+            SettingsManager.getFullscreenButtonOpensPortraitFeed(context)
+        }.collectAsStateWithLifecycle(initialValue = true)
         val portraitOnlyVerticalRecommendations by remember(context) { com.android.purebilibili.core.store.SettingsManager.getPortraitOnlyVerticalRecommendations(context) }
         .collectAsStateWithLifecycle(initialValue = false)
         val launchToPortraitFeedOnStartup = playerConfiguration.launchToPortraitFeedOnStartup
@@ -2974,6 +3302,22 @@ SettingsItemAnchor("playback.portrait_player_collapse_mode") {
                     }
                 },
                 iconTint = AppContentColors.secondaryText()
+            )
+        }
+
+        AppPreferenceDivider()
+        SettingsItemAnchor("playback.fullscreen_button_opens_portrait_feed") {
+            AppSwitchPreference(
+                icon = rememberSettingsSemanticIcon(SettingsIconRole.FULLSCREEN_PORTRAIT_FEED),
+                title = playbackSettingTitle("playback.fullscreen_button_opens_portrait_feed"),
+                subtitle = "手机全屏方向为自动时，关闭后只全屏播放当前竖屏视频",
+                checked = fullscreenButtonOpensPortraitFeed,
+                onCheckedChange = { enabled ->
+                    scope.launch {
+                        SettingsManager.setFullscreenButtonOpensPortraitFeed(context, enabled)
+                    }
+                },
+                iconTint = AppContentColors.secondaryText(),
             )
         }
 
@@ -3853,26 +4197,6 @@ SettingsItemAnchor("playback.app_screenshot_capture_mode") {
                 iconTint = AppContentColors.secondaryText()
             )
             }
-        val endScreenNextCountdownEnabled by remember(context) {
-            SettingsManager.getEndScreenNextCountdownEnabled(context)
-        }.collectAsStateWithLifecycle(initialValue = true)
-        AppPreferenceDivider()
-        SettingsItemAnchor("playback.end_screen_next_countdown_enabled") {
-            AppSwitchPreference(
-                icon = rememberSettingsSemanticIcon(SettingsIconRole.END_SCREEN_NEXT_COUNTDOWN),
-                title = playbackSettingTitle("playback.end_screen_next_countdown_enabled"),
-                subtitle = if (endScreenNextCountdownEnabled) {
-                    "视频临近结束时在画面右下角浮出即将播放倒计时卡片（与“接下来观看卡片”独立控制）"
-                } else {
-                    "关闭后片尾不再浮出即将播放倒计时卡片"
-                },
-                checked = endScreenNextCountdownEnabled,
-                onCheckedChange = { enabled ->
-                    scope.launch { SettingsManager.setEndScreenNextCountdownEnabled(context, enabled) }
-                },
-                iconTint = AppContentColors.secondaryText(),
-            )
-        }
     }
 
     fullscreenPreferenceGroup(PlaybackFullscreenGroup.PROGRESS) {
@@ -3886,6 +4210,8 @@ SettingsItemAnchor("playback.app_screenshot_capture_mode") {
             .collectAsStateWithLifecycle(initialValue = true)
         val progressSnapAndOriginCancelEnabled by remember(context) { SettingsManager.getProgressSnapAndOriginCancelEnabled(context) }
             .collectAsStateWithLifecycle(initialValue = true)
+        val progressRelativeDragEnabled by remember(context) { SettingsManager.getProgressRelativeDragEnabled(context) }
+            .collectAsStateWithLifecycle(initialValue = false)
 
         AppPreferenceDivider()
         SettingsItemAnchor("playback.chapter_display_mode") {
@@ -3978,6 +4304,25 @@ SettingsItemAnchor("playback.bottom_progress_behavior") {
                 iconTint = AppContentColors.secondaryText(),
             )
         }
+        AppPreferenceDivider()
+        SettingsItemAnchor("playback.progress_relative_drag_enabled") {
+            AppSwitchPreference(
+                icon = rememberSettingsSemanticIcon(SettingsIconRole.PROGRESS_RELATIVE_DRAG),
+                title = playbackSettingTitle("playback.progress_relative_drag_enabled"),
+                subtitle = if (progressRelativeDragEnabled) {
+                    "拖动时从当前播放位置按左右位移快进或回退，单手更易操作；点击仍直达落点"
+                } else {
+                    "关闭后拖动进度条直接跳转到手指所在位置"
+                },
+                checked = progressRelativeDragEnabled,
+                onCheckedChange = { enabled ->
+                    scope.launch {
+                        SettingsManager.setProgressRelativeDragEnabled(context, enabled)
+                    }
+                },
+                iconTint = AppContentColors.secondaryText(),
+            )
+        }
     }
 }
 
@@ -4028,7 +4373,7 @@ internal fun PlaybackDiagnosticsSection() {
     val playbackInsightScope = rememberCoroutineScope()
     val scope = playbackInsightScope
     val playerInsightMode by remember(context) { SettingsManager.getPlayerInsightMode(context) }
-        .collectAsStateWithLifecycle(initialValue = SettingsManager.getPlayerInsightModeSync(context))
+        .collectAsStateWithLifecycle(initialValue = remember(context) { SettingsManager.getPlayerInsightModeSync(context) })
     val playerDiagnosticLoggingEnabled by remember(context) { com.android.purebilibili.core.store.SettingsManager.getPlayerDiagnosticLoggingEnabled(context) }
         .collectAsStateWithLifecycle(initialValue = DEFAULT_PLAYER_DIAGNOSTIC_LOGGING_ENABLED)
     val dashSegmentRequestsEnabled by remember(context) { com.android.purebilibili.core.store.SettingsManager.getDashSegmentRequestsEnabled(context) }
@@ -4470,7 +4815,7 @@ private fun PortraitPlayerCollapseLivePreview(mode: com.android.purebilibili.cor
         ) {
             AppText(
                 text = "效果示意：${mode.label}",
-                style = MaterialTheme.typography.labelLarge,
+                style = com.android.purebilibili.core.ui.appSectionLabelTextStyle(),
                 color = AppContentColors.primaryText(),
             )
             AppText(

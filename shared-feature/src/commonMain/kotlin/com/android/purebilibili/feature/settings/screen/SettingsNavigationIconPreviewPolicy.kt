@@ -7,6 +7,7 @@ import androidx.compose.material.icons.outlined.Home
 import com.android.purebilibili.core.ui.AppSemanticIconFamily
 import com.android.purebilibili.feature.home.components.BottomNavItem
 import com.android.purebilibili.feature.home.components.resolveMiuixBottomNavigationIcon
+import com.android.purebilibili.feature.home.components.resolveMiuixPreferredHomeNavigationIcon
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.*
 
@@ -18,6 +19,7 @@ private enum class SettingsNavigationIconRole {
     LISTEN_VIDEO,
     PROFILE,
     FAVORITE,
+    FAVORITE_SUBSCRIBED,
     LIVE,
     WATCH_LATER,
     SETTINGS,
@@ -43,6 +45,7 @@ internal fun resolveSettingsNavigationPreviewMaterialSymbolName(
     "LISTEN_VIDEO" -> if (selected) "ms_library_music_fill_24" else "ms_library_music_24"
     "PROFILE", "FOLLOW" -> if (selected) "ms_person_fill_24" else "ms_person_24"
     "FAVORITE" -> if (selected) "ms_collections_bookmark_fill_24" else "ms_collections_bookmark_24"
+    "FAVORITE_SUBSCRIBED" -> "ph_bookmarks_24"
     "LIVE" -> if (selected) "ms_live_tv_fill_24" else "ms_live_tv_24"
     "WATCHLATER", "WATCH_LATER" -> if (selected) "ms_watch_later_fill_24" else "ms_watch_later_24"
     "SETTINGS" -> if (selected) "ms_settings_fill_24" else "ms_settings_24"
@@ -79,6 +82,7 @@ internal fun resolveSettingsNavigationPreviewIcon(
         "LISTEN_VIDEO" -> SettingsNavigationIconRole.LISTEN_VIDEO
         "PROFILE" -> SettingsNavigationIconRole.PROFILE
         "FAVORITE" -> SettingsNavigationIconRole.FAVORITE
+        "FAVORITE_SUBSCRIBED" -> SettingsNavigationIconRole.FAVORITE_SUBSCRIBED
         "LIVE" -> SettingsNavigationIconRole.LIVE
         "WATCHLATER", "WATCH_LATER" -> SettingsNavigationIconRole.WATCH_LATER
         "SETTINGS" -> SettingsNavigationIconRole.SETTINGS
@@ -99,10 +103,11 @@ internal fun resolveSettingsNavigationPreviewIcon(
             SettingsNavigationIconRole.HOME -> if (selected) MiuixIcons.Medium.Home else MiuixIcons.Home
             SettingsNavigationIconRole.DYNAMIC -> if (selected) MiuixIcons.Medium.Messages else MiuixIcons.Messages
             SettingsNavigationIconRole.STORY -> if (selected) MiuixIcons.Medium.Recording else MiuixIcons.Recording
-            SettingsNavigationIconRole.HISTORY -> if (selected) MiuixIcons.Medium.Recent else MiuixIcons.Recent
+            SettingsNavigationIconRole.HISTORY -> resolveMiuixPreferredHomeNavigationIcon(tabId, selected)
             SettingsNavigationIconRole.LISTEN_VIDEO -> if (selected) MiuixIcons.Medium.Music else MiuixIcons.Music
             SettingsNavigationIconRole.PROFILE -> MiuixIcons.ContactsCircle
             SettingsNavigationIconRole.FAVORITE -> if (selected) MiuixIcons.FavoritesFill else MiuixIcons.Favorites
+            SettingsNavigationIconRole.FAVORITE_SUBSCRIBED -> MiuixIcons.Tasks
             SettingsNavigationIconRole.LIVE -> if (selected) MiuixIcons.Medium.RecordingTape else MiuixIcons.RecordingTape
             SettingsNavigationIconRole.WATCH_LATER -> if (selected) MiuixIcons.Medium.WorldClock else MiuixIcons.WorldClock
             SettingsNavigationIconRole.SETTINGS -> if (selected) MiuixIcons.Medium.Settings else MiuixIcons.Settings
@@ -131,6 +136,8 @@ private fun resolveSettingsBottomNavItem(tabId: String): BottomNavItem? =
         "LISTEN_VIDEO" -> BottomNavItem.LISTEN_VIDEO
         "PROFILE" -> BottomNavItem.PROFILE
         "FAVORITE" -> BottomNavItem.FAVORITE
+        "FAVORITE_SUBSCRIBED" -> BottomNavItem.FAVORITE_SUBSCRIBED
+        "SUBSCRIPTIONS" -> BottomNavItem.SUBSCRIPTIONS
         "LIVE" -> BottomNavItem.LIVE
         "WATCHLATER", "WATCH_LATER" -> BottomNavItem.WATCHLATER
         "SETTINGS" -> BottomNavItem.SETTINGS

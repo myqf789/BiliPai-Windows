@@ -810,16 +810,12 @@ interface BilibiliApi {
     ): SimpleApiResponse
 
 
-    //  [新增] 直播间点赞 (点亮/点赞上报)
+    // 直播间点赞使用签名后的表单参数。
     @retrofit2.http.FormUrlEncoded
-    @retrofit2.http.POST("https://api.live.bilibili.com/xlive/web-ucenter/v1/like/like_report_v3")
+    @retrofit2.http.POST("https://api.live.bilibili.com/xlive/app-ucenter/v1/like_info_v3/like/likeReportV3")
     suspend fun clickLikeLiveRoom(
-        @retrofit2.http.Field("click_time") clickTime: Int = 1, // 点击次数
-        @retrofit2.http.Field("room_id") roomId: Long,
-        @retrofit2.http.Field("uid") uid: Long,        // 当前用户 UID
-        @retrofit2.http.Field("anchor_id") anchorId: Long, // 主播 UID
-        @retrofit2.http.Field("csrf") csrf: String,
-        @retrofit2.http.Field("csrf_token") csrfToken: String
+        @FieldMap signedParams: @JvmSuppressWildcards Map<String, String>,
+        @retrofit2.http.Tag accountSession: AccountCookieSession,
     ): SimpleApiResponse
 
     //  进房上报（登录态，写入直播观看历史；对齐 PiliPlus roomEntryAction）
@@ -950,7 +946,8 @@ interface BilibiliApi {
 
     @GET("https://api.live.bilibili.com/xlive/lottery-interface/v1/lottery/getLotteryInfoWeb")
     suspend fun getLiveLotteryInfo(
-        @Query("roomid") roomId: Long
+        @Query("roomid") roomId: Long,
+        @retrofit2.http.Tag accountSession: AccountCookieSession,
     ): ResponseBody
 
     @GET("https://api.live.bilibili.com/xlive/app-room/v1/dm/interaction/votePanel")
@@ -989,7 +986,10 @@ interface BilibiliApi {
 
 
     @GET("x/player/wbi/playurl")
-    suspend fun getPlayUrl(@QueryMap params: Map<String, String>): PlayUrlResponse
+    suspend fun getPlayUrl(
+        @QueryMap params: Map<String, String>,
+        @retrofit2.http.Tag transportTrace: PlaybackTransportTrace? = null,
+    ): PlayUrlResponse
     
     //  HTML5 降级方案 (无 Referer 鉴权，仅 MP4 格式)
     @GET("x/player/wbi/playurl")
@@ -3279,12 +3279,11 @@ object NetworkModule {
         kotlinx.coroutines.SupervisorJob() + Dispatchers.IO
     )
 
-    private val coreWarmupHosts = listOf(
+    private val homeWarmupHosts = listOf(
         "api.bilibili.com",
         "i0.hdslb.com",
         "i1.hdslb.com",
         "app.bilibili.com",
-        "api.live.bilibili.com",
     )
 
     fun init(config: CoreNetworkConfig = CoreNetworkConfig()) {
@@ -3318,10 +3317,10 @@ object NetworkModule {
     }
 
     /** 冷启动异步预解析高频 B 站域名，减少首屏接口与封面首次建连 DNS 阻塞。 */
-    suspend fun prewarmCoreHosts() = coroutineScope {
+    suspend fun prewarmHomeHosts() = coroutineScope {
         if (!firstDnsNetworkAvailable.await()) return@coroutineScope
         val dns = okHttpClient.dns
-        coreWarmupHosts.forEach { host ->
+        homeWarmupHosts.forEach { host ->
             launch(Dispatchers.IO) {
                 runCatching { dns.lookup(host) }
             }

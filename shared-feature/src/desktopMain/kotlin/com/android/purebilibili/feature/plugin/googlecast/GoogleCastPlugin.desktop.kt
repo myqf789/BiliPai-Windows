@@ -11,6 +11,7 @@ import com.android.purebilibili.plugin.sdk.CastPluginApi
 import com.android.purebilibili.plugin.sdk.CastPluginMediaRequest
 import com.android.purebilibili.plugin.sdk.CastPluginPlaybackState
 import com.android.purebilibili.plugin.sdk.CastPluginRoute
+import com.android.purebilibili.plugin.sdk.CastSessionAction
 import com.android.purebilibili.plugin.sdk.PluginCapability
 import com.android.purebilibili.plugin.sdk.PluginCapabilityManifest
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,6 +68,12 @@ actual class GoogleCastPlugin actual constructor() : BuiltinPlugin, CastPluginAp
         Result.failure(UnsupportedOperationException("Desktop 端不支持 Google Cast"))
 
     actual override suspend fun seek(positionMs: Long): Result<Unit> =
+        Result.failure(UnsupportedOperationException("Desktop 端不支持 Google Cast"))
+
+    actual override suspend fun controlSession(
+        sessionId: String,
+        action: CastSessionAction,
+    ): Result<Unit> =
         Result.failure(UnsupportedOperationException("Desktop 端不支持 Google Cast"))
 
     actual override suspend fun onEnable() = Unit

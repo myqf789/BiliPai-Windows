@@ -232,6 +232,7 @@ class ResumableAssetDownloader(
                         val read = input.read(buffer)
                         if (read < 0) break
                         output.write(buffer, 0, read)
+                        DownloadBandwidthLimiter.throttle(read, ensureActive)
                         downloadedBytes += read
                         onProgress(downloadedBytes, totalBytes)
                     }
@@ -358,6 +359,7 @@ class ResumableAssetDownloader(
                         maxBytes = expectedChunkRemaining,
                         ensureActive = ensureActive,
                         onRead = { read ->
+                            DownloadBandwidthLimiter.throttle(read, ensureActive)
                             onProgress(progressBytes.addAndGet(read.toLong()), totalBytes)
                         },
                     )

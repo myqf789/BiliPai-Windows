@@ -17,6 +17,7 @@ import com.android.purebilibili.data.model.response.DashVideo
 import com.android.purebilibili.data.model.response.FormatItem
 import com.android.purebilibili.data.model.response.PlayUrlData
 import com.android.purebilibili.desktop.PortableDataPaths
+import com.android.purebilibili.feature.video.danmaku.DANMAKU_DEFAULT_OPACITY
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -499,6 +500,58 @@ class DesktopPlayerSessionControllerTest {
                 controller.selectQuality(80)
                 controller.selectCdn(1)
                 assertEquals("upos-sz-mirrorcos.bilivideo.com", lastCdnSelected)
+            }
+        } finally {
+            tempDir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `danmaku opacity preserves zero and custom values across speed changes and split-track offline load`() {
+        val buildTmp = Paths.get("build", "tmp").toAbsolutePath().normalize()
+        Files.createDirectories(buildTmp)
+        val tempDir = Files.createTempDirectory(buildTmp, "bilipai-v0117-parity-test")
+        try {
+            val storage = PortableDataPaths.loadOrInitialize(
+                PortableDataPaths.resolve(overrideDataDir = tempDir.resolve("data").toString())
+            )
+            val engine = FakeBiliPlayerEngine()
+            DesktopPlayerSessionController(engine = engine, storageConfig = storage).use { controller ->
+                assertEquals(DANMAKU_DEFAULT_OPACITY, controller.uiState.value.danmakuStyle.opacity, 0.0001f)
+
+                controller.setDanmakuOpacity(0f)
+                assertEquals(0f, controller.uiState.value.danmakuStyle.opacity, 0.0001f)
+
+                // Speed changes and visibility toggles must preserve custom opacity (including 0f)
+                controller.setSpeed(1.5f)
+                assertEquals(0f, controller.uiState.value.danmakuStyle.opacity, 0.0001f)
+                assertEquals(150, controller.uiState.value.danmakuStyle.playSpeedPercent)
+
+                controller.setDanmakuOpacity(0.42f)
+                controller.setDanmakuVisible(false)
+                controller.setDanmakuVisible(true)
+                assertEquals(0.42f, controller.uiState.value.danmakuStyle.opacity, 0.0001f)
+
+                // Split-track offline cache maps cleanly to Dash source with zero HTTP headers
+                controller.loadOfflineSplitTracks(
+                    videoFilePath = "data/downloads/BV1demo/video.mp4",
+                    audioFilePath = "data/downloads/BV1demo/audio.m4a",
+                    title = "Offline Split Track",
+                    bvid = "BV1demo",
+                    cid = 999L,
+                    startPositionMs = 20_000L,
+                )
+                val dashSource = engine.lastLoadedSource as PlaybackMediaSource.Dash
+                assertEquals("data/downloads/BV1demo/video.mp4", dashSource.videoUrl)
+                assertEquals("data/downloads/BV1demo/audio.m4a", dashSource.audioUrl)
+                assertTrue(dashSource.headers.isEmpty())
+                assertEquals(20_000L, dashSource.startPositionMs)
+
+                // Podcast ±15s quick seek step
+                controller.seekPodcastStep(forward = true)
+                assertEquals(35_000L, engine.state.value.positionMs)
+                controller.seekPodcastStep(forward = false)
+                assertEquals(20_000L, engine.state.value.positionMs)
             }
         } finally {
             tempDir.toFile().deleteRecursively()

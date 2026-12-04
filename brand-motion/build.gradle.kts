@@ -34,19 +34,10 @@ kotlin {
         commonMain.dependencies {
             val composeVersion = libs.versions.composeMultiplatform.get()
             implementation("org.jetbrains.compose.runtime:runtime:$composeVersion")
-            implementation("org.jetbrains.compose.foundation:foundation:$composeVersion")
             implementation("org.jetbrains.compose.ui:ui:$composeVersion")
-            implementation("org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose:2.9.6")
-        }
-        androidMain.dependencies {
-            implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
-            implementation("com.airbnb.android:lottie-compose:6.7.1")
         }
         val desktopMain by getting {
             dependencies {
-                implementation("org.jetbrains.compose.components:components-resources:${libs.versions.composeMultiplatform.get()}")
-                implementation("io.github.alexzhirkevich:compottie:2.3.3")
-                implementation("io.github.alexzhirkevich:compottie-resources:2.3.3")
                 implementation(libs.jna)
                 implementation(libs.jna.platform)
             }
@@ -57,11 +48,6 @@ kotlin {
             }
         }
     }
-}
-
-compose.resources {
-    packageOfResClass = "com.android.bilipai.brandmotion.resources"
-    generateResClass = always
 }
 
 androidComponents {

@@ -75,6 +75,8 @@ import com.android.purebilibili.core.ui.AppSpacingTokens
 import coil3.compose.AsyncImage
 import com.android.purebilibili.feature.common.featureString
 import com.android.purebilibili.core.database.entity.SearchHistory
+import com.android.purebilibili.core.ui.AppAlertDialog
+import com.android.purebilibili.core.ui.AppDialogAction
 import com.android.purebilibili.core.ui.AppSurfaceTokens
 import com.android.purebilibili.core.ui.components.AppHorizontalDivider
 import com.android.purebilibili.core.ui.components.AppIcon
@@ -303,6 +305,28 @@ fun SearchLandingContent(
     )
     val historyRows = remember(historyList, historyColumns) { historyList.chunked(historyColumns) }
     var historyExpanded by rememberSaveable { mutableStateOf(true) }
+    var showClearHistoryConfirmation by rememberSaveable { mutableStateOf(false) }
+
+    if (showClearHistoryConfirmation) {
+        AppAlertDialog(
+            onDismissRequest = { showClearHistoryConfirmation = false },
+            title = { AppText(featureString("search_history_clear_title", "清空搜索历史？")) },
+            text = { AppText(featureString("search_history_clear_message", "将删除全部搜索记录。")) },
+            confirmButton = {
+                AppDialogAction(onClick = {
+                    showClearHistoryConfirmation = false
+                    onClearHistory()
+                }) {
+                    AppText(featureString("common_clear", "清空"))
+                }
+            },
+            dismissButton = {
+                AppDialogAction(onClick = { showClearHistoryConfirmation = false }) {
+                    AppText(featureString("common_cancel", "取消"))
+                }
+            },
+        )
+    }
 
     fun LazyListScope.historySection() {
         item(key = SearchLandingSection.HISTORY.name) {
@@ -314,7 +338,7 @@ fun SearchLandingContent(
                 globalPrivacyMode = globalPrivacyMode,
                 onToggleHistoryRecording = onToggleHistoryRecording,
                 onTransfer = historyTransfer,
-                onClear = onClearHistory,
+                onClear = { showClearHistoryConfirmation = true },
             )
         }
         if (historyRows.isNotEmpty()) {
@@ -841,7 +865,7 @@ private fun SearchKeywordCell(
             modifier = Modifier.weight(1f, fill = false),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp)
+            style = MaterialTheme.typography.bodyMedium
         )
         if (hasTrailing) {
             Spacer(modifier = Modifier.width(3.dp))
@@ -862,7 +886,7 @@ private fun SearchKeywordCell(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.outline,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp)
+                    style = MaterialTheme.typography.bodyMedium
                 )
             }
         }
@@ -953,7 +977,7 @@ private fun SearchHistoryHeader(
                             recording -> "记录中"
                             else -> "无痕搜索"
                         },
-                        style = MaterialTheme.typography.labelLarge,
+                        style = com.android.purebilibili.core.ui.appCompactChipBaseTextStyle(),
                     )
                 }
                 if (hasHistory) {

@@ -28,8 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,6 +49,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.android.purebilibili.core.ui.LocalSystemReduceMotion
 import com.android.purebilibili.core.ui.components.AppButton
+import com.android.purebilibili.core.ui.components.AppIcon
+import com.android.purebilibili.core.ui.components.AppIconButton
 import com.android.purebilibili.core.ui.components.AppOutlinedButton
 import com.android.purebilibili.core.ui.components.AppSurface
 import com.android.purebilibili.core.ui.components.AppText
@@ -213,12 +213,12 @@ fun GlobalScreenshotPromptOverlay(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            IconButton(
+                            AppIconButton(
                                 onClick = onDismiss,
                                 enabled = !busy,
                                 modifier = Modifier.size(28.dp),
                             ) {
-                                Icon(
+                                AppIcon(
                                     imageVector = (FeatureResourceBridge.rememberDrawableVector("ms_close_24") ?: Icons.Outlined.Close),
                                     contentDescription = "关闭",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,

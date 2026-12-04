@@ -7,6 +7,7 @@ import com.android.purebilibili.plugin.sdk.CastPluginApi
 import com.android.purebilibili.plugin.sdk.CastPluginMediaRequest
 import com.android.purebilibili.plugin.sdk.CastPluginPlaybackState
 import com.android.purebilibili.plugin.sdk.CastPluginRoute
+import com.android.purebilibili.plugin.sdk.CastSessionAction
 import kotlinx.coroutines.flow.StateFlow
 
 expect class GoogleCastPlugin() : BuiltinPlugin, CastPluginApi {
@@ -31,6 +32,10 @@ expect class GoogleCastPlugin() : BuiltinPlugin, CastPluginApi {
     override suspend fun play(): Result<Unit>
     override suspend fun pause(): Result<Unit>
     override suspend fun seek(positionMs: Long): Result<Unit>
+    override suspend fun controlSession(
+        sessionId: String,
+        action: CastSessionAction,
+    ): Result<Unit>
     override suspend fun onEnable()
     override suspend fun onDisable()
 }

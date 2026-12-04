@@ -3,6 +3,7 @@ package com.android.purebilibili.core.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
+import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.PlatformTextStyle
@@ -61,6 +62,10 @@ internal actual fun copyPlatformTextWithFeedback(
         val clipboard = Toolkit.getDefaultToolkit().systemClipboard
         clipboard.setContents(StringSelection(text.trim()), null)
     }
+    node.currentValueOf(com.android.purebilibili.core.ui.components.LocalAppBulletinController)?.show(
+        message = "已复制到剪贴板",
+        durationMs = 2_000L,
+    )
 }
 
 internal actual fun createPlatformDialogProperties(

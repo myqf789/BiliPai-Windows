@@ -2,7 +2,9 @@ package com.android.purebilibili.feature.settings
 
 
 internal fun settingsSearchResultTitleKey(settingId: String): String? = when (settingId) {
+    "navigation.phone_dock_placement" -> "navigation_dock_placement_title"
     PROCESS_MEMORY_SETTING_ID -> "process_memory_title"
+    AI_REPLY_FILTER_SETTING_ID -> "ai_reply_filter_title"
     SUB_REPLY_STYLE_SETTING_ID -> "sub_reply_style_title"
     "animation.predictive_back_enabled" -> "animation_predictive_back_title"
     "animation.card_transition_enabled" -> "animation_title_card_transition"
@@ -14,9 +16,7 @@ internal fun settingsSearchResultTitleKey(settingId: String): String? = when (se
     "animation.back_exit_direction" -> "animation_exit_direction_title"
     "animation.header_blur_enabled" -> "animation_title_header_blur"
     "animation.progressive_top_blur_enabled" -> "animation_title_progressive_blur"
-    "animation.maid_lottie_animation_enabled" -> "animation_title_maid"
     "appearance.splash_icon_animation_enabled" -> "appearance_splash_animation_title"
-    "appearance.startup_animation_style" -> "appearance_startup_animation_style_title"
     PROGRESSIVE_BLUR_RENDERER_SETTING_ID -> "animation_progressive_renderer_title"
     SETTINGS_ICON_GLYPHS_SETTING_ID -> "appearance_settings_icon_glyphs_title"
     "legacy.001" -> SettingsRootCategory.APPEARANCE_THEME.titleKey()
@@ -46,7 +46,9 @@ internal fun settingsSearchResultTitleKey(settingId: String): String? = when (se
 }
 
 internal fun settingsSearchResultSummaryKey(settingId: String): String? = when (settingId) {
+    "navigation.phone_dock_placement" -> "navigation_dock_placement_summary"
     PROCESS_MEMORY_SETTING_ID -> "process_memory_summary"
+    AI_REPLY_FILTER_SETTING_ID -> "ai_reply_filter_description"
     SUB_REPLY_STYLE_SETTING_ID -> "sub_reply_style_summary"
     CARD_REMOVAL_DISSOLVE_SETTING_ID -> "animation_card_removal_dissolve_summary"
     SETTINGS_ICON_GLYPHS_SETTING_ID -> "appearance_settings_icon_glyphs_summary"

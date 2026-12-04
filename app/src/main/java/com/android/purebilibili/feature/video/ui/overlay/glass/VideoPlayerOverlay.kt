@@ -10,6 +10,7 @@ import com.android.purebilibili.core.ui.AppContentColors
 import com.android.purebilibili.core.ui.components.appElasticPress
 import com.android.purebilibili.core.ui.components.AppIcon
 import com.android.purebilibili.core.ui.components.AppText
+import com.android.purebilibili.core.ui.components.VideoOnlineCountLabel
 import com.android.purebilibili.core.ui.components.AppHorizontalDivider
 import com.android.purebilibili.core.ui.components.AppDropdownMenu
 import com.android.purebilibili.core.ui.components.AppDropdownMenuItem
@@ -242,63 +243,6 @@ internal fun resolveCastDashDurationMs(timelengthMs: Long, dashDurationSec: Int)
     else -> 0L
 }
 
-internal suspend fun resolveCastPlayUrl(
-    context: Context,
-    currentAid: Long,
-    cid: Long,
-    currentQuality: Int,
-    currentVideoUrl: String
-): CastMediaResolution? = withContext(Dispatchers.IO) {
-    val tvData = runCatching {
-        VideoRepository.getTvCastPlayData(aid = currentAid, cid = cid, qn = currentQuality)
-    }.getOrNull()
-
-    if (tvData != null) {
-        val durlUrl = tvData.durl.orEmpty().firstOrNull { it.url.isNotBlank() }?.url
-            ?: tvData.durl.orEmpty().firstNotNullOfOrNull { segment ->
-                segment.backupUrl?.firstOrNull { it.isNotBlank() }
-            }
-        if (!durlUrl.isNullOrBlank()) {
-            return@withContext CastMediaResolution(url = durlUrl, contentType = "video/mp4")
-        }
-
-        val dash = tvData.dash
-        if (dash != null && isCastDashManifestAvailable(dash)) {
-            val selectedVideo = selectCastDashVideo(dash.video, currentQuality.takeIf { it > 0 } ?: 80)
-            val selectedAudio = selectCastDashAudio(dash.audio.orEmpty(), dash.dolby, dash.flac)
-            if (selectedVideo != null && selectedAudio != null) {
-                val proxyVideo = selectedVideo.copy(
-                    baseUrl = LocalProxyServer.getProxyUrl(context, selectedVideo.getValidUrl()),
-                    backupUrl = null
-                )
-                val proxyAudio = selectedAudio.copy(
-                    baseUrl = LocalProxyServer.getProxyUrl(context, selectedAudio.getValidUrl()),
-                    backupUrl = null
-                )
-                val durationMs = resolveCastDashDurationMs(tvData.timelength, dash.duration)
-                val minBufferMs = (dash.minBufferTime * 1000f).toLong().coerceAtLeast(0L)
-                val manifest = buildLocalDashManifest(
-                    durationMs = durationMs,
-                    minBufferTimeMs = minBufferMs,
-                    videoTracks = listOf(proxyVideo),
-                    audioTracks = listOf(proxyAudio)
-                )
-                val manifestUrl = LocalProxyServer.registerDashManifest(context, manifest)
-                return@withContext CastMediaResolution(url = manifestUrl, contentType = LocalProxyServer.DASH_CONTENT_TYPE)
-            }
-        }
-    }
-
-    runCatching {
-        if (currentVideoUrl.isBlank()) return@runCatching null
-        LocalProxyServer.ensureStarted()
-        CastMediaResolution(
-            url = LocalProxyServer.getProxyUrl(context, currentVideoUrl),
-            contentType = "video/mp4"
-        )
-    }.getOrNull()
-}
-
 internal fun resolveInlineVideoOverlayProgressPollingIntervalMs(
     controlsVisible: Boolean,
     isPlaying: Boolean,
@@ -510,6 +454,7 @@ private fun VideoPlayerOverlayContent(
     val videoDuration = state.videoDuration
     val videoTitle = state.videoTitle
     val currentAid = state.currentAid
+    val currentEpId = state.currentEpId
     val currentQuality = state.currentQuality
     val currentVideoUrl = state.currentVideoUrl
     val currentAudioUrl = state.currentAudioUrl
@@ -839,8 +784,7 @@ private fun VideoPlayerOverlayContent(
         cdnCount,
         player.playbackState,
         player.currentPosition,
-        player.bufferedPosition,
-        player.playerError
+        player.bufferedPosition
     ) {
         val viewport = playerViewportSize
             .takeIf { it.width > 0 && it.height > 0 }
@@ -855,11 +799,6 @@ private fun VideoPlayerOverlayContent(
             cdnIndex = "${currentCdnIndex + 1}/${cdnCount.coerceAtLeast(1)}",
             networkType = NetworkUtils.getNetworkTypeLabel(context),
             forwardBuffer = "${(player.bufferedPosition - player.currentPosition).coerceAtLeast(0L)} ms",
-            lastLoadError = player.playerError?.let { error ->
-                listOf(error.errorCodeName, error.message.orEmpty())
-                    .filter { it.isNotBlank() }
-                    .joinToString(": ")
-            } ?: debugInfo.lastLoadError
         )
     }
     val panelFrameRateLabel = rememberPanelFrameRateLabel(active = sampleInsightDetails)
@@ -918,11 +857,6 @@ private fun VideoPlayerOverlayContent(
                 cdnIndex = "${currentCdnIndex + 1}/${cdnCount.coerceAtLeast(1)}",
                 networkType = NetworkUtils.getNetworkTypeLabel(context),
                 forwardBuffer = "${(player.bufferedPosition - player.currentPosition).coerceAtLeast(0L)} ms",
-                lastLoadError = player.playerError?.let { error ->
-                    listOf(error.errorCodeName, error.message.orEmpty())
-                        .filter { it.isNotBlank() }
-                        .joinToString(": ")
-                } ?: effectiveDebugInfo.lastLoadError
             )
             buildPlaybackDiagnosticReport(
                 title = videoTitle.ifBlank { title },
@@ -1613,6 +1547,7 @@ private fun VideoPlayerOverlayContent(
                         LocalVideoProgressScrubbingConfig provides VideoProgressScrubbingConfig(
                             fineScrubbingEnabled = overlaySettings.progressFineScrubbingEnabled,
                             snapAndOriginCancelEnabled = overlaySettings.progressSnapAndOriginCancelEnabled,
+                            relativeDragEnabled = overlaySettings.progressRelativeDragEnabled,
                         )
                     ) {
                     key(player, bvid, cid) {
@@ -1798,48 +1733,56 @@ private fun VideoPlayerOverlayContent(
             )
         }
 
-        // --- 3.5 🔒 [新增] 屏幕锁定按钮 (仅全屏模式) ---
-        if (isFullscreen && (showFullscreenLockButton || isScreenLocked)) {
-            AnimatedVisibility(
-                visible = isVisible && !danmakuComposerVisible,  // 锁定后按控制栏状态自动隐藏
-                enter = fadeIn(OverlayControlFadeSpec),
-                exit = fadeOut(OverlayControlFadeSpec),
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = overlayVisualPolicy.lockButtonEndPaddingDp.dp)
-            ) {
-                FullscreenLockButton(
-                    visualState = fullscreenLockButtonState,
-                    onClick = onLockToggle,
-                    cornerRadiusDp = overlayVisualPolicy.lockButtonCornerRadiusDp,
-                    iconSizeDp = overlayVisualPolicy.lockIconSizeDp,
-                )
-            }
+        // 悬停态将左右锁屏与截图键下沉到下半屏触控区，避开水平折痕并与居中播放键同轴。
+        val sideButtonsHostModifier = if (tabletopUpperHeight != null) {
+            Modifier.fillMaxSize().padding(top = tabletopUpperHeight, bottom = 72.dp)
+        } else {
+            Modifier.fillMaxSize()
         }
+        Box(modifier = sideButtonsHostModifier) {
+            // --- 3.5 🔒 [新增] 屏幕锁定按钮 (仅全屏模式) ---
+            if (isFullscreen && (showFullscreenLockButton || isScreenLocked)) {
+                AnimatedVisibility(
+                    visible = isVisible && !danmakuComposerVisible,  // 锁定后按控制栏状态自动隐藏
+                    enter = fadeIn(OverlayControlFadeSpec),
+                    exit = fadeOut(OverlayControlFadeSpec),
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = overlayVisualPolicy.lockButtonEndPaddingDp.dp)
+                ) {
+                    FullscreenLockButton(
+                        visualState = fullscreenLockButtonState,
+                        onClick = onLockToggle,
+                        cornerRadiusDp = overlayVisualPolicy.lockButtonCornerRadiusDp,
+                        iconSizeDp = overlayVisualPolicy.lockIconSizeDp,
+                    )
+                }
+            }
 
-        if (isFullscreen && showFullscreenScreenshotButton) {
-            AnimatedVisibility(
-                visible = isVisible && !danmakuComposerVisible,
-                enter = fadeIn(OverlayControlFadeSpec),
-                exit = fadeOut(OverlayControlFadeSpec),
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .padding(start = overlayVisualPolicy.lockButtonEndPaddingDp.dp)
-            ) {
-                PlayerControlGlassDock(enabled = true, shape = androidx.compose.foundation.shape.CircleShape) {
-                    AppSurface(
-                        onClick = onCaptureScreenshot,
-                        color = Color.Transparent,
-                        shape = RoundedCornerShape(overlayVisualPolicy.lockButtonCornerRadiusDp.dp),
-                        modifier = Modifier.size(PlayerChromeLayout.CircularButtonSizeDp.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                            AppIcon(
-                                imageVector = Icons.Outlined.Camera,
-                                contentDescription = "截图",
-                                tint = Color.White,
-                                modifier = Modifier.size(overlayVisualPolicy.lockIconSizeDp.dp)
-                            )
+            if (isFullscreen && showFullscreenScreenshotButton) {
+                AnimatedVisibility(
+                    visible = isVisible && !danmakuComposerVisible,
+                    enter = fadeIn(OverlayControlFadeSpec),
+                    exit = fadeOut(OverlayControlFadeSpec),
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = overlayVisualPolicy.lockButtonEndPaddingDp.dp)
+                ) {
+                    PlayerControlGlassDock(enabled = true, shape = androidx.compose.foundation.shape.CircleShape) {
+                        AppSurface(
+                            onClick = onCaptureScreenshot,
+                            color = Color.Transparent,
+                            shape = RoundedCornerShape(overlayVisualPolicy.lockButtonCornerRadiusDp.dp),
+                            modifier = Modifier.size(PlayerChromeLayout.CircularButtonSizeDp.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                AppIcon(
+                                    imageVector = Icons.Outlined.Camera,
+                                    contentDescription = "截图",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(overlayVisualPolicy.lockIconSizeDp.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -2073,81 +2016,68 @@ private fun VideoPlayerOverlayContent(
         } else {
             Modifier.fillMaxSize()
         }
+        val glassCenterBufferingSlot = resolveCenterBufferingSlotState(
+            loadingIndicatorsActive = loadingIndicatorsActive,
+            showCenterPlaybackControl = showCenterPlaybackControl,
+            startupLoadingActive = state.startupLoadingActive,
+            hasRenderedFirstFrame = hasRenderedFirstFrame,
+            showRebufferingIndicator = showRebufferingIndicator,
+            centerLoadingUiState = centerLoadingUiState,
+            isQualitySwitching = isQualitySwitching,
+        )
+        var lastGlassCenterBufferingSlot by remember {
+            mutableStateOf<com.android.purebilibili.feature.video.ui.overlay.CenterBufferingSlotState?>(null)
+        }
+        if (glassCenterBufferingSlot != null) {
+            lastGlassCenterBufferingSlot = glassCenterBufferingSlot
+        }
         Box(modifier = glassCenterIndicatorHostModifier, contentAlignment = Alignment.Center) {
-            // --- 5.4  缓冲加载指示器 ---
+            // --- 5.4 / 5.5 单槽互斥居中缓冲加载指示器 ---
             AnimatedVisibility(
-                visible = showRebufferingIndicator && !showCenterPlaybackControl,
-                // 首帧前整段不参与合成，出现时也硬切：淡入会让「已有画面后的再缓冲」
-                // 看起来像又一次进场闪烁。
+                visible = glassCenterBufferingSlot != null,
+                // 首帧前整段不参与合成，出现时硬切避免已有画面后的再缓冲闪烁；
+                // 所有居中缓冲态共用单槽，彻底避免淡入淡出期间叠出两个缓冲组件。
                 enter = EnterTransition.None,
-                exit = fadeOut(OverlayControlFadeSpec)
+                exit = fadeOut(OverlayControlFadeSpec),
             ) {
-                if (loadingIndicatorsActive && !showCenterPlaybackControl) {
-                    BiliTvBufferingIndicator(
-                        tint = centerLoadingVisualState.indicatorColor,
-                        bufferedProvider = { progressProvider().buffered },
-                    )
+                if (!loadingIndicatorsActive || showCenterPlaybackControl || state.startupLoadingActive || !hasRenderedFirstFrame) {
+                    return@AnimatedVisibility
                 }
-            }
-
-            AnimatedVisibility(
-                visible = centerLoadingUiState != null && !showCenterPlaybackControl,
-                enter = fadeIn(OverlayControlFadeSpec),
-                exit = fadeOut(OverlayControlFadeSpec)
-            ) {
-                if (!loadingIndicatorsActive || showCenterPlaybackControl) return@AnimatedVisibility
-                val loadingState = centerLoadingUiState ?: return@AnimatedVisibility
-                Box(modifier = Modifier.padding(overlayVisualPolicy.qualitySwitchOuterPaddingDp.dp)) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(
-                            horizontal = overlayVisualPolicy.qualitySwitchContentHorizontalPaddingDp.dp,
-                            vertical = overlayVisualPolicy.qualitySwitchContentVerticalPaddingDp.dp
+                when (val activeSlot = glassCenterBufferingSlot ?: lastGlassCenterBufferingSlot ?: return@AnimatedVisibility) {
+                    com.android.purebilibili.feature.video.ui.overlay.CenterBufferingSlotState.Rebuffering -> {
+                        BiliTvBufferingIndicator(
+                            tint = centerLoadingVisualState.indicatorColor,
+                            bufferedProvider = { progressProvider().buffered },
                         )
-                    ) {
-                        BiliTvAnimatedBufferingIndicator(tint = centerLoadingVisualState.indicatorColor)
-                        Spacer(modifier = Modifier.height(overlayVisualPolicy.qualitySwitchContentSpacingDp.dp))
-                        AppText(
-                            text = loadingState.primaryText,
-                            color = centerLoadingVisualState.primaryTextColor,
-                            fontSize = overlayVisualPolicy.qualitySwitchMessageFontSp.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        loadingState.secondaryText?.let { secondaryText ->
-                            Spacer(modifier = Modifier.height(6.dp))
-                            AppText(
-                                text = secondaryText,
-                                color = centerLoadingVisualState.secondaryTextColor,
-                                fontSize = (overlayVisualPolicy.qualitySwitchMessageFontSp - 1).sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
                     }
-                }
-            }
-
-            // --- 5.5  清晰度切换中 Loading 指示器 ---
-            AnimatedVisibility(
-                visible = isQualitySwitching && centerLoadingUiState == null && !showCenterPlaybackControl,
-                enter = fadeIn(OverlayControlFadeSpec),
-                exit = fadeOut(OverlayControlFadeSpec)
-            ) {
-                Box(modifier = Modifier.padding(overlayVisualPolicy.qualitySwitchOuterPaddingDp.dp)) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(
-                            horizontal = overlayVisualPolicy.qualitySwitchContentHorizontalPaddingDp.dp,
-                            vertical = overlayVisualPolicy.qualitySwitchContentVerticalPaddingDp.dp
-                        )
-                    ) {
-                        BiliTvAnimatedBufferingIndicator(tint = centerLoadingVisualState.indicatorColor)
-                        Spacer(modifier = Modifier.height(overlayVisualPolicy.qualitySwitchContentSpacingDp.dp))
-                        AppText(
-                            text = "正在切换清晰度...",
-                            color = centerLoadingVisualState.primaryTextColor,
-                            fontSize = overlayVisualPolicy.qualitySwitchMessageFontSp.sp,
-                            fontWeight = FontWeight.Medium
-                        )
+                    is com.android.purebilibili.feature.video.ui.overlay.CenterBufferingSlotState.DetailedLoading -> {
+                        Box(modifier = Modifier.padding(overlayVisualPolicy.qualitySwitchOuterPaddingDp.dp)) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.padding(
+                                    horizontal = overlayVisualPolicy.qualitySwitchContentHorizontalPaddingDp.dp,
+                                    vertical = overlayVisualPolicy.qualitySwitchContentVerticalPaddingDp.dp
+                                )
+                            ) {
+                                BiliTvAnimatedBufferingIndicator(tint = centerLoadingVisualState.indicatorColor)
+                                Spacer(modifier = Modifier.height(overlayVisualPolicy.qualitySwitchContentSpacingDp.dp))
+                                AppText(
+                                    text = activeSlot.primaryText,
+                                    color = centerLoadingVisualState.primaryTextColor,
+                                    fontSize = overlayVisualPolicy.qualitySwitchMessageFontSp.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                activeSlot.secondaryText?.let { secondaryText ->
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    AppText(
+                                        text = secondaryText,
+                                        color = centerLoadingVisualState.secondaryTextColor,
+                                        fontSize = (overlayVisualPolicy.qualitySwitchMessageFontSp - 1).sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -2626,7 +2556,15 @@ private fun VideoPlayerOverlayContent(
                 onDismissRequest = { showCastDialog = false },
                 onPluginCastDeviceSelected = { plugin, route ->
                     scope.launch {
-                        val resolution = resolveCastPlayUrl(context, currentAid, cid, currentQuality, currentVideoUrl)
+                        val resolution = resolveCastPlayUrl(
+                            context = context,
+                            currentAid = currentAid,
+                            cid = cid,
+                            currentQuality = currentQuality,
+                            currentVideoUrl = currentVideoUrl,
+                            currentEpId = currentEpId,
+                            currentAudioUrl = currentAudioUrl,
+                        )
                         if (resolution == null) {
                             showCastDialog = false
                             android.widget.Toast.makeText(context, "投屏地址解析失败", android.widget.Toast.LENGTH_SHORT).show()
@@ -2637,7 +2575,8 @@ private fun VideoPlayerOverlayContent(
                             url = pluginCastUrl,
                             title = videoTitle,
                             creator = videoOwnerName,
-                            contentType = resolution.contentType
+                            contentType = resolution.contentType,
+                            startPositionMs = player.currentPosition.coerceAtLeast(0L),
                         )
                         val result = plugin.cast(context, route, mediaRequest)
                         showCastDialog = false
@@ -2681,7 +2620,15 @@ private fun VideoPlayerOverlayContent(
                 return@LaunchedEffect
             }
 
-            val resolution = resolveCastPlayUrl(context, currentAid, cid, currentQuality, currentVideoUrl)
+            val resolution = resolveCastPlayUrl(
+                context = context,
+                currentAid = currentAid,
+                cid = cid,
+                currentQuality = currentQuality,
+                currentVideoUrl = currentVideoUrl,
+                currentEpId = currentEpId,
+                currentAudioUrl = currentAudioUrl,
+            )
             if (resolution == null) {
                 android.widget.Toast.makeText(context, "投屏地址解析失败", android.widget.Toast.LENGTH_SHORT).show()
                 return@LaunchedEffect
@@ -2794,14 +2741,16 @@ private fun PortraitTopBar(
                 }
             }
 
-            // 👀 在线人数
             if (onlineCount.isNotEmpty()) {
-                AppText(
-                    text = onlineCount,
-                    color = Color.White.copy(alpha = 0.7f),
-                    fontSize = layoutPolicy.onlineCountFontSp.sp,
-                    fontWeight = FontWeight.Medium
-                )
+                val color = Color.White.copy(alpha = 0.7f)
+                VideoOnlineCountLabel(color = color) {
+                    AppText(
+                        text = onlineCount,
+                        color = color,
+                        fontSize = layoutPolicy.onlineCountFontSp.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
             }
         }
 

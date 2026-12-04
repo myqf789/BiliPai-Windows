@@ -40,7 +40,7 @@ import com.android.purebilibili.core.ui.components.AppButton
 import com.android.purebilibili.core.ui.AdaptiveLoadingIndicator
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Surface
+import com.android.purebilibili.core.ui.components.AppSurface
 import com.android.purebilibili.core.ui.components.AppContentCard
 import com.android.purebilibili.core.ui.components.AppIcon
 import com.android.purebilibili.core.ui.components.AppIconButton
@@ -343,7 +343,7 @@ fun VideoNoteEditorSheet(
                 .fillMaxWidth()
                 .fillMaxHeight(0.85f)
                 .imePadding()
-                .padding(horizontal = 18.dp)
+                .padding(horizontal = 16.dp)
         ) {
             AppText(
                 text = if (noteState.editorFromAiSummary) "AI 笔记草稿" else "视频笔记",
@@ -564,7 +564,7 @@ fun VideoNoteSidePanel(
     modifier: Modifier = Modifier
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
-    Surface(
+    AppSurface(
         modifier = modifier,
         shape = VideoDetailShapes.field(),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -628,7 +628,7 @@ private fun VideoNotePanelTab(
     ) {
         AppText(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
+            style = com.android.purebilibili.core.ui.appCompactChipBaseTextStyle(),
             color = if (selected) nativeNavigation?.selectedContent ?: MaterialTheme.colorScheme.onPrimaryContainer
             else AppContentColors.secondaryText(),
         )
@@ -689,7 +689,7 @@ fun VideoNotePreviewPane(
     richTextState: RichTextState,
     modifier: Modifier = Modifier
 ) {
-    Surface(
+    AppSurface(
         modifier = modifier,
         shape = VideoDetailShapes.field(),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -929,7 +929,7 @@ private fun PublicNoteListRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AppText(
                     text = note.authorName.ifBlank { "B站用户" },
-                    style = MaterialTheme.typography.labelLarge,
+                    style = com.android.purebilibili.core.ui.appCompactChipBaseTextStyle(),
                     color = AppContentColors.secondaryText(),
                     modifier = Modifier.clickable(onClick = onAuthorClick),
                 )

@@ -23,6 +23,7 @@ actual object MessageNotificationSettingsStore {
     private val legacyMessageCenterKey = booleanPreferencesKey("msg_center")
     private val dynamicKey = booleanPreferencesKey("dynamic")
     private val liveKey = booleanPreferencesKey("live")
+    private val foregroundToastKey = booleanPreferencesKey("foreground_toast")
 
     actual fun getSettings(context: PlatformContext): Flow<MessageNotificationSettings> =
         context.applicationContext.messageNotificationSettingsStore.data.map { prefs ->
@@ -49,6 +50,7 @@ actual object MessageNotificationSettingsStore {
                 notifySystemNotices = resolved[systemNoticesKey] ?: true,
                 notifyDynamicUpdates = resolved[dynamicKey] ?: true,
                 notifyLiveAlerts = resolved[liveKey] ?: true,
+                foregroundToastEnabled = resolved[foregroundToastKey] ?: true,
             )
         }
 
@@ -90,5 +92,9 @@ actual object MessageNotificationSettingsStore {
 
     actual suspend fun setLiveAlertsEnabled(context: PlatformContext, enabled: Boolean) {
         context.applicationContext.messageNotificationSettingsStore.edit { it[liveKey] = enabled }
+    }
+
+    actual suspend fun setForegroundToastEnabled(context: PlatformContext, enabled: Boolean) {
+        context.applicationContext.messageNotificationSettingsStore.edit { it[foregroundToastKey] = enabled }
     }
 }

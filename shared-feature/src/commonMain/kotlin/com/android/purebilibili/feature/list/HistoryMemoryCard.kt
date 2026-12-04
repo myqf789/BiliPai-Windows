@@ -22,7 +22,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
+import com.android.purebilibili.core.ui.components.PageAwareAsyncImage
 import com.android.purebilibili.core.ui.AppContentColors
 import com.android.purebilibili.core.ui.AppShapes
 import com.android.purebilibili.core.ui.AppSurfaceTokens
@@ -50,7 +50,7 @@ internal fun HistoryRecapEntryBanner(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -111,7 +111,8 @@ internal fun HistoryMemoryCard(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (pick.coverUrl.isNotBlank()) {
-                AsyncImage(
+                PageAwareAsyncImage(
+                    dimInDarkTheme = true,
                     model = pick.coverUrl,
                     contentDescription = pick.title,
                     contentScale = ContentScale.Crop,

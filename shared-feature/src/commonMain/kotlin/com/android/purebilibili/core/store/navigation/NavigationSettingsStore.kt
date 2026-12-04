@@ -21,6 +21,29 @@ import kotlinx.coroutines.flow.map
 
 
 val bottomBarItemLabelsPreferencesKey = stringPreferencesKey("bottom_bar_item_labels")
+val phoneDockPlacementPreferencesKey = stringPreferencesKey("phone_dock_placement")
+val sidebarPlacementPreferencesKey = stringPreferencesKey("tablet_sidebar_placement")
+
+enum class PhoneDockPlacement(val value: String, val label: String) {
+    Horizontal("horizontal", "底部横栏"),
+    Left("left", "左侧竖栏"),
+    Right("right", "右侧竖栏");
+
+    companion object {
+        fun fromValue(value: String?): PhoneDockPlacement =
+            entries.firstOrNull { it.value == value } ?: Horizontal
+    }
+}
+
+enum class SidebarPlacement(val value: String, val label: String) {
+    Left("left", "左侧"),
+    Right("right", "右侧");
+
+    companion object {
+        fun fromValue(value: String?): SidebarPlacement =
+            entries.firstOrNull { it.value == value } ?: Left
+    }
+}
 val liquidIndicatorWobblePreferencesKey = booleanPreferencesKey("liquid_indicator_wobble_enabled")
 val liquidIndicatorDynamicLengthPreferencesKey = booleanPreferencesKey("liquid_indicator_dynamic_length_enabled")
 val miuixPredictiveBackMaxProgressPercentPreferencesKey =
@@ -37,6 +60,8 @@ private fun normalizeBottomBarLabelItemId(rawId: String): String {
         "listen_video" -> "LISTEN_VIDEO"
         "profile", "mine", "my" -> "PROFILE"
         "favorite", "favourite" -> "FAVORITE"
+        "favorite_subscribed", "favoritesubscribed" -> "FAVORITE_SUBSCRIBED"
+        "subscriptions", "subscription", "rss" -> "SUBSCRIPTIONS"
         "live" -> "LIVE"
         "watchlater", "watch_later" -> "WATCHLATER"
         "settings" -> "SETTINGS"
@@ -67,6 +92,14 @@ fun parseBottomBarItemLabels(raw: String): Map<String, String> {
 }
 
 object NavigationSettingsStore {
+    suspend fun setPhoneDockPlacement(context: PlatformContext, placement: PhoneDockPlacement) {
+        context.settingsDataStore.edit { it[phoneDockPlacementPreferencesKey] = placement.value }
+    }
+
+    suspend fun setSidebarPlacement(context: PlatformContext, placement: SidebarPlacement) {
+        context.settingsDataStore.edit { it[sidebarPlacementPreferencesKey] = placement.value }
+    }
+
     private val keyVideoCompanionEnabled = booleanPreferencesKey("video_companion_enabled")
     private val keyVideoCompanionSplitFraction = floatPreferencesKey("video_companion_split_fraction")
 

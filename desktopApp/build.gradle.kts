@@ -117,7 +117,7 @@ compose.desktop {
                 org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi,
             )
             packageName = "BiliPai"
-            packageVersion = "0.10.6"
+            packageVersion = "0.11.7"
             description = "BiliPai Windows 10 KMP Desktop Client"
             vendor = "BiliPai"
             modules(
@@ -162,7 +162,7 @@ val stagePortableBundle = tasks.register<Sync>("stagePortableBundle") {
             dataRoot.resolve(sub).mkdirs()
         }
         dataRoot.resolve(".portable").writeText(
-            "portable=true\napp=BiliPai\nversion=0.10.6\n",
+            "portable=true\napp=BiliPai\nversion=0.11.7\n",
             Charsets.UTF_8,
         )
         dataRoot.resolve("config/portable-paths.properties").writeText(

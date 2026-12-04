@@ -5,6 +5,7 @@ import android.util.Log
 actual typealias PlatformTypeface = android.graphics.Typeface
 actual typealias PlatformBitmap = android.graphics.Bitmap
 actual typealias PlatformPath = android.graphics.Path
+actual typealias PlatformPicture = android.graphics.Picture
 actual typealias PlatformRectF = android.graphics.RectF
 actual typealias PlatformPointF = android.graphics.PointF
 

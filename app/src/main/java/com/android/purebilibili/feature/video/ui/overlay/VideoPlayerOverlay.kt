@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -101,6 +102,7 @@ import com.android.purebilibili.feature.video.ui.components.LandscapeSidePanelEd
 import com.android.purebilibili.data.model.response.SponsorProgressMarker
 import com.android.purebilibili.data.model.response.ViewPoint
 import com.android.purebilibili.data.repository.VideoRepository
+import com.android.purebilibili.data.repository.canFallbackCastToDirectVideoUrl
 import com.android.purebilibili.data.repository.isCastDashManifestAvailable
 import com.android.purebilibili.data.repository.selectCastDashAudio
 import com.android.purebilibili.data.repository.selectCastDashVideo
@@ -261,10 +263,17 @@ internal suspend fun resolveCastPlayUrl(
     currentAid: Long,
     cid: Long,
     currentQuality: Int,
-    currentVideoUrl: String
+    currentVideoUrl: String,
+    currentEpId: Long = 0L,
+    currentAudioUrl: String = "",
 ): CastMediaResolution? = withContext(Dispatchers.IO) {
     val tvData = runCatching {
-        VideoRepository.getTvCastPlayData(aid = currentAid, cid = cid, qn = currentQuality)
+        VideoRepository.getTvCastPlayData(
+            aid = currentAid,
+            cid = cid,
+            qn = currentQuality,
+            epId = currentEpId,
+        )
     }.getOrNull()
 
     if (tvData != null) {
@@ -297,14 +306,18 @@ internal suspend fun resolveCastPlayUrl(
                     videoTracks = listOf(proxyVideo),
                     audioTracks = listOf(proxyAudio)
                 )
-                val manifestUrl = LocalProxyServer.registerDashManifest(context, manifest)
-                return@withContext CastMediaResolution(url = manifestUrl, contentType = LocalProxyServer.DASH_CONTENT_TYPE)
+                val manifestUrl = runCatching {
+                    LocalProxyServer.registerDashManifest(context, manifest)
+                }.getOrNull()
+                if (!manifestUrl.isNullOrBlank()) {
+                    return@withContext CastMediaResolution(url = manifestUrl, contentType = LocalProxyServer.DASH_CONTENT_TYPE)
+                }
             }
         }
     }
 
     runCatching {
-        if (currentVideoUrl.isBlank()) return@runCatching null
+        if (!canFallbackCastToDirectVideoUrl(currentVideoUrl, currentAudioUrl)) return@runCatching null
         LocalProxyServer.ensureStarted()
         CastMediaResolution(
             url = LocalProxyServer.getProxyUrl(context, currentVideoUrl),
@@ -505,6 +518,7 @@ private fun VideoPlayerOverlayContent(
     val videoDuration = state.videoDuration
     val videoTitle = state.videoTitle
     val currentAid = state.currentAid
+    val currentEpId = state.currentEpId
     val currentQuality = state.currentQuality
     val currentVideoUrl = state.currentVideoUrl
     val currentAudioUrl = state.currentAudioUrl
@@ -736,6 +750,7 @@ private fun VideoPlayerOverlayContent(
     var showRatioMenu by remember { mutableStateOf(false) }
     var showDanmakuSettings by remember { mutableStateOf(false) }
     var showVideoSettings by remember { mutableStateOf(false) }  //  新增
+    var openAudioDialogDirectly by remember { mutableStateOf(false) }
     var showPortraitMore by remember(bvid, cid, isFullscreen) { mutableStateOf(false) }
     var showPortraitMoreEditor by remember(bvid, cid, isFullscreen) { mutableStateOf(false) }
     var showPortraitAiSummarySheet by remember(bvid, cid) { mutableStateOf(false) }
@@ -823,7 +838,6 @@ private fun VideoPlayerOverlayContent(
             onShowNotes = actions.menuActions.onShowNotes ?: contentActions.onShowNotes,
             onDownloadVideo = actions.menuActions.onDownloadVideo ?: contentActions.onDownloadVideo,
         ),
-        volumeControlsVisible = showVideoSettings,
     )
     val collectionSession = rememberPiliCollectionMenuSession(
         ugcSeason, bvid, cid,
@@ -913,8 +927,17 @@ private fun VideoPlayerOverlayContent(
         rememberPlayerMenuConfiguration(PlayerMenuStore.FULLSCREEN)
     } else null
     val bottomControlPlacements = fullscreenMenuConfiguration?.bottomControlPlacements.orEmpty()
-    val qualityInMore = bottomControlPlacements[FullscreenMoreMenuEntry.QUALITY.id] == PlayerBottomControlPlacement.MORE_MENU
-    val speedInMore = bottomControlPlacements[FullscreenMoreMenuEntry.SPEED.id] == PlayerBottomControlPlacement.MORE_MENU
+    val qualityOnlyInMore = bottomControlPlacements[FullscreenMoreMenuEntry.QUALITY.id] == PlayerBottomControlPlacement.MORE_MENU
+    val speedOnlyInMore = bottomControlPlacements[FullscreenMoreMenuEntry.SPEED.id] == PlayerBottomControlPlacement.MORE_MENU
+    var bottomActionOverflow by remember(customizeFullscreenMoreMenu) { mutableStateOf(emptySet<PlayerControlAnchor>()) }
+    val qualityInMore = qualityOnlyInMore || PlayerControlAnchor.QUALITY in bottomActionOverflow
+    val speedInMore = speedOnlyInMore || PlayerControlAnchor.SPEED in bottomActionOverflow
+    val bottomOverflowEntries = remember(bottomActionOverflow) {
+        buildSet {
+            if (PlayerControlAnchor.QUALITY in bottomActionOverflow) add(FullscreenMoreMenuEntry.QUALITY)
+            if (PlayerControlAnchor.SPEED in bottomActionOverflow) add(FullscreenMoreMenuEntry.SPEED)
+        }
+    }
     val openQualityMenu = { showQualityMenu = true }
     val openSpeedMenu = { showSpeedMenu = true }
     val topShortcutSelection = FullscreenTopShortcut.entries.firstOrNull {
@@ -976,8 +999,7 @@ private fun VideoPlayerOverlayContent(
         cdnCount,
         player.playbackState,
         player.currentPosition,
-        player.bufferedPosition,
-        player.playerError
+        player.bufferedPosition
     ) {
         val viewport = playerViewportSize
             .takeIf { it.width > 0 && it.height > 0 }
@@ -992,11 +1014,6 @@ private fun VideoPlayerOverlayContent(
             cdnIndex = "${currentCdnIndex + 1}/${cdnCount.coerceAtLeast(1)}",
             networkType = NetworkUtils.getNetworkTypeLabel(context),
             forwardBuffer = "${(player.bufferedPosition - player.currentPosition).coerceAtLeast(0L)} ms",
-            lastLoadError = player.playerError?.let { error ->
-                listOf(error.errorCodeName, error.message.orEmpty())
-                    .filter { it.isNotBlank() }
-                    .joinToString(": ")
-            } ?: debugInfo.lastLoadError
         )
     }
     val panelFrameRateLabel = rememberPanelFrameRateLabel(active = sampleInsightDetails)
@@ -1055,11 +1072,6 @@ private fun VideoPlayerOverlayContent(
                 cdnIndex = "${currentCdnIndex + 1}/${cdnCount.coerceAtLeast(1)}",
                 networkType = NetworkUtils.getNetworkTypeLabel(context),
                 forwardBuffer = "${(player.bufferedPosition - player.currentPosition).coerceAtLeast(0L)} ms",
-                lastLoadError = player.playerError?.let { error ->
-                    listOf(error.errorCodeName, error.message.orEmpty())
-                        .filter { it.isNotBlank() }
-                        .joinToString(": ")
-                } ?: effectiveDebugInfo.lastLoadError
             )
             buildPlaybackDiagnosticReport(
                 title = videoTitle.ifBlank { title },
@@ -1300,9 +1312,11 @@ private fun VideoPlayerOverlayContent(
     var clipStudioInitialDurationMs by remember(bvid, cid) { mutableLongStateOf(0L) }
 
     val latestCastAid by rememberUpdatedState(currentAid)
+    val latestCastEpId by rememberUpdatedState(currentEpId)
     val latestCastCid by rememberUpdatedState(cid)
     val latestCastQuality by rememberUpdatedState(currentQuality)
     val latestCastVideoUrl by rememberUpdatedState(currentVideoUrl)
+    val latestCastAudioUrl by rememberUpdatedState(currentAudioUrl)
     val latestCastTitle by rememberUpdatedState(videoTitle)
     val latestCastOwnerName by rememberUpdatedState(videoOwnerName)
     val latestCastPlayer by rememberUpdatedState(player)
@@ -1315,6 +1329,8 @@ private fun VideoPlayerOverlayContent(
                     cid = latestCastCid,
                     currentQuality = latestCastQuality,
                     currentVideoUrl = latestCastVideoUrl,
+                    currentEpId = latestCastEpId,
+                    currentAudioUrl = latestCastAudioUrl,
                 ) ?: return@registerDlnaHandoffHandler Result.failure(
                     IllegalStateException("投屏地址解析失败")
                 )
@@ -1918,6 +1934,7 @@ private fun VideoPlayerOverlayContent(
                             LocalVideoProgressScrubbingConfig provides VideoProgressScrubbingConfig(
                                 fineScrubbingEnabled = overlaySettings.progressFineScrubbingEnabled,
                                 snapAndOriginCancelEnabled = overlaySettings.progressSnapAndOriginCancelEnabled,
+                                relativeDragEnabled = overlaySettings.progressRelativeDragEnabled,
                             )
                         ) {
                         key(player, bvid, cid) {
@@ -1947,7 +1964,7 @@ private fun VideoPlayerOverlayContent(
                             seekPositionProvider = seekPositionProvider,
                             isSeekScrubbing = isSeekScrubbing,
                             onSpeedClick = openSpeedMenu,
-                            showFullscreenSpeedAction = !speedInMore,
+                            showFullscreenSpeedAction = !speedOnlyInMore,
                             onPortraitFullscreen = onPortraitFullscreen,
                             onRatioClick = { showRatioMenu = true },
                             onPreviousEpisodeClick = { navigateEpisode(forward = false) },
@@ -1971,7 +1988,11 @@ private fun VideoPlayerOverlayContent(
                             onAnime4kPresetChange = onAnime4kPresetChange,
                             currentQualityLabel = currentQualityLabel,
                             onQualityClick = openQualityMenu,
-                            showFullscreenQualityAction = !qualityInMore,
+                            showFullscreenQualityAction = !qualityOnlyInMore,
+                            onBottomActionOverflow = if (customizeFullscreenMoreMenu) ({ overflow ->
+                                // 原生侧面板可能临时压缩播放器，保留打开菜单前的可用入口。
+                                if (!showVideoSettings) bottomActionOverflow = overflow
+                            }) else null,
                             videoshotData = videoshotData,
                             viewPoints = viewPoints,
                             sponsorMarkers = sponsorMarkers,
@@ -2008,41 +2029,50 @@ private fun VideoPlayerOverlayContent(
             )
         }
 
-        // --- 3.5 🔒 [新增] 屏幕锁定按钮 (仅全屏模式) ---
-        if (isFullscreen && (showFullscreenLockButton || isScreenLocked) && (!simplifiedPortraitChrome || isScreenLocked)) {
-            AnimatedVisibility(
-                visible = isVisible && !danmakuComposerVisible,  // 锁定后按控制栏状态自动隐藏
-                enter = fadeIn(OverlayControlFadeSpec),
-                exit = fadeOut(OverlayControlFadeSpec),
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .windowInsetsPadding(playerControlHorizontalInsets(isFullscreen, !viewportIsLandscape).only(WindowInsetsSides.Start))
-                    .padding(start = 4.dp)
-            ) {
-                FullscreenLockButton(
-                    visualState = fullscreenLockButtonState,
-                    onClick = onLockToggle,
-                    cornerRadiusDp = 8,
-                    iconSizeDp = 15,
-                )
-            }
+        val tabletopUpperHeight = com.android.purebilibili.core.util.LocalTabletopVideoHostHeightDp.current
+        // 悬停态将左右锁屏与截图键下沉到下半屏触控区，避开水平折痕并与居中播放键同轴。
+        val sideButtonsHostModifier = if (tabletopUpperHeight != null) {
+            Modifier.fillMaxSize().padding(top = tabletopUpperHeight, bottom = 72.dp)
+        } else {
+            Modifier.fillMaxSize()
         }
+        Box(modifier = sideButtonsHostModifier) {
+            // --- 3.5 🔒 [新增] 屏幕锁定按钮 (仅全屏模式) ---
+            if (isFullscreen && (showFullscreenLockButton || isScreenLocked) && (!simplifiedPortraitChrome || isScreenLocked)) {
+                AnimatedVisibility(
+                    visible = isVisible && !danmakuComposerVisible,  // 锁定后按控制栏状态自动隐藏
+                    enter = fadeIn(OverlayControlFadeSpec),
+                    exit = fadeOut(OverlayControlFadeSpec),
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .windowInsetsPadding(playerControlHorizontalInsets(isFullscreen, !viewportIsLandscape).only(WindowInsetsSides.Start))
+                        .padding(start = 4.dp)
+                ) {
+                    FullscreenLockButton(
+                        visualState = fullscreenLockButtonState,
+                        onClick = onLockToggle,
+                        cornerRadiusDp = 8,
+                        iconSizeDp = 15,
+                    )
+                }
+            }
 
-        if (isFullscreen && showFullscreenScreenshotButton && !simplifiedPortraitChrome) {
-            AnimatedVisibility(
-                visible = isVisible && !danmakuComposerVisible,
-                enter = fadeIn(OverlayControlFadeSpec),
-                exit = fadeOut(OverlayControlFadeSpec),
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .windowInsetsPadding(playerControlHorizontalInsets(isFullscreen, !viewportIsLandscape).only(WindowInsetsSides.End))
-                    .padding(end = 4.dp)
-            ) {
-                PlayerSideButton(
-                    icon = Icons.Outlined.Camera,
-                    contentDescription = "截图",
-                    onClick = onCaptureScreenshot,
-                )
+            if (isFullscreen && showFullscreenScreenshotButton && !simplifiedPortraitChrome) {
+                AnimatedVisibility(
+                    visible = isVisible && !danmakuComposerVisible,
+                    enter = fadeIn(OverlayControlFadeSpec),
+                    exit = fadeOut(OverlayControlFadeSpec),
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .windowInsetsPadding(playerControlHorizontalInsets(isFullscreen, !viewportIsLandscape).only(WindowInsetsSides.End))
+                        .padding(end = 4.dp)
+                ) {
+                    PlayerSideButton(
+                        icon = Icons.Outlined.Camera,
+                        contentDescription = "截图",
+                        onClick = onCaptureScreenshot,
+                    )
+                }
             }
         }
 
@@ -2286,7 +2316,6 @@ private fun VideoPlayerOverlayContent(
                 player.playbackState == Player.STATE_BUFFERING || player.playbackState == Player.STATE_ENDED) &&
             !isSeekScrubbing && !endDrawerVisible && !landscapeCommentPanelVisible && !showInsightDetails
 
-        val tabletopUpperHeight = com.android.purebilibili.core.util.LocalTabletopVideoHostHeightDp.current
         CenterPlaybackControl(
             visible = showCenterPlaybackControl,
             loading = showCenterLoadingBadge,
@@ -2307,81 +2336,66 @@ private fun VideoPlayerOverlayContent(
         } else {
             Modifier.fillMaxSize()
         }
+        val centerBufferingSlot = resolveCenterBufferingSlotState(
+            loadingIndicatorsActive = loadingIndicatorsActive,
+            showCenterPlaybackControl = showCenterPlaybackControl,
+            startupLoadingActive = state.startupLoadingActive,
+            hasRenderedFirstFrame = hasRenderedFirstFrame,
+            showRebufferingIndicator = showRebufferingIndicator,
+            centerLoadingUiState = centerLoadingUiState,
+            isQualitySwitching = isQualitySwitching,
+        )
+        var lastCenterBufferingSlot by remember { mutableStateOf<CenterBufferingSlotState?>(null) }
+        if (centerBufferingSlot != null) {
+            lastCenterBufferingSlot = centerBufferingSlot
+        }
         Box(modifier = centerIndicatorHostModifier, contentAlignment = Alignment.Center) {
-            // --- 5.4  缓冲加载指示器 ---
+            // --- 5.4 / 5.5 单槽互斥居中缓冲加载指示器 ---
             AnimatedVisibility(
-                visible = showRebufferingIndicator && !showCenterPlaybackControl,
-                // 首帧前整段不参与合成，出现时也硬切：淡入会让「已有画面后的再缓冲」
-                // 看起来像又一次进场闪烁。
+                visible = centerBufferingSlot != null,
+                // 首帧前整段不参与合成，出现时硬切避免已有画面后的再缓冲闪烁；
+                // 所有居中缓冲态共用单槽，彻底避免淡入淡出期间叠出两个缓冲组件。
                 enter = EnterTransition.None,
-                exit = fadeOut(OverlayControlFadeSpec)
+                exit = fadeOut(OverlayControlFadeSpec),
             ) {
-                if (loadingIndicatorsActive && !showCenterPlaybackControl) {
-                    BiliTvBufferingIndicator(
-                        tint = centerLoadingVisualState.indicatorColor,
-                        bufferedProvider = { progressProvider().buffered },
-                    )
+                if (!loadingIndicatorsActive || showCenterPlaybackControl || state.startupLoadingActive || !hasRenderedFirstFrame) {
+                    return@AnimatedVisibility
                 }
-            }
-
-            AnimatedVisibility(
-                visible = hasRenderedFirstFrame && centerLoadingUiState != null && !showCenterPlaybackControl,
-                enter = fadeIn(OverlayControlFadeSpec),
-                exit = fadeOut(OverlayControlFadeSpec)
-            ) {
-                if (!loadingIndicatorsActive || showCenterPlaybackControl) return@AnimatedVisibility
-                val loadingState = centerLoadingUiState ?: return@AnimatedVisibility
-                Box(modifier = Modifier.padding(overlayVisualPolicy.qualitySwitchOuterPaddingDp.dp)) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(
-                            horizontal = overlayVisualPolicy.qualitySwitchContentHorizontalPaddingDp.dp,
-                            vertical = overlayVisualPolicy.qualitySwitchContentVerticalPaddingDp.dp
+                when (val activeSlot = centerBufferingSlot ?: lastCenterBufferingSlot ?: return@AnimatedVisibility) {
+                    CenterBufferingSlotState.Rebuffering -> {
+                        BiliTvBufferingIndicator(
+                            tint = centerLoadingVisualState.indicatorColor,
+                            bufferedProvider = { progressProvider().buffered },
                         )
-                    ) {
-                        BiliTvAnimatedBufferingIndicator(tint = centerLoadingVisualState.indicatorColor)
-                        Spacer(modifier = Modifier.height(overlayVisualPolicy.qualitySwitchContentSpacingDp.dp))
-                        AppText(
-                            text = loadingState.primaryText,
-                            color = centerLoadingVisualState.primaryTextColor,
-                            fontSize = overlayVisualPolicy.qualitySwitchMessageFontSp.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        loadingState.secondaryText?.let { secondaryText ->
-                            Spacer(modifier = Modifier.height(6.dp))
-                            AppText(
-                                text = secondaryText,
-                                color = centerLoadingVisualState.secondaryTextColor,
-                                fontSize = (overlayVisualPolicy.qualitySwitchMessageFontSp - 1).sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
                     }
-                }
-            }
-
-            // --- 5.5  清晰度切换中 Loading 指示器 ---
-            AnimatedVisibility(
-                visible = isQualitySwitching && centerLoadingUiState == null && !showCenterPlaybackControl,
-                enter = fadeIn(OverlayControlFadeSpec),
-                exit = fadeOut(OverlayControlFadeSpec)
-            ) {
-                Box(modifier = Modifier.padding(overlayVisualPolicy.qualitySwitchOuterPaddingDp.dp)) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(
-                            horizontal = overlayVisualPolicy.qualitySwitchContentHorizontalPaddingDp.dp,
-                            vertical = overlayVisualPolicy.qualitySwitchContentVerticalPaddingDp.dp
-                        )
-                    ) {
-                        BiliTvAnimatedBufferingIndicator(tint = centerLoadingVisualState.indicatorColor)
-                        Spacer(modifier = Modifier.height(overlayVisualPolicy.qualitySwitchContentSpacingDp.dp))
-                        AppText(
-                            text = "正在切换清晰度...",
-                            color = centerLoadingVisualState.primaryTextColor,
-                            fontSize = overlayVisualPolicy.qualitySwitchMessageFontSp.sp,
-                            fontWeight = FontWeight.Medium
-                        )
+                    is CenterBufferingSlotState.DetailedLoading -> {
+                        Box(modifier = Modifier.padding(overlayVisualPolicy.qualitySwitchOuterPaddingDp.dp)) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.padding(
+                                    horizontal = overlayVisualPolicy.qualitySwitchContentHorizontalPaddingDp.dp,
+                                    vertical = overlayVisualPolicy.qualitySwitchContentVerticalPaddingDp.dp
+                                )
+                            ) {
+                                BiliTvAnimatedBufferingIndicator(tint = centerLoadingVisualState.indicatorColor)
+                                Spacer(modifier = Modifier.height(overlayVisualPolicy.qualitySwitchContentSpacingDp.dp))
+                                AppText(
+                                    text = activeSlot.primaryText,
+                                    color = centerLoadingVisualState.primaryTextColor,
+                                    fontSize = overlayVisualPolicy.qualitySwitchMessageFontSp.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                activeSlot.secondaryText?.let { secondaryText ->
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    AppText(
+                                        text = secondaryText,
+                                        color = centerLoadingVisualState.secondaryTextColor,
+                                        fontSize = (overlayVisualPolicy.qualitySwitchMessageFontSp - 1).sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -2710,6 +2724,62 @@ private fun VideoPlayerOverlayContent(
             }
         }
 
+        var lastObservedAudioRouteBadge by remember { mutableStateOf(menuSession.audioOutputBadge) }
+        var routeSwitchBannerText by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(menuSession.audioOutputBadge) {
+            val currentBadge = menuSession.audioOutputBadge
+            if (currentBadge != null && lastObservedAudioRouteBadge != null && currentBadge != lastObservedAudioRouteBadge) {
+                val summary = buildList {
+                    add(currentBadge)
+                    if (menuSession.audioEffectPreset != com.android.purebilibili.core.player.audio.PlayerAudioEffectPreset.OFF) {
+                        add(menuSession.audioEffectPreset.label)
+                    }
+                    com.android.purebilibili.core.player.audio.formatBluetoothAvSyncBadge(menuSession.audioSyncOffsetMs)?.let(::add)
+                }.joinToString(" · ")
+                lastObservedAudioRouteBadge = currentBadge
+                routeSwitchBannerText = summary
+                kotlinx.coroutines.delay(2800L)
+                if (routeSwitchBannerText == summary) {
+                    routeSwitchBannerText = null
+                }
+            }
+            lastObservedAudioRouteBadge = currentBadge
+        }
+
+        AnimatedVisibility(
+            visible = routeSwitchBannerText != null && !showVideoSettings,
+            enter = fadeIn(androidx.compose.animation.core.tween(180)) +
+                slideInVertically(androidx.compose.animation.core.tween(200)) { -it / 2 },
+            exit = fadeOut(androidx.compose.animation.core.tween(180)) +
+                slideOutVertically(androidx.compose.animation.core.tween(180)) { -it / 2 },
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = if (isFullscreen) 18.dp else 12.dp),
+        ) {
+            val bannerText = routeSwitchBannerText ?: return@AnimatedVisibility
+            com.android.purebilibili.core.ui.components.AppSurface(
+                shape = RoundedCornerShape(999.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+                shadowElevation = 4.dp,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .clickable {
+                        routeSwitchBannerText = null
+                        openAudioDialogDirectly = true
+                        showVideoSettings = true
+                    },
+            ) {
+                Text(
+                    text = bannerText,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                )
+            }
+        }
+
         if (showVideoSettings) {
             CompositionLocalProvider(com.android.purebilibili.core.ui.components.LocalAppGlassMenuSource provides activeMoreSource) {
                 VideoSettingsPanel(
@@ -2719,6 +2789,7 @@ private fun VideoPlayerOverlayContent(
                     topShortcutOnBar = topShortcutSelection?.entry?.takeIf {
                         topShortcutFitOnMenuOpen && onTopShortcutClick != null
                     },
+                    bottomControlOverflowEntries = bottomOverflowEntries,
                     onOpenMovedQualityMenu = openQualityMenu.takeIf { qualityInMore },
                     onOpenMovedSpeedMenu = openSpeedMenu.takeIf { speedInMore },
                     playerDiagnosticsEnabled = insightMode != PlayerSettingsStore.PlayerInsightMode.OFF,
@@ -2884,6 +2955,21 @@ private fun VideoPlayerOverlayContent(
                     audioEffectPreset = menuSession.audioEffectPreset,
                     onAudioEffectPresetChange = menuSession.onAudioEffectPresetChange,
                     spatialAudioBadge = menuSession.spatialAudioBadge,
+                    audioOutputBadge = menuSession.audioOutputBadge,
+                    audioOutputIdentity = menuSession.audioOutputIdentity,
+                    monoAudioEnabled = menuSession.monoAudioEnabled,
+                    onMonoAudioEnabledChange = menuSession.onMonoAudioEnabledChange,
+                    bluetoothSafeGainEnabled = menuSession.bluetoothSafeGainEnabled,
+                    onBluetoothSafeGainEnabledChange = menuSession.onBluetoothSafeGainEnabledChange,
+                    bluetoothDisconnectRewindEnabled = menuSession.bluetoothDisconnectRewindEnabled,
+                    onBluetoothDisconnectRewindEnabledChange = menuSession.onBluetoothDisconnectRewindEnabledChange,
+                    bluetoothMediaButtonBehavior = menuSession.bluetoothMediaButtonBehavior,
+                    onBluetoothMediaButtonBehaviorChange = menuSession.onBluetoothMediaButtonBehaviorChange,
+                    audioSyncOffsetMs = menuSession.audioSyncOffsetMs,
+                    onAudioSyncOffsetMsChange = menuSession.onAudioSyncOffsetMsChange,
+                    bluetoothHeadphoneHiResPolicyEnabled = menuSession.bluetoothHeadphoneHiResPolicyEnabled,
+                    onBluetoothHeadphoneHiResPolicyEnabledChange = menuSession.onBluetoothHeadphoneHiResPolicyEnabledChange,
+                    initialOpenAudioDialog = openAudioDialogDirectly,
                     isBackgroundPlaybackEnabled = menuSession.isBackgroundPlaybackEnabled,
                     onBackgroundPlaybackChange = menuSession.onBackgroundPlaybackChange,
                     playbackOrderLabel = playbackCompletionBehavior.label,
@@ -2893,7 +2979,10 @@ private fun VideoPlayerOverlayContent(
                             scope.launch { SettingsManager.setPlaybackCompletionBehavior(context, behavior) }
                         }
                     },
-                    onDismiss = { showVideoSettings = false }
+                    onDismiss = {
+                        showVideoSettings = false
+                        openAudioDialogDirectly = false
+                    }
                 )
             }
         }
@@ -3115,7 +3204,15 @@ private fun VideoPlayerOverlayContent(
                 onDismissRequest = { showCastDialog = false },
                 onPluginCastDeviceSelected = { plugin, route ->
                     scope.launch {
-                        val resolution = resolveCastPlayUrl(context, currentAid, cid, currentQuality, currentVideoUrl)
+                        val resolution = resolveCastPlayUrl(
+                            context = context,
+                            currentAid = currentAid,
+                            cid = cid,
+                            currentQuality = currentQuality,
+                            currentVideoUrl = currentVideoUrl,
+                            currentEpId = currentEpId,
+                            currentAudioUrl = currentAudioUrl,
+                        )
                         if (resolution == null) {
                             showCastDialog = false
                             android.widget.Toast.makeText(context, "投屏地址解析失败", android.widget.Toast.LENGTH_SHORT).show()
@@ -3126,7 +3223,8 @@ private fun VideoPlayerOverlayContent(
                             url = pluginCastUrl,
                             title = videoTitle,
                             creator = videoOwnerName,
-                            contentType = resolution.contentType
+                            contentType = resolution.contentType,
+                            startPositionMs = player.currentPosition.coerceAtLeast(0L),
                         )
                         val result = plugin.cast(context, route, mediaRequest)
                         showCastDialog = false
@@ -3170,7 +3268,15 @@ private fun VideoPlayerOverlayContent(
                 return@LaunchedEffect
             }
 
-            val resolution = resolveCastPlayUrl(context, currentAid, cid, currentQuality, currentVideoUrl)
+            val resolution = resolveCastPlayUrl(
+                context = context,
+                currentAid = currentAid,
+                cid = cid,
+                currentQuality = currentQuality,
+                currentVideoUrl = currentVideoUrl,
+                currentEpId = currentEpId,
+                currentAudioUrl = currentAudioUrl,
+            )
             if (resolution == null) {
                 android.widget.Toast.makeText(context, "投屏地址解析失败", android.widget.Toast.LENGTH_SHORT).show()
                 return@LaunchedEffect

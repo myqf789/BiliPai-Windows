@@ -3,6 +3,7 @@ package com.android.purebilibili.danmaku.engine
 expect class PlatformTypeface
 expect class PlatformBitmap
 expect class PlatformPath
+expect class PlatformPicture
 expect class PlatformRectF
 expect class PlatformPointF
 

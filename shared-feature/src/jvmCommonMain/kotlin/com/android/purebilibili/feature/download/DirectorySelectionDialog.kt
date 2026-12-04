@@ -171,7 +171,7 @@ fun DirectorySelectionDialog(
                     }
                 }
             } else {
-                items(fileList, key = { it.absolutePath }) { file ->
+                items(fileList, key = { it.absolutePath }, contentType = { "directory" }) { file ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

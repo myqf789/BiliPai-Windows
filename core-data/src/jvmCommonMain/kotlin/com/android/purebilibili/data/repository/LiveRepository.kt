@@ -3,8 +3,10 @@ package com.android.purebilibili.data.repository
 import com.android.purebilibili.core.network.CoreDataLog
 
 import com.android.purebilibili.core.network.CoreDataScope
+import com.android.purebilibili.core.network.AccountCookieSession
 import com.android.purebilibili.core.network.AppSignUtils
 import com.android.purebilibili.core.network.NetworkModule
+import com.android.purebilibili.core.store.AccountSessionIdentity
 import com.android.purebilibili.core.store.TokenManager
 import com.android.purebilibili.data.model.response.*
 import kotlinx.coroutines.CancellationException
@@ -533,6 +535,11 @@ object LiveRepository {
         maxAgeMs = ROOM_INIT_TTL_MS,
         canCache = { it != null },
     )
+    private val redPocketRequests = OnDemandRequestCache<Pair<Long, AccountSessionIdentity>, Result<LiveRedPocketInfo?>>(
+        maxEntries = 1,
+        maxAgeMs = 0L,
+        scope = CoreDataScope.ioScope,
+    )
 
     internal suspend fun resolveRealRoomId(roomId: Long): Long =
         if (roomId <= 0L) roomId else getRoomInitData(roomId)?.roomId?.takeIf { it > 0L } ?: roomId
@@ -1040,8 +1047,8 @@ object LiveRepository {
      */
     suspend fun getFollowedLive(page: Int = 1): Result<List<LiveRoom>> = getFollowedLivePage(page).map { it.items }
 
-    /** 首页关注条聚合各页，不把接口首批数据当作完整关注列表；已知总页数时剩余页并发拉取。 */
-    private suspend fun getAllFollowedLive(): Result<LivePagedResult<LiveRoom>> {
+    /** 聚合关注直播间各页，不把接口首批数据当作完整关注列表；已知总页数时剩余页并发拉取。 */
+    suspend fun getAllFollowedLive(): Result<LivePagedResult<LiveRoom>> {
         val rooms = linkedMapOf<Long, LiveRoom>()
         var total: Int? = null
         fun merge(data: LivePagedResult<LiveRoom>) {
@@ -1056,15 +1063,16 @@ object LiveRepository {
         if (first.totalPages >= 2) {
             // 总页数已知：剩余页一次并发拉完，避免逐页串行拖慢关注条与整轮刷新。
             var failed: Throwable? = null
-            coroutineScope {
+            val pageResults = coroutineScope {
                 (2..first.totalPages).map { page ->
-                    async {
-                        getFollowedLivePage(page).onSuccess(::merge).onFailure { error ->
-                            if (error is CancellationException) throw error
-                            if (failed == null) failed = error
-                        }
-                    }
+                    async { getFollowedLivePage(page) }
                 }.awaitAll()
+            }
+            pageResults.forEach { result ->
+                result.onSuccess(::merge).onFailure { error ->
+                    if (error is CancellationException) throw error
+                    if (failed == null) failed = error
+                }
             }
             if (rooms.isEmpty() && failed != null) return Result.failure(failed!!)
             return Result.success(LivePagedResult(rooms.values.toList(), failed != null, first.totalPages + 1, total))
@@ -1254,15 +1262,21 @@ object LiveRepository {
         }
     }
 
-    suspend fun getLiveRedPocketInfo(roomId: Long, roomIdResolved: Boolean = false): Result<LiveRedPocketInfo?> = withContext(Dispatchers.IO) {
-        try {
-            val realRoomId = if (roomIdResolved) roomId else resolveRealRoomId(roomId)
-            Result.success(parseLiveRedPocketInfo(api.getLiveLotteryInfo(realRoomId).string()))
-        } catch (e: Exception) {
-            if (e is CancellationException) throw e
-            Result.failure(e)
+    suspend fun getLiveRedPocketInfo(
+        resolvedRoomId: Long,
+        account: AccountSessionIdentity,
+    ): Result<LiveRedPocketInfo?> =
+        redPocketRequests.getOrLoad(resolvedRoomId to account) {
+            val session = AccountCookieSession.main()
+            if (TokenManager.accountIdentity.value != account) throw CancellationException("Live account changed")
+            try {
+                Result.success(parseLiveRedPocketInfo(api.getLiveLotteryInfo(resolvedRoomId, session).string()))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Result.failure(error)
+            }
         }
-    }
 
     suspend fun getLiveVoteSnapshot(roomId: Long, roomIdResolved: Boolean = false): Result<LiveVoteSnapshot> = withContext(Dispatchers.IO) {
         try {
@@ -1751,23 +1765,32 @@ object LiveRepository {
      */
     suspend fun clickLike(
         roomId: Long,
-        uid: Long,
+        account: AccountSessionIdentity,
         anchorId: Long,
-        clickTime: Int = 1
+        clickTime: Int,
     ): Result<Boolean> = withContext(Dispatchers.IO) {
         try {
+            val uid = account.mid?.toString()
+                ?: return@withContext Result.failure(IllegalStateException("请先登录"))
+            val session = AccountCookieSession.main()
+            if (TokenManager.accountIdentity.value != account || session.seed["DedeUserID"] != uid) {
+                throw CancellationException("Live account changed")
+            }
+            val csrf = session.seed["bili_jct"]
+                ?: return@withContext Result.failure(IllegalStateException("请先登录"))
             val realRoomId = resolveRealRoomId(roomId)
-            val csrf = com.android.purebilibili.core.store.TokenManager.csrfCache ?: ""
-            
-            val resp = api.clickLikeLiveRoom(
-                clickTime = clickTime.coerceAtLeast(1),
-                roomId = realRoomId,
-                uid = uid,
-                anchorId = anchorId,
-                csrf = csrf,
-                csrfToken = csrf
-            )
-            
+            val params = signWithWbi(buildMap {
+                put("click_time", clickTime.toString())
+                put("room_id", realRoomId.toString())
+                put("uid", uid)
+                if (anchorId > 0L) put("anchor_id", anchorId.toString())
+                put("web_location", "444.8")
+                put("csrf", csrf)
+            })
+            if ("w_rid" !in params) return@withContext Result.failure(IllegalStateException("获取点赞签名失败"))
+            if (TokenManager.accountIdentity.value != account) throw CancellationException("Live account changed")
+            val resp = api.clickLikeLiveRoom(params, session)
+
             if (resp.code == 0) {
                 Result.success(true)
             } else {
@@ -1775,8 +1798,6 @@ object LiveRepository {
             }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-
-            // 点赞失败静默处理
             Result.failure(e)
         }
     }

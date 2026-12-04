@@ -145,8 +145,8 @@ android {
         targetSdk = 37
         // 版本名按发行计划确定；versionCode 每次发布单调 +1
         // 规范：docs/wiki/VERSIONING.md · 更新日志：CHANGELOG.md
-        versionCode = 624
-        versionName = "0.10.6"
+        versionCode = 641
+        versionName = "0.11.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -318,6 +318,13 @@ android {
     }
 }
 
+// 本地 Release 让 Lint 分析先完成，再开始 R8 压缩，避免两个任务同时占用 Gradle 堆。
+if (providers.environmentVariable("CI").orNull != "true") {
+    tasks.matching { it.name == "minifyReleaseWithR8" }.configureEach {
+        mustRunAfter("lintVitalAnalyzeRelease")
+    }
+}
+
 // AGP 中间产物改用 BiliPai-<version> 基名（避免 app-release.apk）；
 // 交付物再由 export 写成最终 `BiliPai-<version>[.dev].apk`。
 val biliApkVersionName: String = android.defaultConfig.versionName ?: "0"
@@ -325,6 +332,11 @@ base {
     archivesName.set("BiliPai-$biliApkVersionName")
 }
 androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        // 缩小正式 APK 下载体积，原生库由系统在安装时解压。
+        variant.packaging.jniLibs.useLegacyPackaging.set(true)
+    }
+
     onVariants(selector().all()) { variant ->
         val variantName = variant.name.lowercase()
         if (variantName == "release" || variantName == "dev") {
@@ -420,7 +432,7 @@ composeCompiler {
 dependencies {
     // System callback declarations are compile-time types, never APK implementations.
     compileOnly(project(":system-animation-stubs"))
-    implementation("gsai.sdk:sharedview-kit:1.0.0.5")
+    implementation("gsai.sdk:sharedview-kit:1.0.0.6@aar")
     lintChecks(project(":ci-lint"))
     implementation(project(":brand-motion"))
     val material3Version = "1.5.0-alpha29"
@@ -491,6 +503,7 @@ dependencies {
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.6.3")
     implementation("io.coil-kt.coil3:coil-network-cache-control:3.6.3")
     implementation("io.coil-kt.coil3:coil-gif:3.6.3")  // 🔥 GIF 动图支持
+    implementation("com.caverock:androidsvg-aar:1.4")
     
     // --- 3.1 Palette (颜色提取 - 动态取色) ---
     implementation("androidx.palette:palette-ktx:1.0.0")
@@ -601,7 +614,10 @@ dependencies {
     // --- 11. Firebase (崩溃追踪、分析与可选 FCM 自建推送通道) ---
     implementation(platform("com.google.firebase:firebase-bom:34.12.0"))
     implementation("com.google.firebase:firebase-crashlytics")
-    implementation("com.google.firebase:firebase-analytics")
+    implementation("com.google.firebase:firebase-analytics") {
+        // 避免启动时连接 Play 服务并在服务停用的设备上触发启用通知。
+        version { strictly("23.0.0") }
+    }
     implementation("com.google.firebase:firebase-messaging")
 
     // --- 11. Debug (调试工具) ---

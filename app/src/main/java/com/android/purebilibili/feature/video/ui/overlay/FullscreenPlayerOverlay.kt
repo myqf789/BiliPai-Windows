@@ -332,12 +332,12 @@ private fun FullscreenPlayerOverlayContent(
     val danmakuManager = rememberDanmakuManager(miniPlayerManager.currentBvid ?: player ?: miniPlayerManager)
 
     val danmakuScope = com.android.purebilibili.core.store.DanmakuSettingsScope.LANDSCAPE
-    val danmakuSettings by SettingsManager
-        .getDanmakuSettings(context, danmakuScope)
-        .collectAsStateWithLifecycle(initialValue = DanmakuSettings(),
-            context = kotlin.coroutines.EmptyCoroutineContext
-        )
-    val danmakuEnabled = danmakuSettings.enabled
+    val loadedDanmakuSettings by remember(context, danmakuScope) {
+        SettingsManager.getDanmakuSettings(context, danmakuScope)
+    }.collectAsStateWithLifecycle<DanmakuSettings?>(initialValue = null)
+    val danmakuSettings = loadedDanmakuSettings ?: DanmakuSettings()
+    val danmakuSettingsLoaded = loadedDanmakuSettings != null
+    val danmakuEnabled = loadedDanmakuSettings?.enabled == true
 
     DisposableEffect(player) {
         val exoPlayer = player
@@ -1173,9 +1173,12 @@ private fun FullscreenPlayerOverlayContent(
         val danmakuBlockRules = danmakuSettings.blockRules
         //  获取当前 cid 并加载弹幕
         val currentCid = miniPlayerManager.currentCid
-        LaunchedEffect(danmakuManager, currentCid, danmakuEnabled, player) {
+        LaunchedEffect(danmakuManager, loadedDanmakuSettings) {
+            loadedDanmakuSettings?.let { danmakuManager.updateSettings(settings = it) }
+        }
+        LaunchedEffect(danmakuManager, currentCid, danmakuEnabled, danmakuSettingsLoaded, player) {
+            if (!danmakuSettingsLoaded) return@LaunchedEffect
             if (currentCid > 0 && danmakuEnabled) {
-                danmakuManager.updateSettings(settings = danmakuSettings)
                 danmakuManager.isEnabled = true
                 // UP 主弹幕徽章：全屏路径经小窗管理器，owner.mid 从其缓存的详情状态取
                 danmakuManager.bindUpOwnerMid(
@@ -1202,11 +1205,6 @@ private fun FullscreenPlayerOverlayContent(
             }
         }
 
-        //  弹幕设置变化时实时应用
-        LaunchedEffect(danmakuManager, danmakuSettings) {
-            danmakuManager.updateSettings(settings = danmakuSettings)
-        }
-
         // 播放器 owner 成对绑定；渲染 View 由 AndroidView.onRelease 独立解绑。
         DisposableEffect(danmakuManager, player) {
             player?.let { danmakuManager.attachPlayer(it) }
@@ -1220,6 +1218,9 @@ private fun FullscreenPlayerOverlayContent(
             player?.let { exoPlayer ->
             val useTextureSurface = com.android.purebilibili.feature.video.ui.components.rememberCompatibleVideoTextureSurface(
                 exoPlayer, miniPlayerManager.cachedUiState?.currentQuality ?: 0,
+            )
+            com.android.purebilibili.core.ui.foldable.ReportActiveFoldableSurfaceView(
+                active = !useTextureSurface,
             )
             BoxWithConstraints(
                 modifier = Modifier.fillMaxSize(),
@@ -1383,7 +1384,7 @@ private fun FullscreenPlayerOverlayContent(
                 enter = fadeIn(tween(200)),
                 exit = fadeOut(tween(300))
             ) {
-                Surface(
+                AppSurface(
                     shape = RoundedCornerShape(8.dp),
                     color = MaterialTheme.colorScheme.secondaryContainer,
                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -1494,6 +1495,13 @@ private fun FullscreenPlayerOverlayContent(
                             .padding(horizontal = if (tabletopVideoHostHeightDp != null) 24.dp else 16.dp)
                     ) {
                         // 进度条行
+                        CompositionLocalProvider(
+                            LocalVideoProgressScrubbingConfig provides VideoProgressScrubbingConfig(
+                                fineScrubbingEnabled = playerInteractionSettings.progressFineScrubbingEnabled,
+                                snapAndOriginCancelEnabled = playerInteractionSettings.progressSnapAndOriginCancelEnabled,
+                                relativeDragEnabled = playerInteractionSettings.progressRelativeDragEnabled,
+                            )
+                        ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth()
@@ -1562,6 +1570,7 @@ private fun FullscreenPlayerOverlayContent(
                             )
 
                             AppText(FormatUtils.formatDuration((duration / 1000).toInt()), color = Color.White, style = MaterialTheme.typography.labelSmall)
+                        }
                         }
 
                         Spacer(modifier = Modifier.height(4.dp))
@@ -1694,7 +1703,7 @@ private fun FullscreenPlayerOverlayContent(
                 onOpacityChange = {
                     localOpacity = it
                     danmakuManager.opacity = it
-                    scope.launch { SettingsManager.setDanmakuOpacity(context, it, danmakuScope) }
+                    SettingsManager.saveDanmakuOpacity(context, it, danmakuScope)
                 },
                 onFontScaleChange = {
                     localFontScale = it
@@ -1802,7 +1811,7 @@ private fun FullscreenPlayerOverlayContent(
                 },
                 onSmartOcclusionChange = {
                     localSmartOcclusion = it
-                    scope.launch { SettingsManager.setDanmakuSmartOcclusion(context, it, danmakuScope) }
+                    scope.launch { SettingsManager.setDanmakuSmartOcclusion(context, it) }
                 },
                 onBlockRulesRawChange = {
                     localBlockRulesRaw = it

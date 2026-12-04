@@ -35,6 +35,12 @@ class HomePreloadPolicyTest {
 
         for (changed in listOf(
             session.copy(feedApiType = SettingsManager.FeedApiType.MERGED),
+            session.copy(
+                feedSources = listOf(
+                    SettingsManager.FeedSource.WEB,
+                    SettingsManager.FeedSource.DESKTOP,
+                )
+            ),
             session.copy(refreshCount = session.refreshCount + 1),
             session.copy(anonymousWeb = true),
         )) {
@@ -43,7 +49,6 @@ class HomePreloadPolicyTest {
             cached.start(backgroundScope) { Result.success(page) }
             runCurrent()
             session = changed
-            assertFalse(cached.isReady())
             assertNull(cached.consumeOrAwait(session))
             assertFailsWith<CancellationException> { cached.consumeOrAwait(cachedSession) }
         }
@@ -75,6 +80,16 @@ class HomePreloadPolicyTest {
     fun primesBuvidOnlyForMobileFeedApi() {
         assertFalse(shouldPrimeBuvidForHomePreload(SettingsManager.FeedApiType.WEB))
         assertTrue(shouldPrimeBuvidForHomePreload(SettingsManager.FeedApiType.MOBILE))
+        assertFalse(
+            shouldPrimeBuvidForHomePreload(
+                listOf(SettingsManager.FeedSource.WEB, SettingsManager.FeedSource.DESKTOP)
+            )
+        )
+        assertTrue(
+            shouldPrimeBuvidForHomePreload(
+                listOf(SettingsManager.FeedSource.DESKTOP, SettingsManager.FeedSource.MOBILE)
+            )
+        )
     }
 
 
@@ -111,28 +126,6 @@ class HomePreloadPolicyTest {
     }
 
     @Test
-    fun reportsHomeDataReadyAfterPreloadCompletesEvenIfCacheWasConsumed() {
-        assertTrue(
-            shouldReportHomeDataReadyForSplash(
-                hasCompletedPreload = true,
-                hasPreloadedData = false
-            )
-        )
-        assertTrue(
-            shouldReportHomeDataReadyForSplash(
-                hasCompletedPreload = false,
-                hasPreloadedData = true
-            )
-        )
-        assertFalse(
-            shouldReportHomeDataReadyForSplash(
-                hasCompletedPreload = false,
-                hasPreloadedData = false
-            )
-        )
-    }
-
-    @Test
     fun completedPreloadIsConsumedOnceAndNotRestartedForTheSameSession() = runTest {
         val session = HomePreloadSession(AccountSessionIdentity(101L, 1L))
         val state = HomePreloadState<List<VideoItem>> { session }
@@ -144,10 +137,8 @@ class HomePreloadPolicyTest {
         })
         runCurrent()
 
-        assertTrue(state.isReady())
         assertEquals(videos, state.consumeOrAwait(session)?.getOrThrow())
         assertNull(state.consumeOrAwait(session))
-        assertTrue(state.isReady())
         assertFalse(state.start(backgroundScope) {
             loads++
             Result.success(videos)
@@ -185,23 +176,19 @@ class HomePreloadPolicyTest {
     }
 
     @Test
-    fun completedCacheAndReadinessAreInvalidatedBySwitchLogoutAndReturningGeneration() = runTest {
+    fun completedCacheIsInvalidatedBySwitchLogoutAndReturningGeneration() = runTest {
         val first = HomePreloadSession(AccountSessionIdentity(101L, 1L))
         var session = first
         val state = HomePreloadState<List<VideoItem>> { session }
         state.start(backgroundScope) { Result.success(listOf(VideoItem(bvid = "old A"))) }
         runCurrent()
-        assertTrue(state.isReady())
 
         session = HomePreloadSession(AccountSessionIdentity(202L, 2L))
-        assertFalse(state.isReady())
         assertNull(state.consumeOrAwait(session))
         state.start(backgroundScope) { Result.success(listOf(VideoItem(bvid = "B"))) }
         runCurrent()
-        assertTrue(state.isReady())
 
         session = HomePreloadSession(AccountSessionIdentity(null, 3L))
-        assertFalse(state.isReady())
         assertNull(state.consumeOrAwait(session))
         session = HomePreloadSession(AccountSessionIdentity(101L, 4L))
         assertNull(state.consumeOrAwait(session))
@@ -223,7 +210,7 @@ class HomePreloadPolicyTest {
         runCurrent()
 
         session = HomePreloadSession(AccountSessionIdentity(202L, 2L))
-        assertFalse(state.isReady())
+        assertEquals(session, state.captureSession())
         session = HomePreloadSession(AccountSessionIdentity(101L, 3L))
         val returned = session
         assertTrue(state.start(backgroundScope) {
@@ -234,7 +221,6 @@ class HomePreloadPolicyTest {
         runCurrent()
 
         assertFailsWith<CancellationException> { oldRequest.await() }
-        assertFalse(state.isReady())
         assertFalse(state.start(backgroundScope) { error("Current preload was lost") })
         newGate.complete(Unit)
         runCurrent()
@@ -270,11 +256,9 @@ class HomePreloadPolicyTest {
         runCurrent()
 
         assertTrue(oldFinished.isCompleted)
-        assertFalse(state.isReady())
         assertFalse(state.start(backgroundScope) { error("Replacement task was cleared") })
         newGate.complete(Unit)
         runCurrent()
-        assertTrue(state.isReady())
         assertEquals("B", state.consumeOrAwait(session)?.getOrThrow()?.single()?.bvid)
     }
 
@@ -299,7 +283,6 @@ class HomePreloadPolicyTest {
         runCurrent()
 
         assertFailsWith<CancellationException> { waiting.await() }
-        assertFalse(state.isReady())
         assertNull(state.consumeOrAwait(session))
     }
 
@@ -313,12 +296,31 @@ class HomePreloadPolicyTest {
         runCurrent()
 
         session = session.copy(sessData = "session B")
-        assertFalse(state.isReady())
         assertNull(state.consumeOrAwait(session))
         assertFailsWith<CancellationException> { state.consumeOrAwait(original) }
         session = session.copy(cachedMid = 202L)
         assertFalse(state.start(backgroundScope) { error("Inconsistent identity must not preload") })
         assertFailsWith<CancellationException> { state.captureSession() }
+    }
+
+    @Test
+    fun changingOnlyTheRecommendationAccountRejectsPreloadedCards() = runTest {
+        val first = HomePreloadSession(
+            AccountSessionIdentity(101L, 1L),
+            recommendationScope = "recommendation A",
+        )
+        var session = first
+        val state = HomePreloadState<List<VideoItem>> { session }
+        state.start(backgroundScope) { Result.success(listOf(VideoItem(bvid = "BV-old"))) }
+        runCurrent()
+
+        session = first.copy(recommendationScope = "recommendation B")
+        assertNull(state.consumeOrAwait(session))
+        assertFailsWith<CancellationException> { state.consumeOrAwait(first) }
+
+        state.start(backgroundScope) { Result.success(listOf(VideoItem(bvid = "BV-new"))) }
+        runCurrent()
+        assertEquals("BV-new", state.consumeOrAwait(session)?.getOrThrow()?.single()?.bvid)
     }
 
     @Test
@@ -330,7 +332,6 @@ class HomePreloadPolicyTest {
         }
         runCurrent()
 
-        assertFalse(state.isReady())
         assertNull(state.consumeOrAwait(session))
         assertTrue(state.start(backgroundScope) {
             Result.success(listOf(VideoItem(bvid = "retry")))
@@ -354,7 +355,6 @@ class HomePreloadPolicyTest {
         gate.complete(Unit)
         runCurrent()
 
-        assertFalse(state.isReady())
         assertNull(state.consumeOrAwait(session))
     }
 }

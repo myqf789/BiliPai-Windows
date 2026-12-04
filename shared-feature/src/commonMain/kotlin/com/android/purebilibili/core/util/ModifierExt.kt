@@ -142,10 +142,63 @@ enum class HapticType {
 }
 
 /**
- *  触发触觉反馈
- * 
- * - Android 12+: 使用新的 GESTURE_START/END 等常量
- * - 旧版本: 使用 LONG_PRESS/KEYBOARD_TAP 等
+ * 根据场景和传统 HapticType 解析对应硬件触感模式。
+ */
+fun resolveLegacyHapticPattern(
+    scene: com.android.purebilibili.core.ui.AppHapticScene,
+    type: HapticType,
+): com.android.purebilibili.core.ui.AppRichHapticPattern = when (type) {
+    HapticType.LIGHT -> when (scene) {
+        com.android.purebilibili.core.ui.AppHapticScene.NAVIGATION ->
+            com.android.purebilibili.core.ui.AppRichHapticPattern.NAVIGATION_TAP
+        com.android.purebilibili.core.ui.AppHapticScene.MENUS ->
+            com.android.purebilibili.core.ui.AppRichHapticPattern.MENU_TICK
+        com.android.purebilibili.core.ui.AppHapticScene.PLAYER_SEEK ->
+            com.android.purebilibili.core.ui.AppRichHapticPattern.SEEK_TICK
+        com.android.purebilibili.core.ui.AppHapticScene.ADJUSTMENT,
+        com.android.purebilibili.core.ui.AppHapticScene.TEXT,
+        -> com.android.purebilibili.core.ui.AppRichHapticPattern.SELECTION_TICK
+        else -> com.android.purebilibili.core.ui.AppRichHapticPattern.CONTROL_TAP
+    }
+    HapticType.MEDIUM -> when (scene) {
+        com.android.purebilibili.core.ui.AppHapticScene.NAVIGATION,
+        com.android.purebilibili.core.ui.AppHapticScene.REFRESH,
+        -> com.android.purebilibili.core.ui.AppRichHapticPattern.BOUNDARY_SNAP
+        com.android.purebilibili.core.ui.AppHapticScene.PLAYER_GESTURES,
+        com.android.purebilibili.core.ui.AppHapticScene.PLAYER_SEEK,
+        -> com.android.purebilibili.core.ui.AppRichHapticPattern.SEEK_SNAP
+        com.android.purebilibili.core.ui.AppHapticScene.LONG_PRESS ->
+            com.android.purebilibili.core.ui.AppRichHapticPattern.LONG_PRESS_SNAP
+        else -> com.android.purebilibili.core.ui.AppRichHapticPattern.ACTION_CONFIRM
+    }
+    HapticType.HEAVY -> when (scene) {
+        com.android.purebilibili.core.ui.AppHapticScene.LONG_PRESS,
+        com.android.purebilibili.core.ui.AppHapticScene.VIDEO_ACTIONS,
+        com.android.purebilibili.core.ui.AppHapticScene.CONTROLS,
+        -> com.android.purebilibili.core.ui.AppRichHapticPattern.LONG_PRESS_SNAP
+        else -> com.android.purebilibili.core.ui.AppRichHapticPattern.ERROR_REJECT
+    }
+    HapticType.GESTURE_STEP -> when (scene) {
+        com.android.purebilibili.core.ui.AppHapticScene.PLAYER_SEEK,
+        com.android.purebilibili.core.ui.AppHapticScene.PLAYER_GESTURES,
+        -> com.android.purebilibili.core.ui.AppRichHapticPattern.SEEK_TICK
+        com.android.purebilibili.core.ui.AppHapticScene.NAVIGATION ->
+            com.android.purebilibili.core.ui.AppRichHapticPattern.NAVIGATION_TAP
+        else -> com.android.purebilibili.core.ui.AppRichHapticPattern.SELECTION_TICK
+    }
+    HapticType.SELECTION -> when (scene) {
+        com.android.purebilibili.core.ui.AppHapticScene.MENUS ->
+            com.android.purebilibili.core.ui.AppRichHapticPattern.MENU_TICK
+        com.android.purebilibili.core.ui.AppHapticScene.NAVIGATION ->
+            com.android.purebilibili.core.ui.AppRichHapticPattern.NAVIGATION_TAP
+        com.android.purebilibili.core.ui.AppHapticScene.PLAYER_SEEK ->
+            com.android.purebilibili.core.ui.AppRichHapticPattern.SEEK_TICK
+        else -> com.android.purebilibili.core.ui.AppRichHapticPattern.SELECTION_TICK
+    }
+}
+
+/**
+ * 触发紧致硬件触觉反馈（优先使用 Composition 原语与 HAL Predefined 效果，无硬件支持时走紧致回退）。
  */
 @Composable
 expect fun rememberHapticFeedback(

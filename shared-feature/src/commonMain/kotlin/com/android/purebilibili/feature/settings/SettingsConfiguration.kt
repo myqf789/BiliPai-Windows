@@ -64,7 +64,7 @@ internal fun rememberSettingsHomeConfiguration(): HomeSettings {
     // 独立页面及预览没有导航宿主，保留原有存储读取路径。
     val context = LocalPlatformContext.current
     val settings by remember(context) { SettingsManager.getHomeSettings(context) }
-        .collectAsStateWithLifecycle(initialValue = HomeSettings())
+        .collectAsStateWithLifecycle(initialValue = remember { SettingsManager.getInitialHomeSettings() })
     return settings
 }
 
@@ -74,6 +74,6 @@ fun rememberSettingsNavigationConfiguration(): AppNavigationSettings {
     if (provided != null) return provided
     val context = LocalPlatformContext.current
     val settings by remember(context) { SettingsManager.getAppNavigationSettings(context) }
-        .collectAsStateWithLifecycle(initialValue = AppNavigationSettings())
+        .collectAsStateWithLifecycle(initialValue = remember { SettingsManager.getInitialAppNavigationSettings() })
     return settings
 }

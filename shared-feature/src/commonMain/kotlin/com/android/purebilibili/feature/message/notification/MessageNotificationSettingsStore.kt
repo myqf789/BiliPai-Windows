@@ -16,6 +16,7 @@ data class MessageNotificationSettings(
     val notifySystemNotices: Boolean = true,
     val notifyDynamicUpdates: Boolean = true,
     val notifyLiveAlerts: Boolean = true,
+    val foregroundToastEnabled: Boolean = true,
 )
 
 expect object MessageNotificationSettingsStore {
@@ -30,4 +31,5 @@ expect object MessageNotificationSettingsStore {
     suspend fun setSystemNoticesEnabled(context: PlatformContext, enabled: Boolean)
     suspend fun setDynamicUpdatesEnabled(context: PlatformContext, enabled: Boolean)
     suspend fun setLiveAlertsEnabled(context: PlatformContext, enabled: Boolean)
+    suspend fun setForegroundToastEnabled(context: PlatformContext, enabled: Boolean)
 }

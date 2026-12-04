@@ -27,6 +27,9 @@ import coil3.request.allowHardware
 import android.os.Build
 import androidx.media3.common.Player
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateBounds
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.EnterTransition
@@ -35,6 +38,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.animateDp
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Animatable
@@ -42,9 +46,13 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -97,6 +105,10 @@ import com.android.purebilibili.core.ui.AppSurfaceTokens
 import com.android.purebilibili.core.ui.AdaptiveLoadingIndicator
 import com.android.purebilibili.core.ui.components.AppCircularProgressIndicator
 import com.android.purebilibili.core.ui.motion.AppMotionTokens
+import com.android.purebilibili.core.ui.motion.softLandingSpring
+import com.android.purebilibili.core.ui.foldable.FoldableHingePaneSide
+import com.android.purebilibili.core.ui.foldable.foldableHingePaneParallax
+import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.android.purebilibili.core.theme.LocalAppUiStyle
@@ -133,6 +145,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -170,6 +183,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.AnnotatedString
@@ -398,10 +412,17 @@ internal val MusicArtworkScrimColors = listOf(
     Color.Black.copy(alpha = 0.50f),
 )
 
-private val LocalMusicPlaybackPositionState =
+internal val LocalMusicPlaybackPositionState =
     staticCompositionLocalOf<androidx.compose.runtime.State<Long>?> { null }
 
-@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+internal val LocalMusicPlaybackPlayer =
+    staticCompositionLocalOf<Player?> { null }
+
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalSharedTransitionApi::class,
+    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
+)
 @Composable
 internal fun MusicPlayerContent(
     sourceState: MusicPlayerUiState,
@@ -457,9 +478,14 @@ internal fun MusicPlayerContent(
     onCommentsClick: (() -> Unit)? = null,
     isFavorited: Boolean = false,
     onFavoriteClick: (() -> Unit)? = null,
+    isFollowing: Boolean = false,
+    followStatusKnown: Boolean = false,
+    onFollowClick: (() -> Unit)? = null,
+    onAuthorClick: (() -> Unit)? = null,
     onDownloadClick: (() -> Unit)? = null,
     onShareClick: (() -> Unit)? = null,
     onSpeedClick: (() -> Unit)? = null,
+    onSpeedSelected: ((Float) -> Unit)? = null,
     speedValue: String? = null,
     isInPipMode: Boolean = false,
     liquidGlassEffectsEnabled: Boolean = false,
@@ -518,6 +544,67 @@ internal fun MusicPlayerContent(
         mutableStateOf(MusicPlayerLayoutPreference.AUTO.name)
     }
     var showAudioQuality by remember { mutableStateOf(false) }
+    var showAudioBluetoothDialog by remember { mutableStateOf(false) }
+    val audioOutputDevice by remember(context) {
+        com.android.purebilibili.core.player.audio.AudioOutputRouteMonitor.observe(context)
+    }.collectAsStateWithLifecycle(
+        initialValue = remember(context) {
+            com.android.purebilibili.core.player.audio.AudioOutputRouteMonitor.current()
+        }
+    )
+    val spatialAudioStatus by remember(context) {
+        com.android.purebilibili.core.player.audio.SpatialAudioStatusMonitor.observe(context)
+    }.collectAsStateWithLifecycle(
+        initialValue = remember(context) {
+            com.android.purebilibili.core.player.audio.SpatialAudioStatusMonitor.snapshot(context)
+        }
+    )
+    val musicAudioAmplification by remember(context) {
+        com.android.purebilibili.core.store.player.PiliPlayerMenuStore.amplification(context)
+    }.collectAsStateWithLifecycle(initialValue = 1f)
+    val musicMonoAudioEnabled by remember(context) {
+        com.android.purebilibili.core.store.player.PiliPlayerMenuStore.monoAudioEnabled(context)
+    }.collectAsStateWithLifecycle(initialValue = false)
+    val musicBluetoothSafeGainEnabled by remember(context) {
+        com.android.purebilibili.core.store.player.PiliPlayerMenuStore.bluetoothSafeGainEnabled(context)
+    }.collectAsStateWithLifecycle(initialValue = true)
+    val musicBluetoothDisconnectRewindEnabled by remember(context) {
+        com.android.purebilibili.core.store.player.PiliPlayerMenuStore.bluetoothDisconnectRewindEnabled(context)
+    }.collectAsStateWithLifecycle(initialValue = true)
+    val musicBluetoothHeadphoneHiResEnabled by remember(context) {
+        com.android.purebilibili.core.store.player.PiliPlayerMenuStore.bluetoothHeadphoneHiResPolicyEnabled(context)
+    }.collectAsStateWithLifecycle(initialValue = false)
+    val musicBluetoothMediaButtonBehavior by remember(context) {
+        com.android.purebilibili.core.store.player.PiliPlayerMenuStore.bluetoothMediaButtonBehavior(context)
+    }.collectAsStateWithLifecycle(
+        initialValue = com.android.purebilibili.core.player.audio.BluetoothMediaButtonBehavior.QUEUE_TRACK
+    )
+    val musicDeviceProfileKey = remember(audioOutputDevice) { audioOutputDevice.profileStorageKey() }
+    val musicAudioEffectPreset = key(audioOutputDevice) {
+        remember(context, musicDeviceProfileKey) {
+            com.android.purebilibili.core.store.player.PiliPlayerMenuStore.audioEffectPresetForRoute(context, musicDeviceProfileKey)
+        }.collectAsStateWithLifecycle(
+            initialValue = com.android.purebilibili.core.player.audio.PlayerAudioEffectPreset.OFF,
+        ).value
+    }
+    val musicAudioSyncOffsetMs = key(audioOutputDevice) {
+        remember(context, musicDeviceProfileKey) {
+            if (musicDeviceProfileKey != null) {
+                com.android.purebilibili.core.store.player.PiliPlayerMenuStore.deviceAudioSyncOffsetMs(context, musicDeviceProfileKey)
+            } else kotlinx.coroutines.flow.flowOf(0)
+        }.collectAsStateWithLifecycle(initialValue = 0).value
+    }
+    val musicAudioOutputChipLabel = remember(audioOutputDevice, musicAudioEffectPreset, musicMonoAudioEnabled) {
+        val base = audioOutputDevice.productName.ifBlank { audioOutputDevice.kind.label }
+        buildList {
+            add(base)
+            if (musicAudioEffectPreset != com.android.purebilibili.core.player.audio.PlayerAudioEffectPreset.OFF) {
+                add(musicAudioEffectPreset.label)
+            } else if (musicMonoAudioEnabled) {
+                add("单耳")
+            }
+        }.joinToString(" · ")
+    }
     var showThemeColorPicker by remember { mutableStateOf(false) }
     var showLyricsSearch by remember { mutableStateOf(false) }
     var showImportDialog by remember { mutableStateOf(false) }
@@ -596,8 +683,12 @@ internal fun MusicPlayerContent(
     val musicBackdrop = musicBackdropSource.backdrop
     val homeSettings by remember(context) {
         SettingsManager.getHomeSettings(context)
-    }.collectAsStateWithLifecycle(initialValue = HomeSettings())
+    }.collectAsStateWithLifecycle(initialValue = SettingsManager.getInitialHomeSettings())
     val settingsScope = rememberCoroutineScope()
+    val storedPlayerUiStyle by remember(context) { SettingsManager.getMusicPlayerUiStyle(context) }
+        .collectAsStateWithLifecycle<SettingsManager.MusicPlayerUiStyle?>(initialValue = null)
+    val playerUiStyle = storedPlayerUiStyle ?: SettingsManager.MusicPlayerUiStyle.ALBUM
+    val isPodcastPlayerUi = playerUiStyle == SettingsManager.MusicPlayerUiStyle.PODCAST
     val storedLyricsUiStyle by remember(context) { SettingsManager.getMusicLyricsUiStyle(context) }
         .collectAsStateWithLifecycle<SettingsManager.MusicLyricsUiStyle?>(initialValue = null)
     val lyricsUiStyle = storedLyricsUiStyle ?: SettingsManager.MusicLyricsUiStyle.ARC
@@ -725,6 +816,7 @@ internal fun MusicPlayerContent(
         com.android.purebilibili.feature.audio.lyrics.halcyon.LocalPlayerSurfaceActive provides playerSurfaceActive,
         LocalMusicPlayerMaterial provides musicMaterial,
         LocalMusicPlaybackPositionState provides livePositionState,
+        LocalMusicPlaybackPlayer provides playbackPositionSource,
         com.android.purebilibili.core.ui.LocalAppButtonSlotColorCorrectionEnabled provides false,
     ) {
     BoxWithConstraints(
@@ -806,7 +898,28 @@ internal fun MusicPlayerContent(
                 )
             }
         }
-        when (layout) {
+        val layoutEnterFloatSpec = AppMotionTokens.emphasizedSpec<Float>()
+        val layoutExitFloatSpec = AppMotionTokens.standardSpec<Float>()
+        AnimatedContent(
+            targetState = layout,
+            transitionSpec = {
+                if (!shouldAnimateMusicPlayerLayoutTransition(initialState, targetState, effectiveReduceMotion)) {
+                    EnterTransition.None togetherWith ExitTransition.None using SizeTransform(clip = false)
+                } else {
+                    val isExpanding = targetState == MusicPlayerLayout.EXPANDED_SPLIT ||
+                        targetState == MusicPlayerLayout.TABLETOP
+                    val enterScale = if (isExpanding) 0.96f else 1.03f
+                    (fadeIn(animationSpec = layoutEnterFloatSpec) +
+                        scaleIn(initialScale = enterScale, animationSpec = layoutEnterFloatSpec))
+                        .togetherWith(fadeOut(animationSpec = layoutExitFloatSpec))
+                        .using(SizeTransform(clip = false))
+                }
+            },
+            contentKey = { it },
+            label = "music_player_foldable_layout",
+            modifier = Modifier.fillMaxSize(),
+        ) { targetLayout ->
+        when (targetLayout) {
             MusicPlayerLayout.PIP_ARTWORK -> MusicArtwork(
                 coverUrl = state.coverUrl,
                 bitmap = artworkBitmap,
@@ -845,6 +958,49 @@ internal fun MusicPlayerContent(
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             val landscapeLivePositionState = LocalMusicPlaybackPositionState.current
+                            if (isPodcastPlayerUi) {
+                                val emphasizedSlideSpec = AppMotionTokens.emphasizedSpec<IntOffset>()
+                                val emphasizedFadeSpec = AppMotionTokens.emphasizedSpec<Float>()
+                                val standardSlideSpec = AppMotionTokens.standardSpec<IntOffset>()
+                                val standardFadeSpec = AppMotionTokens.standardSpec<Float>()
+                                AnimatedContent(
+                                    targetState = effectiveCurrentIndex,
+                                    transitionSpec = {
+                                        if (effectiveReduceMotion) {
+                                            fadeIn(snap()) togetherWith fadeOut(snap())
+                                        } else {
+                                            val forward = targetState >= initialState
+                                            val inSign = if (forward) 1 else -1
+                                            (slideInVertically(emphasizedSlideSpec) { it / 2 * inSign } +
+                                                fadeIn(emphasizedFadeSpec)) togetherWith
+                                                (slideOutVertically(standardSlideSpec) { -it / 2 * inSign } +
+                                                    fadeOut(standardFadeSpec))
+                                        }
+                                    },
+                                    label = "podcast_landscape_artwork",
+                                ) { slotIndex ->
+                                    val slotItem = effectiveQueue.getOrNull(slotIndex)
+                                    val isCurrentSlot = slotIndex == effectiveCurrentIndex
+                                    PodcastMediaCard(
+                                        coverUrl = if (isCurrentSlot) state.coverUrl else slotItem?.coverUrl.orEmpty(),
+                                        bitmap = if (isCurrentSlot) artworkBitmap else null,
+                                        isCurrentSlot = isCurrentSlot,
+                                        isPlaying = isCurrentSlot && state.isPlaying,
+                                        isLoading = isCurrentSlot && state.isLoading,
+                                        playbackSpeed = state.playbackSpeed,
+                                        reduceMotion = effectiveReduceMotion,
+                                        isDarkEnvironment = isDarkEnvironment,
+                                        lyrics = if (isCurrentSlot) state.lyrics else null,
+                                        fallbackPositionMs = if (isCurrentSlot) state.positionMs else 0L,
+                                        onClick = onPlayPause,
+                                        onOpenLyrics = null,
+                                        fitInContainer = false,
+                                        modifier = Modifier
+                                            .widthIn(max = artworkWidth)
+                                            .heightIn(max = (availableHeightDp - 120).coerceAtLeast(160).dp),
+                                    )
+                                }
+                            } else {
                             MusicArtwork(
                                 coverUrl = state.coverUrl,
                                 bitmap = artworkBitmap,
@@ -863,6 +1019,7 @@ internal fun MusicPlayerContent(
                                     onSeek(target)
                                 },
                             )
+                            }
                             if (landscapeLyrics) {
                                 Spacer(Modifier.height(8.dp))
                                 MusicProgress(
@@ -933,6 +1090,48 @@ internal fun MusicPlayerContent(
                                 onToggleTranslations = { toggleLyricsTranslations() },
                                 modifier = Modifier.fillMaxSize()
                             )
+                            } else if (isPodcastPlayerUi) {
+                                PodcastListenVerticalFeed(
+                                    queue = effectiveQueue,
+                                    currentIndex = effectiveCurrentIndex,
+                                    state = displayState,
+                                    artworkBitmap = artworkBitmap,
+                                    chromeSpec = chromeSpec,
+                                    glassEnabled = glassEnabled,
+                                    miuixBackdrop = musicBackdrop,
+                                    liquidGlassTuning = liquidGlassTuning,
+                                    glassTintColor = backgroundColor,
+                                    isDarkEnvironment = isDarkEnvironment,
+                                    reduceMotion = effectiveReduceMotion,
+                                    isLiked = isLiked,
+                                    isLikeStatusKnown = isLikeStatusKnown,
+                                    isFavorited = isFavorited,
+                                    isFollowing = isFollowing,
+                                    followStatusKnown = followStatusKnown,
+                                    sleepTimerValue = sleepTimerValue,
+                                    onPlayPause = onPlayPause,
+                                    onSeek = { positionMs ->
+                                        progressSeekRevision += 1
+                                        onSeek(positionMs)
+                                    },
+                                    onQueueItemSelected = onQueueItemSelected,
+                                    onPlayModeChange = onPlayModeChange,
+                                    onShuffleEnabledChange = onShuffleEnabledChange,
+                                    onLikeClick = onLikeClick,
+                                    onCommentsClick = onCommentsClick,
+                                    onFavoriteClick = onFavoriteClick,
+                                    onShareClick = onShareClick,
+                                    onSpeedClick = onSpeedClick,
+                                    onSpeedSelected = onSpeedSelected,
+                                    onSleepTimerClick = onSleepTimerClick,
+                                    onQueueClick = { showQueue = !showQueue },
+                                    onFollowClick = onFollowClick,
+                                    onAuthorClick = onAuthorClick,
+                                    onOpenLyrics = { landscapeLyrics = true },
+                                    includeArtwork = false,
+                                    isCompactLandscape = true,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
                             } else {
                             PlayerPage(
                                 liquidGlassTuning = liquidGlassTuning,
@@ -941,7 +1140,7 @@ internal fun MusicPlayerContent(
                                 artworkSizeDp = resolveMusicArtworkSizeDp(
                                     availableWidthDp,
                                     availableHeightDp,
-                                    layout
+                                    targetLayout
                                 ),
                                 chromeSpec = chromeSpec,
                                 glassEnabled = glassEnabled,
@@ -972,6 +1171,14 @@ internal fun MusicPlayerContent(
                                 onOpenLyrics = { landscapeLyrics = true },
                                 isExpandedLayout = true,
                                 compactLandscape = true,
+                                audioQualityLabel = audioQualityValue,
+                                onAudioQualityClick = if (audioQualityOptions.isNotEmpty()) {
+                                    { showAudioQuality = true }
+                                } else null,
+                                audioOutputBadge = musicAudioOutputChipLabel,
+                                isHeadphoneAudioOutput = audioOutputDevice.isHeadphoneLike,
+                                onAudioOutputBadgeClick = { showAudioBluetoothDialog = true },
+                                onSpeedClick = onSpeedClick,
                                 modifier = Modifier.fillMaxSize()
                             )
                             }
@@ -1008,6 +1215,51 @@ internal fun MusicPlayerContent(
                         }
                         Box(modifier = Modifier.fillMaxSize()) {
                         if (page == 0) {
+                            if (isPodcastPlayerUi) {
+                                PodcastListenVerticalFeed(
+                                    queue = effectiveQueue,
+                                    currentIndex = effectiveCurrentIndex,
+                                    state = displayState,
+                                    artworkBitmap = artworkBitmap,
+                                    chromeSpec = chromeSpec,
+                                    glassEnabled = glassEnabled,
+                                    miuixBackdrop = musicBackdrop,
+                                    liquidGlassTuning = liquidGlassTuning,
+                                    glassTintColor = backgroundColor,
+                                    isDarkEnvironment = isDarkEnvironment,
+                                    reduceMotion = effectiveReduceMotion,
+                                    isLiked = isLiked,
+                                    isLikeStatusKnown = isLikeStatusKnown,
+                                    isFavorited = isFavorited,
+                                    isFollowing = isFollowing,
+                                    followStatusKnown = followStatusKnown,
+                                    sleepTimerValue = sleepTimerValue,
+                                    onPlayPause = onPlayPause,
+                                    onSeek = { positionMs ->
+                                        progressSeekRevision += 1
+                                        onSeek(positionMs)
+                                    },
+                                    onQueueItemSelected = onQueueItemSelected,
+                                    onPlayModeChange = onPlayModeChange,
+                                    onShuffleEnabledChange = onShuffleEnabledChange,
+                                    onLikeClick = onLikeClick,
+                                    onCommentsClick = onCommentsClick,
+                                    onFavoriteClick = onFavoriteClick,
+                                    onShareClick = onShareClick,
+                                    onSpeedClick = onSpeedClick,
+                                    onSpeedSelected = onSpeedSelected,
+                                    onSleepTimerClick = onSleepTimerClick,
+                                    onQueueClick = { showQueue = !showQueue },
+                                    onFollowClick = onFollowClick,
+                                    onAuthorClick = onAuthorClick,
+                                    onOpenLyrics = {
+                                        pagerScope.launch {
+                                            animatePagerSelection(pagerState, 1)
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            } else {
                             PlayerPage(
                                 liquidGlassTuning = liquidGlassTuning,
                                 state = displayState,
@@ -1015,7 +1267,7 @@ internal fun MusicPlayerContent(
                                 artworkSizeDp = resolveMusicArtworkSizeDp(
                                     availableWidthDp,
                                     availableHeightDp,
-                                    layout
+                                    targetLayout
                                 ),
                                 chromeSpec = chromeSpec,
                                 glassEnabled = glassEnabled,
@@ -1050,12 +1302,21 @@ internal fun MusicPlayerContent(
                                 },
                                 chromeVisible = musicChromeVisible,
                                 chromeHidden = musicChromeHidden,
+                                audioQualityLabel = audioQualityValue,
+                                onAudioQualityClick = if (audioQualityOptions.isNotEmpty()) {
+                                    { showAudioQuality = true }
+                                } else null,
+                                audioOutputBadge = musicAudioOutputChipLabel,
+                                isHeadphoneAudioOutput = audioOutputDevice.isHeadphoneLike,
+                                onAudioOutputBadgeClick = { showAudioBluetoothDialog = true },
+                                onSpeedClick = onSpeedClick,
                                 chromeAlpha = musicChromeAlpha,
                                 onChromeTap = { showMusicChrome() },
                                 titleCollapsed = musicTitleCollapsed,
                                 onToggleTitleCollapsed = { musicTitleCollapsed = !musicTitleCollapsed },
                                 modifier = Modifier.padding(bottom = MUSIC_PLAYER_COMPACT_DOCK_BOTTOM_PADDING_DP.dp)
                             )
+                            }
                         } else {
                             LyricsPage(
                                 pageVisible = childPageVisible,
@@ -1164,7 +1425,7 @@ internal fun MusicPlayerContent(
                                                     onClick = openCoverPage
                                                 )
                                                 PlaybackIconButton(
-                                                    icon = Icons.Filled.SkipPrevious,
+                                                    icon = MusicPlayerIcons.Previous,
                                                     description = "上一首",
                                                     enabled = state.queueControls.hasPrevious && onPrevious != null,
                                                     onClick = onPrevious ?: {},
@@ -1180,7 +1441,7 @@ internal fun MusicPlayerContent(
                                                     isDarkEnvironment = isDarkEnvironment,
                                                 )
                                                 PlaybackIconButton(
-                                                    icon = Icons.Filled.SkipNext,
+                                                    icon = MusicPlayerIcons.Next,
                                                     description = "下一首",
                                                     enabled = state.queueControls.hasNext && onNext != null,
                                                     onClick = onNext ?: {},
@@ -1204,8 +1465,8 @@ internal fun MusicPlayerContent(
                         }
                     }
                     androidx.compose.animation.AnimatedVisibility(
-                        // 非液态玻璃下底部已换成歌词页内的紧凑 dock，不再叠加分段胶囊
-                        visible = !musicChromeHidden && liquidGlassEffectsEnabled,
+                        // 非液态玻璃下底部已换成歌词页内的紧凑 dock，不再叠加分段胶囊；播客随听封面页自有五键底栏
+                        visible = !musicChromeHidden && liquidGlassEffectsEnabled && (!isPodcastPlayerUi || pagerState.currentPage != 0),
                         enter = androidx.compose.animation.fadeIn(tween(300)) +
                             androidx.compose.animation.slideInVertically(tween(300)) { it / 2 },
                         exit = androidx.compose.animation.fadeOut(tween(300)) +
@@ -1248,7 +1509,80 @@ internal fun MusicPlayerContent(
                 }
             }
 
-            MusicPlayerLayout.TABLETOP -> TabletopPlayerLayout(
+            MusicPlayerLayout.TABLETOP -> if (isPodcastPlayerUi) {
+                PodcastTabletopPlayerLayout(
+                    state = displayState,
+                    artworkBitmap = artworkBitmap,
+                    glassEnabled = glassEnabled,
+                    miuixBackdrop = musicBackdrop,
+                    liquidGlassTuning = liquidGlassTuning,
+                    isDarkEnvironment = isDarkEnvironment,
+                    reduceMotion = effectiveReduceMotion,
+                    isLiked = isLiked,
+                    isLikeStatusKnown = isLikeStatusKnown,
+                    isFavorited = isFavorited,
+                    isFollowing = isFollowing,
+                    followStatusKnown = followStatusKnown,
+                    sleepTimerValue = sleepTimerValue,
+                    availableWidthDp = availableWidthDp,
+                    hingeStartDp = if (adaptiveInfo.foldingFeature.hingeOrientation == AppHingeOrientation.Horizontal) {
+                        hingeStartDp
+                    } else null,
+                    hingeEndDp = if (adaptiveInfo.foldingFeature.hingeOrientation == AppHingeOrientation.Horizontal) {
+                        hingeEndDp
+                    } else null,
+                    onPlayPause = onPlayPause,
+                    onSeek = { positionMs ->
+                        progressSeekRevision += 1
+                        onSeek(positionMs)
+                    },
+                    onPlayModeChange = onPlayModeChange,
+                    onShuffleEnabledChange = onShuffleEnabledChange,
+                    onLikeClick = onLikeClick,
+                    onCommentsClick = onCommentsClick,
+                    onFavoriteClick = onFavoriteClick,
+                    onShareClick = onShareClick,
+                    onSpeedClick = onSpeedClick,
+                    onSpeedSelected = onSpeedSelected,
+                    onSleepTimerClick = onSleepTimerClick,
+                    onQueueClick = { showQueue = !showQueue },
+                    onFollowClick = onFollowClick,
+                    onAuthorClick = onAuthorClick,
+                    lyricsContent = {
+                        LyricsPage(
+                            state = displayState,
+                            glassEnabled = glassEnabled,
+                            onPlayPause = onPlayPause,
+                            onSeek = { positionMs ->
+                                progressSeekRevision += 1
+                                onSeek(positionMs)
+                            },
+                            onPrevious = onPrevious,
+                            onNext = onNext,
+                            onLyricsOffsetChange = onLyricsOffsetChange,
+                            onLyricsRetry = onLyricsRetry,
+                            onOpenLyricsSearch = { showLyricsSearch = true },
+                            blurEffectsEnabled = lyricsBlurEffectsEnabled,
+                            reduceMotion = effectiveReduceMotion,
+                            glassTintColor = backgroundColor,
+                            isDarkEnvironment = isDarkEnvironment,
+                            liquidGlassTuning = liquidGlassTuning,
+                            miuixBackdrop = musicBackdrop,
+                            progressSeekRevision = progressSeekRevision,
+                            controlsVisible = false,
+                            onControlsVisibleChange = {},
+                            showBottomControls = false,
+                            playerLayout = MusicPlayerLayout.TABLETOP,
+                            lyricsUiStyle = lyricsUiStyle,
+                            showTranslations = lyricsShowTranslations,
+                            onToggleTranslations = { toggleLyricsTranslations() },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+            TabletopPlayerLayout(
                 coverStyle = coverStyle,
                 state = displayState,
                 queue = effectiveQueue,
@@ -1289,41 +1623,50 @@ internal fun MusicPlayerContent(
                 isDarkEnvironment = isDarkEnvironment,
                 modifier = Modifier.fillMaxSize()
             )
+            }
 
             MusicPlayerLayout.EXPANDED_SPLIT -> {
-                    val hasVerticalHinge =
-                        adaptiveInfo.foldingFeature.hasObstructingHinge &&
-                            adaptiveInfo.foldingFeature.hingeOrientation == AppHingeOrientation.Vertical &&
-                            hingeStartDp != null &&
-                            hingeEndDp != null
-                    val primaryPaneWeight = if (hasVerticalHinge) {
-                        (hingeStartDp!! - MUSIC_PLAYER_HINGE_CLEARANCE_DP)
-                            .coerceAtLeast(1)
-                            .toFloat()
+                    val splitMetrics = resolveMusicExpandedSplitMetrics(
+                        availableWidthDp = availableWidthDp,
+                        posture = adaptiveInfo.posture,
+                        hingeOrientation = adaptiveInfo.foldingFeature.hingeOrientation,
+                        hingeStartDp = hingeStartDp,
+                        hingeEndDp = hingeEndDp,
+                        hasObstructingHinge = adaptiveInfo.foldingFeature.hasObstructingHinge,
+                    )
+                    val primaryPaneWeight by animateFloatAsState(
+                        targetValue = splitMetrics.primaryPaneWeight,
+                        animationSpec = if (effectiveReduceMotion) snap() else softLandingSpring(),
+                        label = "music_split_primary_weight",
+                    )
+                    val secondaryPaneWeight by animateFloatAsState(
+                        targetValue = splitMetrics.secondaryPaneWeight,
+                        animationSpec = if (effectiveReduceMotion) snap() else softLandingSpring(),
+                        label = "music_split_secondary_weight",
+                    )
+                    val horizontalPadding by animateDpAsState(
+                        targetValue = splitMetrics.horizontalPaddingDp.dp,
+                        animationSpec = if (effectiveReduceMotion) snap() else softLandingSpring(),
+                        label = "music_split_horizontal_padding",
+                    )
+                    val gutter by animateDpAsState(
+                        targetValue = splitMetrics.gutterDp.dp,
+                        animationSpec = if (effectiveReduceMotion) snap() else softLandingSpring(),
+                        label = "music_split_gutter",
+                    )
+                    val maximumContentWidth by animateDpAsState(
+                        targetValue = splitMetrics.maxContentWidthDp.dp,
+                        animationSpec = if (effectiveReduceMotion) snap() else softLandingSpring(),
+                        label = "music_split_max_width",
+                    )
+                    LookaheadScope {
+                    val paneBoundsModifier: Modifier = if (effectiveReduceMotion) {
+                        Modifier
                     } else {
-                        1f
-                    }
-                    val secondaryPaneWeight = if (hasVerticalHinge) {
-                        (availableWidthDp - hingeEndDp!! - MUSIC_PLAYER_HINGE_CLEARANCE_DP)
-                            .coerceAtLeast(1)
-                            .toFloat()
-                    } else {
-                        1.15f
-                    }
-                    val horizontalPadding = if (hasVerticalHinge) {
-                        0.dp
-                    } else {
-                        resolveLargeScreenHorizontalPaddingDp(availableWidthDp).dp
-                    }
-                    val gutter = if (hasVerticalHinge) {
-                        (hingeEndDp!! - hingeStartDp!! + MUSIC_PLAYER_HINGE_CLEARANCE_DP * 2).dp
-                    } else {
-                        resolveLargeScreenGutterDp(availableWidthDp).dp
-                    }
-                    val maximumContentWidth = if (hasVerticalHinge) {
-                        availableWidthDp.dp
-                    } else {
-                        LARGE_SCREEN_MAX_CONTENT_WIDTH_DP.dp
+                        Modifier.animateBounds(
+                            lookaheadScope = this@LookaheadScope,
+                            boundsTransform = { _, _ -> softLandingSpring() },
+                        )
                     }
                     Box(
                         modifier = Modifier
@@ -1332,13 +1675,78 @@ internal fun MusicPlayerContent(
                             .navigationBarsPadding(),
                         contentAlignment = Alignment.Center
                     ) {
+                        val safeHorizontalPadding = horizontalPadding.coerceAtLeast(0.dp)
+                        val safeGutter = gutter.coerceAtLeast(0.dp)
+                        val safeMaxContentWidth = maximumContentWidth.coerceAtLeast(1.dp)
+                        val safePrimaryWeight = primaryPaneWeight.coerceAtLeast(0.1f)
+                        val safeSecondaryWeight = secondaryPaneWeight.coerceAtLeast(0.1f)
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .widthIn(max = maximumContentWidth)
-                                .padding(top = 12.dp, start = horizontalPadding, end = horizontalPadding, bottom = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(gutter)
+                                .widthIn(max = safeMaxContentWidth)
+                                .padding(
+                                    top = 12.dp,
+                                    start = safeHorizontalPadding,
+                                    end = safeHorizontalPadding,
+                                    bottom = 12.dp,
+                                ),
+                            horizontalArrangement = Arrangement.spacedBy(safeGutter)
                         ) {
+                            val leftPaneModifier = Modifier
+                                .weight(safePrimaryWeight)
+                                .then(paneBoundsModifier)
+                                .foldableHingePaneParallax(
+                                    side = FoldableHingePaneSide.Start,
+                                    enabled = !effectiveReduceMotion,
+                                    hingeOrientation = com.android.purebilibili.core.util.LocalAppWindowAdaptiveInfo.current.foldingFeature.hingeOrientation,
+                                )
+                            if (isPodcastPlayerUi) {
+                                PodcastListenVerticalFeed(
+                                    queue = effectiveQueue,
+                                    currentIndex = effectiveCurrentIndex,
+                                    state = displayState,
+                                    artworkBitmap = artworkBitmap,
+                                    chromeSpec = chromeSpec,
+                                    glassEnabled = glassEnabled,
+                                    miuixBackdrop = musicBackdrop,
+                                    liquidGlassTuning = liquidGlassTuning,
+                                    glassTintColor = backgroundColor,
+                                    isDarkEnvironment = isDarkEnvironment,
+                                    reduceMotion = effectiveReduceMotion,
+                                    isLiked = isLiked,
+                                    isLikeStatusKnown = isLikeStatusKnown,
+                                    isFavorited = isFavorited,
+                                    isFollowing = isFollowing,
+                                    followStatusKnown = followStatusKnown,
+                                    sleepTimerValue = sleepTimerValue,
+                                    onPlayPause = onPlayPause,
+                                    onSeek = { positionMs ->
+                                        progressSeekRevision += 1
+                                        onSeek(positionMs)
+                                    },
+                                    onQueueItemSelected = onQueueItemSelected,
+                                    onPlayModeChange = onPlayModeChange,
+                                    onShuffleEnabledChange = onShuffleEnabledChange,
+                                    onLikeClick = onLikeClick,
+                                    onCommentsClick = onCommentsClick,
+                                    onFavoriteClick = onFavoriteClick,
+                                    onShareClick = onShareClick,
+                                    onSpeedClick = onSpeedClick,
+                                    onSpeedSelected = onSpeedSelected,
+                                    onSleepTimerClick = onSleepTimerClick,
+                                    onQueueClick = {
+                                        expandedRightPaneTab = if (expandedRightPaneTab == ExpandedRightPaneTab.QUEUE) {
+                                            ExpandedRightPaneTab.LYRICS
+                                        } else {
+                                            ExpandedRightPaneTab.QUEUE
+                                        }
+                                    },
+                                    onFollowClick = onFollowClick,
+                                    onAuthorClick = onAuthorClick,
+                                    isExpandedLayout = true,
+                                    modifier = leftPaneModifier,
+                                )
+                            } else {
                             PlayerPage(
                                 liquidGlassTuning = liquidGlassTuning,
                                 state = displayState,
@@ -1346,7 +1754,7 @@ internal fun MusicPlayerContent(
                                 artworkSizeDp = resolveMusicArtworkSizeDp(
                                     availableWidthDp,
                                     availableHeightDp,
-                                    layout
+                                    targetLayout
                                 ),
                                 chromeSpec = chromeSpec,
                                 glassEnabled = glassEnabled,
@@ -1382,9 +1790,28 @@ internal fun MusicPlayerContent(
                                 onOpenLyrics = null,
                                 isExpandedLayout = true,
                                 isQueueActive = expandedRightPaneTab == ExpandedRightPaneTab.QUEUE,
-                                modifier = Modifier.weight(primaryPaneWeight)
+                                audioQualityLabel = audioQualityValue,
+                                onAudioQualityClick = if (audioQualityOptions.isNotEmpty()) {
+                                    { showAudioQuality = true }
+                                } else null,
+                                audioOutputBadge = musicAudioOutputChipLabel,
+                                isHeadphoneAudioOutput = audioOutputDevice.isHeadphoneLike,
+                                onAudioOutputBadgeClick = { showAudioBluetoothDialog = true },
+                                onSpeedClick = onSpeedClick,
+                                modifier = leftPaneModifier
                             )
-                            Box(modifier = Modifier.weight(secondaryPaneWeight).fillMaxHeight()) {
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(safeSecondaryWeight)
+                                    .fillMaxHeight()
+                                    .then(paneBoundsModifier)
+                                    .foldableHingePaneParallax(
+                                        side = FoldableHingePaneSide.End,
+                                        enabled = !effectiveReduceMotion,
+                                        hingeOrientation = com.android.purebilibili.core.util.LocalAppWindowAdaptiveInfo.current.foldingFeature.hingeOrientation,
+                                    )
+                            ) {
                                 Crossfade(
                                     targetState = expandedRightPaneTab,
                                     label = "expanded_right_pane"
@@ -1411,7 +1838,7 @@ internal fun MusicPlayerContent(
                                                 controlsVisible = lyricsControlsVisible,
                                                 onControlsVisibleChange = { lyricsControlsVisible = it },
                                                 showBottomControls = false,
-                                                playerLayout = layout,
+                                                playerLayout = targetLayout,
                                                 lyricsUiStyle = lyricsUiStyle,
                                                 showTranslations = lyricsShowTranslations,
                                                 onToggleTranslations = { toggleLyricsTranslations() },
@@ -1445,7 +1872,9 @@ internal fun MusicPlayerContent(
                             }
                         }
                     }
+                    }
             }
+        }
         }
         }
 
@@ -1548,6 +1977,12 @@ internal fun MusicPlayerContent(
 
                             add(MusicMoreMenuEntry.COVER_STYLE, currentValue = resolveCoverStyleLabel(coverStyle)) {
                                 coverStyle = resolveNextCoverStyle(coverStyle)
+                            }
+                            add(MusicMoreMenuEntry.PLAYER_UI_STYLE, currentValue = playerUiStyle.label) {
+                                val nextStyle = playerUiStyle.next()
+                                settingsScope.launch {
+                                    SettingsManager.setMusicPlayerUiStyle(context, nextStyle)
+                                }
                             }
                             add(MusicMoreMenuEntry.COVER_MOTION, currentValue = storedAudioSpectrumEnabled?.playerMenuToggleValue()) {
                                 val nextEnabled = !audioSpectrumEnabled
@@ -1721,7 +2156,8 @@ internal fun MusicPlayerContent(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 GlassTextButton(
-                                    label = if (lyricsShowTranslations) "译:开" else "译:关",
+                                    label = "译",
+                                    isSelected = lyricsShowTranslations,
                                     glassEnabled = glassEnabled,
                                     miuixBackdrop = musicBackdrop,
                                     glassTintColor = backgroundColor,
@@ -1734,7 +2170,7 @@ internal fun MusicPlayerContent(
                                     }
                                 )
                                 GlassIconButton(
-                                    icon = Icons.Outlined.Search,
+                                    icon = MusicPlayerIcons.Search,
                                     description = "搜索歌词",
                                     glassEnabled = glassEnabled,
                                     miuixBackdrop = musicBackdrop,
@@ -1751,6 +2187,20 @@ internal fun MusicPlayerContent(
                     }
                 } else null,
                 // 音质与封面样式不再常驻顶栏：⋯ 菜单内已有同等入口，避免歌词页顶部拥挤
+                centerContent = if (isPodcastPlayerUi && (layout != MusicPlayerLayout.COMPACT_PAGER || pagerState.currentPage == 0)) {
+                    {
+                        PodcastModeSwitcherTitle(
+                            currentStyle = playerUiStyle,
+                            onSelectStyle = { style ->
+                                settingsScope.launch {
+                                    SettingsManager.setMusicPlayerUiStyle(context, style)
+                                }
+                            },
+                            glassEnabled = glassEnabled,
+                            miuixBackdrop = musicBackdrop,
+                        )
+                    }
+                } else null,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .statusBarsPadding()
@@ -1872,6 +2322,78 @@ internal fun MusicPlayerContent(
         }
     }
 
+    if (showAudioBluetoothDialog) key(audioOutputDevice) {
+        com.android.purebilibili.feature.video.ui.components.PlayerAudioBluetoothDialog(
+            playerVolume = musicAudioAmplification,
+            onPlayerVolumeChange = { value ->
+                settingsScope.launch {
+                    com.android.purebilibili.core.store.player.PiliPlayerMenuStore.setAmplification(
+                        context,
+                        com.android.purebilibili.feature.video.ui.overlay.normalizePlayerAmplification(value),
+                    )
+                }
+            },
+            audioEffectPreset = musicAudioEffectPreset,
+            onAudioEffectPresetChange = { preset ->
+                settingsScope.launch {
+                    if (musicDeviceProfileKey == null) {
+                        com.android.purebilibili.core.store.player.PiliPlayerMenuStore.setAudioEffectPreset(context, preset)
+                    } else {
+                        com.android.purebilibili.core.store.player.PiliPlayerMenuStore.setDeviceAudioEffectPreset(
+                            context, musicDeviceProfileKey, preset,
+                        )
+                    }
+                }
+            },
+            spatialAudioBadge = spatialAudioStatus.formatBadge(),
+            audioOutputBadge = audioOutputDevice.formatBadge(),
+            monoAudioEnabled = musicMonoAudioEnabled,
+            onMonoAudioEnabledChange = { enabled ->
+                settingsScope.launch {
+                    com.android.purebilibili.core.store.player.PiliPlayerMenuStore.setMonoAudioEnabled(context, enabled)
+                }
+            },
+            bluetoothSafeGainEnabled = musicBluetoothSafeGainEnabled,
+            onBluetoothSafeGainEnabledChange = { enabled ->
+                settingsScope.launch {
+                    com.android.purebilibili.core.store.player.PiliPlayerMenuStore.setBluetoothSafeGainEnabled(context, enabled)
+                }
+            },
+            bluetoothDisconnectRewindEnabled = musicBluetoothDisconnectRewindEnabled,
+            onBluetoothDisconnectRewindEnabledChange = { enabled ->
+                settingsScope.launch {
+                    com.android.purebilibili.core.store.player.PiliPlayerMenuStore.setBluetoothDisconnectRewindEnabled(context, enabled)
+                }
+            },
+            bluetoothHeadphoneHiResPolicyEnabled = musicBluetoothHeadphoneHiResEnabled,
+            onBluetoothHeadphoneHiResPolicyEnabledChange = { enabled ->
+                settingsScope.launch {
+                    com.android.purebilibili.core.store.player.PiliPlayerMenuStore.setBluetoothHeadphoneHiResPolicyEnabled(context, enabled)
+                }
+            },
+            bluetoothMediaButtonBehavior = musicBluetoothMediaButtonBehavior,
+            onBluetoothMediaButtonBehaviorChange = { behavior ->
+                settingsScope.launch {
+                    com.android.purebilibili.core.store.player.PiliPlayerMenuStore.setBluetoothMediaButtonBehavior(context, behavior)
+                }
+            },
+            audioSyncOffsetMs = musicAudioSyncOffsetMs,
+            onAudioSyncOffsetMsChange = musicDeviceProfileKey?.let { deviceKey ->
+                { offsetMs ->
+                    val clamped = com.android.purebilibili.core.player.audio.clampBluetoothAvSyncOffsetMs(offsetMs)
+                    settingsScope.launch {
+                        com.android.purebilibili.core.store.player.PiliPlayerMenuStore.setDeviceAudioSyncOffsetMs(
+                            context,
+                            deviceKey,
+                            clamped,
+                        )
+                    }
+                }
+            },
+            onDismiss = { showAudioBluetoothDialog = false },
+        )
+    }
+
     if (showAudioQuality && onAudioQualitySelected != null) {
         AudioQualitySelectionMenu(
             options = audioQualityOptions,
@@ -1972,7 +2494,11 @@ internal fun MusicPlayerContent(
                         .fillMaxWidth()
                         .navigationBarsPadding()
                 ) {
-                    itemsIndexed(state.lyricCandidates) { index, candidate ->
+                    itemsIndexed(
+                        items = state.lyricCandidates,
+                        key = { index, candidate -> "${candidate.sourceLabel}:${candidate.title}:${candidate.artist}:$index" },
+                        contentType = { _, _ -> "lyric_candidate" },
+                    ) { index, candidate ->
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -2324,10 +2850,10 @@ private fun ImmersiveBottomQueueShelf(
                             modifier = Modifier.size(48.dp)
                         ) {
                             AppIcon(
-                                imageVector = androidx.compose.material.icons.Icons.Outlined.QueueMusic,
+                                imageVector = MusicPlayerIcons.Queue,
                                 contentDescription = "导入外部歌单",
                                 tint = MusicContentColor.copy(alpha = 0.72f),
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(21.dp)
                             )
                         }
                     }
@@ -2402,11 +2928,13 @@ private fun ImmersiveBottomQueueShelf(
                                             )
                                         }
                                     }
-                                    MusicQueueActionButton(
-                                        item = queue[index], queue = queue, currentIndex = currentIndex,
-                                        onMove = onQueueMove, onPlayNext = onQueuePlayNext, onRemove = onQueueRemove,
-                                        glassEnabled = glassEnabled, showMoveActions = true,
-                                    )
+                                    if (!queue[index].isSubItem) {
+                                        MusicQueueActionButton(
+                                            item = queue[index], queue = queue, currentIndex = currentIndex,
+                                            onMove = onQueueMove, onPlayNext = onQueuePlayNext, onRemove = onQueueRemove,
+                                            glassEnabled = glassEnabled, showMoveActions = true,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -2422,7 +2950,18 @@ private fun ImmersiveBottomQueueShelf(
                         .heightIn(max = 380.dp)
                         .padding(horizontal = 8.dp)
                 ) {
-                    itemsIndexed(queue, key = { _, item -> item.stableId }) { index, item ->
+                    itemsIndexed(
+                        items = queue,
+                        key = { _, item -> item.stableId },
+                        contentType = { _, _ -> "queue_item" },
+                    ) { index, item ->
+                        val sizedCoverUrl = remember(item.coverUrl) {
+                            com.android.purebilibili.core.util.FormatUtils.buildSizedImageUrl(
+                                item.coverUrl,
+                                width = 160,
+                                height = 160,
+                            )
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -2437,27 +2976,56 @@ private fun ImmersiveBottomQueueShelf(
                                 .appActionClickable {
                                     onQueueItemSelected(index)
                                 }
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                                .padding(
+                                    start = if (item.isSubItem) 34.dp else 16.dp,
+                                    end = 16.dp,
+                                    top = if (item.isSubItem) 8.dp else 10.dp,
+                                    bottom = if (item.isSubItem) 8.dp else 10.dp,
+                                ),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             AsyncImage(
-                                model = item.coverUrl,
+                                model = sizedCoverUrl,
                                 contentDescription = null,
                                 modifier = Modifier
-                                    .size(48.dp)
+                                    .size(if (item.isSubItem) 38.dp else 48.dp)
                                     .clip(RoundedCornerShape(8.dp)),
                                 contentScale = ContentScale.Crop
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                AppText(
-                                    text = item.title,
-                                    color = if (index == currentIndex) MusicAccentColor else MusicContentColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    fontWeight = if (index == currentIndex) FontWeight.Bold else FontWeight.Normal,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    item.badgeText?.let { badge ->
+                                        AppSurface(
+                                            shape = RoundedCornerShape(4.dp),
+                                            color = if (index == currentIndex) {
+                                                MusicAccentColor.copy(alpha = 0.22f)
+                                            } else {
+                                                MusicContentColor.copy(alpha = 0.12f)
+                                            },
+                                        ) {
+                                            AppText(
+                                                text = badge,
+                                                color = if (index == currentIndex) MusicAccentColor else MusicContentColor.copy(alpha = 0.85f),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                            )
+                                        }
+                                    }
+                                    AppText(
+                                        text = item.title,
+                                        color = if (index == currentIndex) MusicAccentColor else MusicContentColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        fontWeight = if (index == currentIndex) FontWeight.Bold else FontWeight.Normal,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                }
                                 Spacer(Modifier.height(2.dp))
                                 AppText(
                                     text = item.artist,
@@ -2469,12 +3037,12 @@ private fun ImmersiveBottomQueueShelf(
                             }
                             if (index == currentIndex) {
                                 AppIcon(
-                                    Icons.Outlined.MusicNote,
+                                    MusicPlayerIcons.LyricsNote,
                                     contentDescription = null,
                                     tint = MusicAccentColor,
                                     modifier = Modifier.size(20.dp)
                                 )
-                            } else if (onQueuePlayNext != null && onQueueRemove != null) {
+                            } else if (!item.isSubItem && onQueuePlayNext != null && onQueueRemove != null) {
                                 MusicQueueActionButton(
                                     item = item, queue = queue, currentIndex = currentIndex,
                                     onMove = onQueueMove, onPlayNext = onQueuePlayNext, onRemove = onQueueRemove,
@@ -2755,6 +3323,12 @@ private fun PlayerPage(
     onChromeTap: (() -> Unit)? = null,
     titleCollapsed: Boolean = false,
     onToggleTitleCollapsed: (() -> Unit)? = null,
+    audioQualityLabel: String? = null,
+    onAudioQualityClick: (() -> Unit)? = null,
+    audioOutputBadge: String? = null,
+    isHeadphoneAudioOutput: Boolean = false,
+    onAudioOutputBadgeClick: (() -> Unit)? = null,
+    onSpeedClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val topPadding = if (compactLandscape) 0.dp else if (isExpandedLayout) 36.dp else 56.dp
@@ -2945,46 +3519,178 @@ private fun PlayerPage(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         AppText(
                             text = state.artist.ifBlank { "未知艺术家" },
-                            color = MusicContentColor.copy(alpha = 0.82f),
+                            color = MusicContentColor.copy(alpha = 0.74f),
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
-
+                        val qualityBadge = audioQualityLabel?.trim()?.takeIf { it.isNotEmpty() && it != "未知" }
+                        if (qualityBadge != null) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(5.dp))
+                                    .background(MusicContentColor.copy(alpha = 0.12f))
+                                    .then(
+                                        if (onAudioQualityClick != null) {
+                                            Modifier.clickable(onClick = onAudioQualityClick)
+                                        } else Modifier
+                                    )
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                AppIcon(
+                                    imageVector = MusicPlayerIcons.LosslessWave,
+                                    contentDescription = null,
+                                    tint = MusicContentColor.copy(alpha = 0.80f),
+                                    modifier = Modifier.size(11.dp),
+                                )
+                                AppText(
+                                    text = qualityBadge,
+                                    color = MusicContentColor.copy(alpha = 0.84f),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                        val outputChip = audioOutputBadge?.trim()?.takeIf { it.isNotEmpty() }
+                        if (outputChip != null) {
+                            Row(
+                                modifier = Modifier
+                                    .widthIn(max = 152.dp)
+                                    .clip(RoundedCornerShape(5.dp))
+                                    .background(MusicContentColor.copy(alpha = 0.12f))
+                                    .then(
+                                        if (onAudioOutputBadgeClick != null) {
+                                            Modifier.clickable(onClick = onAudioOutputBadgeClick)
+                                        } else Modifier
+                                    )
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                AppIcon(
+                                    painter = androidx.compose.ui.res.painterResource(
+                                        if (isHeadphoneAudioOutput) {
+                                            com.android.purebilibili.R.drawable.ms_headphones_24
+                                        } else {
+                                            com.android.purebilibili.R.drawable.ms_tune_24
+                                        }
+                                    ),
+                                    contentDescription = "音频输出与音效设置",
+                                    tint = MusicContentColor.copy(alpha = 0.80f),
+                                    modifier = Modifier.size(11.dp),
+                                )
+                                AppText(
+                                    text = outputChip,
+                                    color = MusicContentColor.copy(alpha = 0.84f),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        if (kotlin.math.abs(state.playbackSpeed - 1f) > 0.01f) {
+                            val speedLabel = remember(state.playbackSpeed) {
+                                val formatted = if (state.playbackSpeed % 1f == 0f) {
+                                    state.playbackSpeed.toInt().toString()
+                                } else {
+                                    String.format(java.util.Locale.US, "%.2f", state.playbackSpeed).trimEnd('0').trimEnd('.')
+                                }
+                                "${formatted}×"
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(5.dp))
+                                    .background(MusicContentColor.copy(alpha = 0.14f))
+                                    .then(
+                                        if (onSpeedClick != null) {
+                                            Modifier.clickable(onClick = onSpeedClick)
+                                        } else Modifier
+                                    )
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                AppText(
+                                    text = speedLabel,
+                                    color = MusicContentColor.copy(alpha = 0.88f),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
                     }
                     state.error?.let {
                         AppText(it, color = AppContentColors.error(), style = MaterialTheme.typography.bodySmall)
                     }
                     }
                 }
+                val likeHaptics = LocalHapticFeedback.current
                 if (onLikeClick != null && isLikeStatusKnown) {
                     AppIconButton(
-                        onClick = onLikeClick,
+                        onClick = {
+                            likeHaptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onLikeClick()
+                        },
                         modifier = Modifier
                             .size(48.dp)
+                            .appElasticPress(),
                     ) {
-                        AppIcon(
-                            imageVector = if (isLiked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                            contentDescription = if (isLiked) "取消点赞" else "点赞",
-                            tint = if (isLiked) MusicLikeColor else MusicContentColor.copy(alpha = 0.72f)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .background(
+                                    color = if (isLiked) MusicLikeColor.copy(alpha = 0.18f)
+                                    else MusicContentColor.copy(alpha = 0.12f),
+                                    shape = CircleShape,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            AnimatedContent(
+                                targetState = isLiked,
+                                transitionSpec = {
+                                    (fadeIn(tween(130)) + scaleIn(initialScale = 0.72f, animationSpec = tween(170))) togetherWith
+                                        (fadeOut(tween(100)) + scaleOut(targetScale = 0.72f, animationSpec = tween(110)))
+                                },
+                                label = "music-like-icon",
+                            ) { liked ->
+                                AppIcon(
+                                    imageVector = if (liked) MusicPlayerIcons.HeartFilled else MusicPlayerIcons.HeartOutline,
+                                    contentDescription = if (liked) "取消点赞" else "点赞",
+                                    tint = if (liked) MusicLikeColor else MusicContentColor.copy(alpha = 0.84f),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
                     }
                 } else {
                     // 交互状态未知时保留同尺寸占位，避免图标从“未点赞”翻转为“已点赞”，
                     // 同时不给用户一个会写入错误状态的入口。
-                    Box(modifier = Modifier.size(48.dp)) {
-                        AppIcon(
-                            imageVector = Icons.Outlined.FavoriteBorder,
-                            contentDescription = null,
-                            tint = MusicContentColor.copy(alpha = 0.28f),
+                    Box(
+                        modifier = Modifier.size(48.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
                             modifier = Modifier
-                                .align(Alignment.Center)
-                                .size(24.dp)
-                        )
+                                .size(34.dp)
+                                .background(MusicContentColor.copy(alpha = 0.08f), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            AppIcon(
+                                imageVector = MusicPlayerIcons.HeartOutline,
+                                contentDescription = null,
+                                tint = MusicContentColor.copy(alpha = 0.28f),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -3068,64 +3774,124 @@ private fun MusicSecondaryControls(
     isQueueActive: Boolean = false
 ) {
     val transport = resolveMusicSecondaryTransport(mode, shuffleEnabled)
-    val active = MusicAccentColor
-    val inactive = MusicContentColor.copy(alpha = 0.62f)
+    val haptics = LocalHapticFeedback.current
+    val active = MusicContentColor
+    val activePillBg = MusicContentColor.copy(alpha = 0.16f)
+    val inactive = MusicContentColor.copy(alpha = 0.56f)
+    val disabledTint = MusicContentColor.copy(alpha = 0.24f)
+    val pillShape = RoundedCornerShape(10.dp)
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        AppIconButton(
-            onClick = { onShuffleEnabledChange(!transport.shuffleEnabled) },
-            modifier = Modifier.size(48.dp)
-        ) {
-            AppIcon(
-                Icons.Outlined.Shuffle,
-                contentDescription = "随机播放",
-                tint = if (transport.shuffleEnabled) active else inactive
-            )
-        }
-        AppIconButton(
-            onClick = { onPlayModeChange(resolveRepeatModeAfterToggle(mode)) },
-            modifier = Modifier.size(48.dp)
-        ) {
-            AppIcon(
-                imageVector = if (transport.repeatGlyph == MusicRepeatGlyph.ONE) {
-                    Icons.Outlined.RepeatOne
-                } else {
-                    Icons.Outlined.Repeat
-                },
-                contentDescription = "循环模式",
-                tint = if (transport.repeatGlyph == MusicRepeatGlyph.OFF) inactive else active
-            )
-        }
-        AppIconButton(
-            onClick = onCommentsClick ?: {},
+        val repeatActive = transport.repeatGlyph != MusicRepeatGlyph.OFF
+        MusicSecondaryActionTile(
+            icon = MusicPlayerIcons.Shuffle,
+            contentDescription = "随机播放",
+            active = transport.shuffleEnabled,
+            enabled = true,
+            activeTint = active,
+            inactiveTint = inactive,
+            disabledTint = disabledTint,
+            activePillColor = activePillBg,
+            pillShape = pillShape,
+            onClick = {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onShuffleEnabledChange(!transport.shuffleEnabled)
+            },
+        )
+        MusicSecondaryActionTile(
+            icon = if (transport.repeatGlyph == MusicRepeatGlyph.ONE) {
+                MusicPlayerIcons.RepeatOne
+            } else {
+                MusicPlayerIcons.Repeat
+            },
+            contentDescription = "循环模式",
+            active = repeatActive,
+            enabled = true,
+            activeTint = active,
+            inactiveTint = inactive,
+            disabledTint = disabledTint,
+            activePillColor = activePillBg,
+            pillShape = pillShape,
+            onClick = {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onPlayModeChange(resolveRepeatModeAfterToggle(mode))
+            },
+        )
+        MusicSecondaryActionTile(
+            icon = MusicPlayerIcons.Comments,
+            contentDescription = "评论",
+            active = false,
             enabled = onCommentsClick != null,
-            modifier = Modifier.size(48.dp)
-        ) {
-            AppIcon(
-                Icons.AutoMirrored.Outlined.Comment,
-                contentDescription = "评论",
-                tint = if (onCommentsClick != null) inactive else inactive.copy(alpha = 0.28f)
-            )
-        }
-        AppIconButton(
-            onClick = onQueueClick,
+            activeTint = active,
+            inactiveTint = inactive,
+            disabledTint = disabledTint,
+            activePillColor = activePillBg,
+            pillShape = pillShape,
+            onClick = onCommentsClick ?: {},
+        )
+        MusicSecondaryActionTile(
+            icon = MusicPlayerIcons.Queue,
+            contentDescription = "播放队列",
+            active = isQueueActive,
             enabled = showQueue,
-            modifier = Modifier.size(48.dp)
+            activeTint = active,
+            inactiveTint = inactive,
+            disabledTint = disabledTint,
+            activePillColor = activePillBg,
+            pillShape = pillShape,
+            onClick = onQueueClick,
+        )
+    }
+}
+
+@Composable
+private fun MusicSecondaryActionTile(
+    icon: ImageVector,
+    contentDescription: String,
+    active: Boolean,
+    enabled: Boolean,
+    activeTint: Color,
+    inactiveTint: Color,
+    disabledTint: Color,
+    activePillColor: Color,
+    pillShape: Shape,
+    onClick: () -> Unit,
+) {
+    AppIconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier
+            .size(48.dp)
+            .appElasticPress(enabled = enabled),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .then(
+                    if (active) Modifier.background(activePillColor, pillShape)
+                    else Modifier
+                ),
+            contentAlignment = Alignment.Center,
         ) {
             AppIcon(
-                Icons.Outlined.QueueMusic,
-                contentDescription = "播放队列",
-                tint = if (isQueueActive) active else if (showQueue) inactive else inactive.copy(alpha = 0.28f)
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = when {
+                    !enabled -> disabledTint
+                    active -> activeTint
+                    else -> inactiveTint
+                },
+                modifier = Modifier.size(21.dp),
             )
         }
     }
 }
 
 @Composable
-private fun MusicArtwork(
+internal fun MusicArtwork(
     coverUrl: String,
     bitmap: ImageBitmap?,
     modifier: Modifier,
@@ -3174,7 +3940,7 @@ private fun MusicArtwork(
                     contentScale = ContentScale.Crop
                 )
                 else -> AppIcon(
-                    Icons.Outlined.MusicNote,
+                    MusicPlayerIcons.LyricsNote,
                     contentDescription = null,
                     tint = MusicContentColor.copy(alpha = 0.78f),
                     modifier = Modifier.size(48.dp)
@@ -3304,7 +4070,7 @@ private fun MusicArtwork(
                         contentAlignment = Alignment.Center
                     ) {
                         AppIcon(
-                            Icons.Outlined.MusicNote,
+                            MusicPlayerIcons.LyricsNote,
                             contentDescription = null,
                             tint = MusicContentColor.copy(alpha = 0.78f),
                             modifier = Modifier.size(64.dp)
@@ -3472,7 +4238,7 @@ private fun MusicArtwork(
                     contentScale = ContentScale.Crop
                 )
                 else -> AppIcon(
-                    Icons.Outlined.MusicNote,
+                    MusicPlayerIcons.LyricsNote,
                     contentDescription = null,
                     tint = MusicContentColor.copy(alpha = 0.78f),
                     modifier = Modifier.size(if (isCard) 64.dp else 96.dp)
@@ -3521,7 +4287,8 @@ private fun MusicProgress(
                 onValueChangeFinished = onSliderChangeFinished,
                 valueRange = 0f..duration.toFloat(),
                 wavy = false,
-                activeColor = MusicAccentColor,
+                capsuleStyle = true,
+                activeColor = MusicContentColor.copy(alpha = if (draggedPosition != null) 0.96f else 0.82f),
                 inactiveColor = inactiveTrackColor,
                 thumbColor = MusicAccentColor,
                 hapticStep = (duration.toFloat() * 0.05f).coerceAtLeast(1_000f),
@@ -3595,16 +4362,16 @@ private fun MusicVolumeSlider(
         verticalAlignment = Alignment.CenterVertically
     ) {
         AppIcon(
-            imageVector = Icons.Outlined.VolumeDown,
+            imageVector = MusicPlayerIcons.VolumeMin,
             contentDescription = "静音",
-            tint = MusicContentColor.copy(alpha = 0.6f),
-            modifier = Modifier.size(18.dp)
+            tint = MusicContentColor.copy(alpha = 0.56f),
+            modifier = Modifier.size(16.dp)
         )
         Box(
             modifier = Modifier
                 .weight(1f)
                 .height(40.dp)
-                .padding(horizontal = 6.dp),
+                .padding(horizontal = 10.dp),
             contentAlignment = Alignment.Center
         ) {
             MusicWavySlider(
@@ -3619,7 +4386,8 @@ private fun MusicVolumeSlider(
                 },
                 valueRange = 0f..1f,
                 wavy = false,
-                activeColor = MusicAccentColor,
+                capsuleStyle = true,
+                activeColor = MusicContentColor.copy(alpha = 0.82f),
                 inactiveColor = inactiveTrackColor,
                 thumbColor = MusicAccentColor,
                 hapticStep = 1f / maxVolume.toFloat(),
@@ -3627,10 +4395,10 @@ private fun MusicVolumeSlider(
             )
         }
         AppIcon(
-            imageVector = Icons.Outlined.VolumeUp,
+            imageVector = MusicPlayerIcons.VolumeMax,
             contentDescription = "最大音量",
-            tint = MusicContentColor.copy(alpha = 0.6f),
-            modifier = Modifier.size(18.dp)
+            tint = MusicContentColor.copy(alpha = 0.56f),
+            modifier = Modifier.size(16.dp)
         )
     }
 }
@@ -3655,7 +4423,7 @@ private fun PlaybackControls(
         verticalAlignment = Alignment.CenterVertically
     ) {
         PlaybackIconButton(
-            icon = Icons.Filled.SkipPrevious,
+            icon = MusicPlayerIcons.Previous,
             description = "上一首",
             enabled = state.queueControls.hasPrevious && onPrevious != null,
             onClick = onPrevious ?: {},
@@ -3671,7 +4439,7 @@ private fun PlaybackControls(
             isDarkEnvironment = isDarkEnvironment,
         )
         PlaybackIconButton(
-            icon = Icons.Filled.SkipNext,
+            icon = MusicPlayerIcons.Next,
             description = "下一首",
             enabled = state.queueControls.hasNext && onNext != null,
             onClick = onNext ?: {},
@@ -3811,15 +4579,15 @@ private fun PlayerLyricsPreview(
                     horizontalArrangement = Arrangement.Center
                 ) {
                     AppIcon(
-                        Icons.Outlined.MusicNote,
+                        MusicPlayerIcons.LyricsNote,
                         contentDescription = null,
-                        tint = MusicContentColor.copy(alpha = 0.78f),
-                        modifier = Modifier.size(16.dp)
+                        tint = MusicContentColor.copy(alpha = 0.72f),
+                        modifier = Modifier.size(15.dp)
                     )
                     Spacer(Modifier.width(6.dp))
                     AppText(
                         text = "轻点查看完整歌词",
-                        color = MusicContentColor.copy(alpha = 0.78f),
+                        color = MusicContentColor.copy(alpha = 0.72f),
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
@@ -3836,12 +4604,19 @@ private fun PlaybackIconButton(
     onClick: () -> Unit,
     sizeDp: Int = 56
 ) {
-    AppIconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(sizeDp.dp)) {
+    val iconSizeDp = if (sizeDp <= 46) 24.dp else 30.dp
+    AppIconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier
+            .size(sizeDp.dp)
+            .appElasticPress(enabled = enabled),
+    ) {
         AppIcon(
             imageVector = icon,
             contentDescription = description,
-            tint = MusicContentColor.copy(alpha = if (enabled) 1f else 0.28f),
-            modifier = Modifier.size(32.dp)
+            tint = MusicContentColor.copy(alpha = if (enabled) 0.94f else 0.28f),
+            modifier = Modifier.size(iconSizeDp)
         )
     }
 }
@@ -3880,7 +4655,8 @@ private fun LyricsPage(
         com.android.purebilibili.feature.audio.lyrics.halcyon.LocalPlayerSurfaceActive.current &&
         com.android.purebilibili.core.ui.rememberVisualWorkActive()
     val document = state.lyrics
-    val currentPositionMs = LocalMusicPlaybackPositionState.current?.value ?: state.positionMs
+    val positionState = LocalMusicPlaybackPositionState.current
+    val fallbackPositionMs by rememberUpdatedState(state.positionMs)
     val arcLyrics = lyricsUiStyle == SettingsManager.MusicLyricsUiStyle.ARC
     val immersiveLyrics = lyricsUiStyle == SettingsManager.MusicLyricsUiStyle.IMMERSIVE || arcLyrics
     val lyricsContext = LocalContext.current
@@ -3901,19 +4677,25 @@ private fun LyricsPage(
         initialValue = com.android.purebilibili.core.store.LyricsTranslationFontScale.STANDARD
     )
     var stableCurrentIndex by remember(document) {
+        val initialPos = positionState?.value ?: state.positionMs
         mutableIntStateOf(
             document?.let {
-                resolveLastStartedLyricIndex(it.lines, currentPositionMs - it.offsetMs)
+                resolveLastStartedLyricIndex(it.lines, initialPos - it.offsetMs)
             } ?: -1
         )
     }
-    LaunchedEffect(currentPositionMs, document) {
+    LaunchedEffect(document, positionState) {
         if (document == null) return@LaunchedEffect
-        stableCurrentIndex = resolveStableLyricIndex(
-            lines = document.lines,
-            positionMs = currentPositionMs - document.offsetMs,
-            previousIndex = stableCurrentIndex,
-        )
+        snapshotFlow { positionState?.value ?: fallbackPositionMs }.collect { posMs ->
+            val nextIndex = resolveStableLyricIndex(
+                lines = document.lines,
+                positionMs = posMs - document.offsetMs,
+                previousIndex = stableCurrentIndex,
+            )
+            if (nextIndex != stableCurrentIndex) {
+                stableCurrentIndex = nextIndex
+            }
+        }
     }
     val currentIndex = stableCurrentIndex
     val blurEnabled = resolveMusicLyricsBlurEnabled(
@@ -3974,20 +4756,51 @@ private fun LyricsPage(
     ) {
         if (document == null || document.lines.isEmpty()) {
             Column(
-                modifier = Modifier.align(Alignment.Center),
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(horizontal = 32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                AppText(
-                    text = when {
-                        state.isLyricsSearching -> "正在匹配歌词…"
-                        state.lyricsError != null -> "歌词加载失败"
-                        else -> "未找到匹配歌词"
-                    },
-                    color = MusicContentColor.copy(alpha = 0.88f),
-                    style = MaterialTheme.typography.headlineSmall
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .background(MusicContentColor.copy(alpha = 0.09f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AppIcon(
+                        imageVector = MusicPlayerIcons.LyricsBubble,
+                        contentDescription = null,
+                        tint = MusicContentColor.copy(alpha = 0.74f),
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    AppText(
+                        text = when {
+                            state.isLyricsSearching -> "正在匹配歌词…"
+                            state.lyricsError != null -> "歌词加载失败"
+                            else -> "未找到匹配歌词"
+                        },
+                        color = MusicContentColor.copy(alpha = 0.90f),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (!state.isLyricsSearching) {
+                        AppText(
+                            text = if (state.lyricsError != null) "请检查网络后重试，或手动搜索歌词"
+                            else "可尝试重新匹配，或按歌名手动搜索",
+                            color = MusicContentColor.copy(alpha = 0.54f),
+                            style = MaterialTheme.typography.bodySmall,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(2.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     GlassTextButton(
                         label = "重新匹配",
                         glassEnabled = glassEnabled,
@@ -4010,13 +4823,15 @@ private fun LyricsPage(
             val halcyonLines = remember(document) {
                 mapToHalcyonLyrics(document.lines)
             }
-            val lyricMs = currentPositionMs - document.offsetMs
-            val halcyonIndex = remember(halcyonLines, lyricMs) {
-                currentLyricIndexAt(
-                    positionMs = lyricMs,
-                    lyrics = halcyonLines,
-                    suppressLeadingZero = true,
-                ).index.coerceIn(-1, (halcyonLines.size - 1).coerceAtLeast(0))
+            val halcyonIndex by remember(halcyonLines, document.offsetMs, positionState) {
+                derivedStateOf {
+                    val lyricMs = (positionState?.value ?: fallbackPositionMs) - document.offsetMs
+                    currentLyricIndexAt(
+                        positionMs = lyricMs,
+                        lyrics = halcyonLines,
+                        suppressLeadingZero = true,
+                    ).index.coerceIn(-1, (halcyonLines.size - 1).coerceAtLeast(0))
+                }
             }
             val config = LocalConfiguration.current
             val arcProfile = remember(
@@ -4081,7 +4896,7 @@ private fun LyricsPage(
                     AppleMusicLyricsView(
                         lyrics = halcyonLines,
                         currentIndex = halcyonIndex,
-                        currentPositionMs = lyricMs,
+                        currentPositionMs = (positionState?.value ?: fallbackPositionMs) - document.offsetMs,
                         isPlaying = state.isPlaying,
                         playbackSpeed = state.playbackSpeed,
                         isPaused = !state.isPlaying,
@@ -4137,11 +4952,20 @@ private fun LyricsPage(
                 ),
                 verticalArrangement = Arrangement.spacedBy(22.dp)
             ) {
-                itemsIndexed(document.lines, key = { index, line -> "${line.startTimeMs}:$index" }) { index, line ->
+                itemsIndexed(
+                    items = document.lines,
+                    key = { index, line -> "${line.startTimeMs}:$index" },
+                    contentType = { _, _ -> "lyric_line" },
+                ) { index, line ->
+                    val isCurrent = index == currentIndex
                     LyricLineContent(
                         line = line,
-                        isCurrent = index == currentIndex,
-                        positionMs = currentPositionMs - document.offsetMs,
+                        isCurrent = isCurrent,
+                        positionMs = if (isCurrent) {
+                            (positionState?.value ?: fallbackPositionMs) - document.offsetMs
+                        } else {
+                            Long.MIN_VALUE
+                        },
                         showTranslations = showTranslations,
                         focusStyle = resolveMusicLyricFocusStyle(index, currentIndex, blurEnabled),
                         reduceMotion = reduceMotion,
@@ -4558,14 +5382,15 @@ private fun LyricsImmersiveProgress(
         },
         modifier = modifier
             .fillMaxWidth()
-            .height(2.dp),
-        color = MusicContentColor,
-        trackColor = MusicContentColor.copy(alpha = 0.22f)
+            .height(3.dp)
+            .clip(CircleShape),
+        color = MusicContentColor.copy(alpha = 0.85f),
+        trackColor = MusicContentColor.copy(alpha = 0.20f)
     )
 }
 
 @Composable
-private fun MusicPlayPauseButton(
+internal fun MusicPlayPauseButton(
     state: MusicPlayerUiState,
     onPlayPause: () -> Unit,
     sizeDp: Int,
@@ -4622,15 +5447,24 @@ private fun MusicPlayPauseButton(
         if (state.isBuffering) {
             AppCircularProgressIndicator(
                 color = playButtonFg,
-                modifier = Modifier.size((sizeDp * 0.45f).dp)
+                modifier = Modifier.size((sizeDp * 0.42f).dp)
             )
         } else {
-            AppIcon(
-                imageVector = if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                contentDescription = if (state.isPlaying) "暂停" else "播放",
-                tint = playButtonFg,
-                modifier = Modifier.size((sizeDp * 0.50f).dp)
-            )
+            AnimatedContent(
+                targetState = state.isPlaying,
+                transitionSpec = {
+                    (fadeIn(tween(140)) + scaleIn(initialScale = 0.82f, animationSpec = tween(160))) togetherWith
+                        (fadeOut(tween(110)) + scaleOut(targetScale = 0.82f, animationSpec = tween(120)))
+                },
+                label = "music-play-pause-icon",
+            ) { playing ->
+                AppIcon(
+                    imageVector = if (playing) MusicPlayerIcons.Pause else MusicPlayerIcons.Play,
+                    contentDescription = if (playing) "暂停" else "播放",
+                    tint = playButtonFg,
+                    modifier = Modifier.size((sizeDp * 0.46f).dp)
+                )
+            }
         }
     }
 }
@@ -4930,54 +5764,65 @@ private fun MusicTopBar(
     onToggleLayout: (() -> Unit)? = null,
     layoutActionLabel: String = "切换布局",
     leadingActions: (@Composable () -> Unit)? = null,
+    centerContent: (@Composable () -> Unit)? = null,
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        MusicBackButton(
-            onClick = onBack,
-            glassEnabled = glassEnabled,
-            miuixBackdrop = miuixBackdrop,
-            liquidGlassTuning = liquidGlassTuning,
-            glassTintColor = glassTintColor,
-            isDarkEnvironment = isDarkEnvironment,
-        )
+    Box(modifier = modifier.fillMaxWidth()) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            if (leadingActions != null) {
-                leadingActions()
+            MusicBackButton(
+                onClick = onBack,
+                glassEnabled = glassEnabled,
+                miuixBackdrop = miuixBackdrop,
+                liquidGlassTuning = liquidGlassTuning,
+                glassTintColor = glassTintColor,
+                isDarkEnvironment = isDarkEnvironment,
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (leadingActions != null) {
+                    leadingActions()
+                }
+                if (onToggleLayout != null) {
+                    GlassIconButton(
+                        icon = MusicPlayerIcons.Queue,
+                        description = layoutActionLabel,
+                        glassEnabled = glassEnabled,
+                        miuixBackdrop = miuixBackdrop,
+                        liquidGlassTuning = liquidGlassTuning,
+                        glassTintColor = glassTintColor,
+                        isDarkEnvironment = isDarkEnvironment,
+                        onClick = onToggleLayout
+                    )
+                }
+                com.android.purebilibili.core.ui.components.AppGlassMenuAnchor(onOpen = onMore) {
+                    GlassIconButton(
+                        icon = MusicPlayerIcons.More,
+                        description = "更多操作",
+                        glassEnabled = glassEnabled,
+                        miuixBackdrop = miuixBackdrop,
+                        liquidGlassTuning = liquidGlassTuning,
+                        glassTintColor = glassTintColor,
+                        isDarkEnvironment = isDarkEnvironment,
+                        onClick = onMore
+                    )
+                    CompositionLocalProvider(
+                        com.android.purebilibili.core.ui.components.LocalAppGlassMenuBackdrop provides
+                            (miuixBackdrop.takeIf { glassEnabled } ?: com.android.purebilibili.core.ui.components.LocalAppGlassMenuBackdrop.current),
+                    ) { actionsPopup() }
+                }
             }
-            if (onToggleLayout != null) {
-                GlassIconButton(
-                    icon = Icons.Outlined.QueueMusic,
-                    description = layoutActionLabel,
-                    glassEnabled = glassEnabled,
-                    miuixBackdrop = miuixBackdrop,
-                    liquidGlassTuning = liquidGlassTuning,
-                    glassTintColor = glassTintColor,
-                    isDarkEnvironment = isDarkEnvironment,
-                    onClick = onToggleLayout
-                )
-            }
-            com.android.purebilibili.core.ui.components.AppGlassMenuAnchor(onOpen = onMore) {
-                GlassIconButton(
-                    icon = Icons.Outlined.MoreHoriz,
-                    description = "更多操作",
-                    glassEnabled = glassEnabled,
-                    miuixBackdrop = miuixBackdrop,
-                    liquidGlassTuning = liquidGlassTuning,
-                    glassTintColor = glassTintColor,
-                    isDarkEnvironment = isDarkEnvironment,
-                    onClick = onMore
-                )
-                CompositionLocalProvider(
-                    com.android.purebilibili.core.ui.components.LocalAppGlassMenuBackdrop provides
-                        (miuixBackdrop.takeIf { glassEnabled } ?: com.android.purebilibili.core.ui.components.LocalAppGlassMenuBackdrop.current),
-                ) { actionsPopup() }
+        }
+        if (centerContent != null) {
+            Box(
+                modifier = Modifier.align(Alignment.Center),
+                contentAlignment = Alignment.Center,
+            ) {
+                centerContent()
             }
         }
     }
@@ -5101,6 +5946,7 @@ private fun GlassTextButton(
     Box(
         modifier = modifier
             .height(48.dp)
+            .widthIn(min = 48.dp)
             .appElasticPress(state = elasticState, transformInBackdrop = useLiquidGlass)
             .biliPaiFloatingDockShell(
                 backdrop = miuixBackdrop,
@@ -5170,6 +6016,7 @@ private fun MusicDockPagePill(
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun TabletopPlayerLayout(
     coverStyle: MusicCoverStyle,
@@ -5222,12 +6069,45 @@ private fun TabletopPlayerLayout(
             hingeStartDp = hingeStartDp?.minus(topChromeOffsetDp),
             hingeEndDp = hingeEndDp?.minus(topChromeOffsetDp),
         )
+        val upperHeight by animateDpAsState(
+            targetValue = paneSizes.upperHeightDp.dp,
+            animationSpec = if (reduceMotion) snap() else softLandingSpring(),
+            label = "music_tabletop_upper_height",
+        )
+        val hingeGap by animateDpAsState(
+            targetValue = paneSizes.hingeGapDp.dp,
+            animationSpec = if (reduceMotion) snap() else softLandingSpring(),
+            label = "music_tabletop_hinge_gap",
+        )
+        val lowerHeight by animateDpAsState(
+            targetValue = paneSizes.lowerHeightDp.dp,
+            animationSpec = if (reduceMotion) snap() else softLandingSpring(),
+            label = "music_tabletop_lower_height",
+        )
+        LookaheadScope {
+        val tabletopPaneBoundsModifier: Modifier = if (reduceMotion) {
+            Modifier
+        } else {
+            Modifier.animateBounds(
+                lookaheadScope = this@LookaheadScope,
+                boundsTransform = { _, _ -> softLandingSpring() },
+            )
+        }
+        val safeUpperHeight = upperHeight.coerceAtLeast(0.dp)
+        val safeHingeGap = hingeGap.coerceAtLeast(0.dp)
+        val safeLowerHeight = lowerHeight.coerceAtLeast(0.dp)
         Column(modifier = Modifier.fillMaxSize()) {
         // 上半部分（观赏区）：左侧封面 + 右侧滚动歌词
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(paneSizes.upperHeightDp.dp)
+                .height(safeUpperHeight)
+                .then(tabletopPaneBoundsModifier)
+                .foldableHingePaneParallax(
+                    side = FoldableHingePaneSide.Top,
+                    enabled = !reduceMotion,
+                    hingeOrientation = com.android.purebilibili.core.util.AppHingeOrientation.Horizontal,
+                )
                 .padding(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(28.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -5244,6 +6124,11 @@ private fun TabletopPlayerLayout(
                     (paneSizes.upperHeightDp - 24).coerceAtLeast(0),
                     340
                 ).coerceAtLeast(0)
+                val animatedArtworkWidth by animateDpAsState(
+                    targetValue = artworkSize.dp,
+                    animationSpec = if (reduceMotion) snap() else softLandingSpring(),
+                    label = "music_tabletop_artwork_width",
+                )
 
                 MusicArtwork(
                     coverUrl = state.coverUrl,
@@ -5256,7 +6141,7 @@ private fun TabletopPlayerLayout(
                     shape = CircleShape,
                     isDarkEnvironment = isDarkEnvironment,
                     onClick = onToggleCoverStyle,
-                    modifier = Modifier.width(artworkSize.dp)
+                    modifier = Modifier.width(animatedArtworkWidth.coerceAtLeast(0.dp))
                 )
             }
 
@@ -5295,15 +6180,21 @@ private fun TabletopPlayerLayout(
             }
         }
 
-        if (paneSizes.hingeGapDp > 0) {
-            Spacer(Modifier.height(paneSizes.hingeGapDp.dp))
+        if (safeHingeGap > 0.dp) {
+            Spacer(Modifier.height(safeHingeGap))
         }
 
         // 下半部分：同宽进度与控制区，下方展开唱片架。
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(paneSizes.lowerHeightDp.dp),
+                .height(safeLowerHeight)
+                .then(tabletopPaneBoundsModifier)
+                .foldableHingePaneParallax(
+                    side = FoldableHingePaneSide.Bottom,
+                    enabled = !reduceMotion,
+                    hingeOrientation = com.android.purebilibili.core.util.AppHingeOrientation.Horizontal,
+                ),
             contentAlignment = Alignment.Center
         ) {
             val cardSizeDp = minOf(
@@ -5348,6 +6239,7 @@ private fun TabletopPlayerLayout(
                     .fillMaxSize()
                     .padding(bottom = 6.dp)
             )
+        }
         }
         }
     }
@@ -5493,8 +6385,19 @@ private fun ExpandedQueuePane(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    itemsIndexed(queue, key = { _, item -> item.stableId }) { index, item ->
+                    itemsIndexed(
+                        items = queue,
+                        key = { _, item -> item.stableId },
+                        contentType = { _, _ -> "queue_item" },
+                    ) { index, item ->
                         val isPlayingItem = index == currentIndex
+                        val sizedCoverUrl = remember(item.coverUrl) {
+                            com.android.purebilibili.core.util.FormatUtils.buildSizedImageUrl(
+                                item.coverUrl,
+                                width = 160,
+                                height = 160,
+                            )
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -5503,27 +6406,56 @@ private fun ExpandedQueuePane(
                                     if (isPlayingItem) MusicAccentColor.copy(alpha = 0.16f) else Color.Transparent
                                 )
                                 .appActionClickable { onItemClick(index) }
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                .padding(
+                                    start = if (item.isSubItem) 32.dp else 14.dp,
+                                    end = 14.dp,
+                                    top = if (item.isSubItem) 8.dp else 10.dp,
+                                    bottom = if (item.isSubItem) 8.dp else 10.dp,
+                                ),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             AsyncImage(
-                                model = item.coverUrl,
+                                model = sizedCoverUrl,
                                 contentDescription = null,
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(if (item.isSubItem) 36.dp else 44.dp)
                                     .clip(RoundedCornerShape(8.dp)),
                                 contentScale = ContentScale.Crop
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                AppText(
-                                    text = item.title,
-                                    color = if (isPlayingItem) MusicAccentColor else MusicContentColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    fontWeight = if (isPlayingItem) FontWeight.Bold else FontWeight.Normal,
-                                    style = MaterialTheme.typography.bodyLarge
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    item.badgeText?.let { badge ->
+                                        AppSurface(
+                                            shape = RoundedCornerShape(4.dp),
+                                            color = if (isPlayingItem) {
+                                                MusicAccentColor.copy(alpha = 0.22f)
+                                            } else {
+                                                MusicContentColor.copy(alpha = 0.12f)
+                                            },
+                                        ) {
+                                            AppText(
+                                                text = badge,
+                                                color = if (isPlayingItem) MusicAccentColor else MusicContentColor.copy(alpha = 0.85f),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                            )
+                                        }
+                                    }
+                                    AppText(
+                                        text = item.title,
+                                        color = if (isPlayingItem) MusicAccentColor else MusicContentColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        fontWeight = if (isPlayingItem) FontWeight.Bold else FontWeight.Normal,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                }
                                 Spacer(Modifier.height(2.dp))
                                 AppText(
                                     text = item.artist.ifBlank { "未知艺术家" },
@@ -5536,7 +6468,7 @@ private fun ExpandedQueuePane(
                             if (isPlayingItem) {
                                 Spacer(Modifier.width(8.dp))
                                 AppIcon(
-                                    Icons.Outlined.MusicNote,
+                                    MusicPlayerIcons.LyricsNote,
                                     contentDescription = "正在播放",
                                     tint = MusicAccentColor,
                                     modifier = Modifier.size(20.dp)
@@ -5596,27 +6528,57 @@ private data class MusicArtworkPalette(
     val palette: com.android.purebilibili.feature.audio.lyrics.halcyon.PlayerPalette,
 )
 
+private const val MUSIC_ARTWORK_PALETTE_CACHE_MAX_ENTRIES = 32
+private const val MUSIC_ARTWORK_PALETTE_BACKGROUND_KEEP_ENTRIES = 8
+private const val MUSIC_ARTWORK_BITMAP_CACHE_MAX_ENTRIES = 6
+private const val MUSIC_ARTWORK_SAMPLE_SIZE_PX = 256
+
+private val musicArtworkPaletteLruCache =
+    android.util.LruCache<String, com.android.purebilibili.feature.audio.lyrics.halcyon.PlayerPalette>(
+        MUSIC_ARTWORK_PALETTE_CACHE_MAX_ENTRIES,
+    )
+private val musicArtworkBitmapLruCache =
+    android.util.LruCache<String, ImageBitmap>(MUSIC_ARTWORK_BITMAP_CACHE_MAX_ENTRIES)
+
+internal fun trimMusicArtworkPaletteCacheForBackground() {
+    musicArtworkBitmapLruCache.evictAll()
+    musicArtworkPaletteLruCache.trimToSize(MUSIC_ARTWORK_PALETTE_BACKGROUND_KEEP_ENTRIES)
+}
+
 private suspend fun loadMusicArtwork(
     imageLoader: ImageLoader,
     coverUrl: String,
     context: android.content.Context
 ): MusicArtworkPalette? = withContext(Dispatchers.IO) {
     if (coverUrl.isBlank()) return@withContext null
+    val cachedPalette = musicArtworkPaletteLruCache.get(coverUrl)
+    val cachedBitmap = musicArtworkBitmapLruCache.get(coverUrl)
+    if (cachedPalette != null && cachedBitmap != null) {
+        return@withContext MusicArtworkPalette(
+            bitmap = cachedBitmap,
+            baseColor = cachedPalette.middle,
+            accentColor = cachedPalette.accent,
+            palette = cachedPalette,
+        )
+    }
     runCatching {
         val request = ImageRequest.Builder(context)
             .data(coverUrl)
             .allowHardware(false)
-            .size(512, 512)
+            .size(MUSIC_ARTWORK_SAMPLE_SIZE_PX, MUSIC_ARTWORK_SAMPLE_SIZE_PX)
             .build()
         val result = imageLoader.execute(request) as SuccessResult
         val bitmap = (result.image as coil3.BitmapImage).bitmap
-        val playerPalette =
-            com.android.purebilibili.feature.audio.lyrics.halcyon.PlayerPalette.fromCoverBackground(
+        val playerPalette = cachedPalette
+            ?: com.android.purebilibili.feature.audio.lyrics.halcyon.PlayerPalette.fromCoverBackground(
                 bitmap = bitmap,
                 light = false,
-            )
+            ).also { musicArtworkPaletteLruCache.put(coverUrl, it) }
+        val imageBitmap = bitmap.asImageBitmap().also {
+            musicArtworkBitmapLruCache.put(coverUrl, it)
+        }
         MusicArtworkPalette(
-            bitmap = bitmap.asImageBitmap(),
+            bitmap = imageBitmap,
             baseColor = playerPalette.middle,
             accentColor = playerPalette.accent,
             palette = playerPalette,

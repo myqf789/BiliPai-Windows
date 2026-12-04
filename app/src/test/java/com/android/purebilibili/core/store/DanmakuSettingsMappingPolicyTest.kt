@@ -166,6 +166,26 @@ class DanmakuSettingsMappingPolicyTest {
     }
 
     @Test
+    fun smartOcclusion_preservesOptInAcrossPlaybackProfiles() {
+        val inlineOnly = mutablePreferencesOf(
+            booleanPreferencesKey("danmaku_portrait_smart_occlusion") to true,
+            booleanPreferencesKey("danmaku_landscape_smart_occlusion") to false,
+        )
+        val fullscreenOnly = mutablePreferencesOf(
+            booleanPreferencesKey("danmaku_portrait_smart_occlusion") to false,
+            booleanPreferencesKey("danmaku_landscape_smart_occlusion") to true,
+        )
+        val sharedDisabled = mutablePreferencesOf(
+            booleanPreferencesKey("danmaku_smart_occlusion") to false,
+        )
+        for (profile in DanmakuSettingsScope.entries) {
+            assertTrue(mapDanmakuSettingsFromPreferences(inlineOnly, profile).smartOcclusion)
+            assertTrue(mapDanmakuSettingsFromPreferences(fullscreenOnly, profile).smartOcclusion)
+            assertFalse(mapDanmakuSettingsFromPreferences(sharedDisabled, profile).smartOcclusion)
+        }
+    }
+
+    @Test
     fun portraitDisplayAreaMode_survivesInlineAndFullscreenProfileSelection() {
         val screenTopPrefs = mutablePreferencesOf(
             intPreferencesKey("danmaku_portrait_display_area_mode") to
@@ -246,6 +266,19 @@ class DanmakuSettingsMappingPolicyTest {
         assertEquals(1.8f, result.fontScale)
         assertEquals(0.8f, result.speed)
         assertEquals(1.0f, result.displayArea)
+    }
+
+    @Test
+    fun opacityFollowsTheSavedModeWhenTheOtherModeHasNoOverride() {
+        for (savedScope in DanmakuSettingsScope.entries) {
+            val prefs = mutablePreferencesOf(
+                floatPreferencesKey("danmaku_opacity") to 0.8f,
+                floatPreferencesKey("danmaku_${savedScope.keyPrefix}_opacity") to 0f,
+            )
+
+            assertEquals(0f, mapDanmakuSettingsFromPreferences(prefs, portraitScope).opacity)
+            assertEquals(0f, mapDanmakuSettingsFromPreferences(prefs, landscapeScope).opacity)
+        }
     }
 
     @Test
@@ -354,6 +387,36 @@ class DanmakuSettingsMappingPolicyTest {
         assertFalse(prefs.contains(booleanPreferencesKey("danmaku_cloud_sync_enabled")))
         assertEquals(0.7f, prefs[floatPreferencesKey("danmaku_opacity")])
         assertFalse(SettingsManager.removeLegacyDanmakuCloudSyncPreference(prefs))
+    }
+
+    @Test
+    fun emptyPreferences_alignOutOfBoxDefaultsAcrossSettingsAndEngineConfig() {
+        val prefs = mutablePreferencesOf()
+        val mapped = mapDanmakuSettingsFromPreferences(prefs, portraitScope)
+        val modelDefaults = DanmakuSettings()
+        val engineDefaults = com.android.purebilibili.feature.video.danmaku.DanmakuConfig()
+
+        assertEquals(modelDefaults, mapped)
+        assertEquals(0.8f, mapped.opacity)
+        assertEquals(1.0f, mapped.fontScale)
+        assertEquals(1.0f, mapped.speed)
+        assertEquals(0.5f, mapped.displayArea)
+        assertEquals(5, mapped.fontWeight)
+        assertEquals(1.0f, mapped.strokeWidth)
+        assertEquals(1.2f, mapped.lineHeight)
+        assertEquals(8.0f, mapped.scrollDurationSeconds)
+        assertEquals(4.0f, mapped.staticDurationSeconds)
+        assertTrue(mapped.mergeDuplicates)
+
+        assertEquals(mapped.opacity, engineDefaults.opacity)
+        assertEquals(mapped.fontScale, engineDefaults.fontScale)
+        assertEquals(mapped.speed, engineDefaults.speedFactor)
+        assertEquals(mapped.displayArea, engineDefaults.displayAreaRatio)
+        assertEquals(mapped.fontWeight, engineDefaults.fontWeight)
+        assertEquals(mapped.strokeWidth, engineDefaults.strokeWidth)
+        assertEquals(mapped.lineHeight, engineDefaults.lineHeight)
+        assertEquals(mapped.scrollDurationSeconds, engineDefaults.scrollDurationSeconds)
+        assertEquals(mapped.staticDurationSeconds, engineDefaults.staticDurationSeconds)
     }
 
     @Suppress("UNCHECKED_CAST")

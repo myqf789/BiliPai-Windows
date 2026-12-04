@@ -90,7 +90,8 @@ fun LiveSuperChatSection(
     ) {
         items(
             items = items,
-            key = { "${it.superChatId}_${it.uid}_${it.text}_${it.superChatPrice}" }
+            key = { "${it.superChatId}_${it.uid}_${it.text}_${it.superChatPrice}" },
+            contentType = { "super_chat" },
         ) { item ->
             LiveSuperChatCard(
                 item = item,
@@ -102,7 +103,7 @@ fun LiveSuperChatSection(
             )
         }
         if (items.isEmpty()) {
-            item(key = "empty") {
+            item(key = "empty", contentType = "super_chat_empty") {
                 AppText(
                     text = "暂无醒目留言",
                     color = Color.White.copy(alpha = 0.6f),
@@ -243,11 +244,11 @@ internal fun LiveSuperChatCard(
                           AppText(item.superChatPrice, color = bottom)
                           if (persistent && item.superChatStartTime > 0L) AppText(
                               android.text.format.DateFormat.format("MM-dd HH:mm", item.superChatStartTime * 1_000L).toString(),
-                              color = bottom, fontSize = 13.5.sp,
+                              color = bottom, style = MaterialTheme.typography.bodySmall,
                           )
                       }
                   }
-                  if (!persistent) AppText(remainingSec.toString(), color = Color.Gray, fontSize = 14.sp)
+                  if (!persistent) AppText(remainingSec.toString(), color = Color.Gray, style = MaterialTheme.typography.bodyMedium)
               }
               }
               val message: @Composable () -> Unit = {

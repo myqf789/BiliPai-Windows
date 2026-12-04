@@ -14,6 +14,7 @@ import com.android.purebilibili.plugin.sdk.CastPluginApi
 import com.android.purebilibili.plugin.sdk.CastPluginMediaRequest
 import com.android.purebilibili.plugin.sdk.CastPluginPlaybackState
 import com.android.purebilibili.plugin.sdk.CastPluginRoute
+import com.android.purebilibili.plugin.sdk.CastSessionAction
 import com.android.purebilibili.plugin.sdk.PluginCapability
 import com.android.purebilibili.plugin.sdk.PluginCapabilityManifest
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +42,12 @@ interface GoogleCastAndroidDelegate {
     suspend fun play(): Result<Unit>
     suspend fun pause(): Result<Unit>
     suspend fun seek(positionMs: Long): Result<Unit>
+    suspend fun controlSession(sessionId: String, action: CastSessionAction): Result<Unit> =
+        when (action) {
+            CastSessionAction.PLAY -> play()
+            CastSessionAction.PAUSE -> pause()
+            CastSessionAction.STOP -> runCatching { releaseOnDisable() }
+        }
     suspend fun releaseOnDisable()
 }
 
@@ -136,6 +143,13 @@ actual class GoogleCastPlugin actual constructor() : BuiltinPlugin, CastPluginAp
 
     actual override suspend fun seek(positionMs: Long): Result<Unit> =
         resolveDelegate()?.seek(positionMs) ?: Result.failure(UnsupportedOperationException("Google Cast 运行时未初始化"))
+
+    actual override suspend fun controlSession(
+        sessionId: String,
+        action: CastSessionAction,
+    ): Result<Unit> =
+        resolveDelegate()?.controlSession(sessionId, action)
+            ?: Result.failure(UnsupportedOperationException("Google Cast 运行时未初始化"))
 
     actual override suspend fun onEnable() {
         resolveDelegate()

@@ -1510,8 +1510,6 @@ fun AppearanceSettingsContent(
                     val splashRandomEnabled by remember(context) { com.android.purebilibili.core.store.SettingsManager.getSplashRandomEnabled(context) }.collectAsStateWithLifecycle(initialValue = false)
                     val splashRandomPoolUris by remember(context) { com.android.purebilibili.core.store.SettingsManager.getSplashRandomPoolUris(context) }.collectAsStateWithLifecycle(initialValue = emptyList())
                     val splashIconAnimationEnabled by remember(context) { com.android.purebilibili.core.store.SettingsManager.getSplashIconAnimationEnabled(context) }.collectAsStateWithLifecycle(initialValue = true)
-                    val startupAnimationStyle by remember(context) { SettingsManager.getStartupAnimationStyle(context) }
-                        .collectAsStateWithLifecycle(initialValue = SettingsManager.getStartupAnimationStyleSync(context))
                     // 复用页面已订阅的开屏壁纸，列表项回收后不重新订阅和回退占位值。
                     val splashWallpaperUri = splashWallpaperFallbackUri
                     val hasSplashWallpaper = !splashWallpaperUri.isNullOrBlank()
@@ -1645,26 +1643,6 @@ fun AppearanceSettingsContent(
                             checked = splashIconAnimationEnabled,
                             onCheckedChange = { viewModel.toggleSplashIconAnimationEnabled(it) },
                             iconTint = AppContentColors.secondaryText()
-                        )
-                    }
-
-                    SettingsItemAnchor("appearance.startup_animation_style") {
-                        SettingsSingleChoicePreference(
-                            icon = rememberSettingsSemanticIcon(SettingsIconRole.SPLASH_ANIMATION_STYLE),
-                            title = context.getString(R.string.appearance_startup_animation_style_title),
-                            subtitle = context.getString(R.string.appearance_startup_animation_style_summary),
-                            options = com.android.purebilibili.core.store.StartupAnimationStyle.entries.map {
-                                AppSegmentOption(
-                                    it,
-                                    context.getString(when (it) {
-                                        com.android.purebilibili.core.store.StartupAnimationStyle.ICON_FLYOUT -> R.string.appearance_startup_animation_icon_flyout
-                                        com.android.purebilibili.core.store.StartupAnimationStyle.BLUE_SNOW_MAID -> R.string.appearance_startup_animation_maid
-                                    }),
-                                )
-                            },
-                            selectedValue = startupAnimationStyle,
-                            enabled = splashIconAnimationEnabled,
-                            onSelectionChange = viewModel::setStartupAnimationStyle
                         )
                     }
 
@@ -2089,6 +2067,8 @@ fun AppearanceSettingsContent(
             item(key = HOME_LIST_REFRESH_ITEMS, contentType = "settings_preference_group") {
                 AppPreferenceGroup(segment = AppPreferenceGroupSegment.LAST) {
                     com.android.purebilibili.feature.settings.RecommendRetentionPreference()
+                    AppPreferenceDivider(modifier = Modifier.padding(start = 16.dp))
+                    com.android.purebilibili.feature.settings.HomeBackgroundAutoRefreshPreference()
                     AppPreferenceDivider(modifier = Modifier.padding(start = 16.dp))
                     SettingsItemAnchor("appearance.home_refresh_count") {
                         AppSliderDialogPreference(
@@ -2549,6 +2529,19 @@ fun AppearanceSettingsContent(
                                     }
                                 },
                                 iconTint = AppContentColors.secondaryText()
+                            )
+                        }
+
+                        AppPreferenceDivider(modifier = Modifier.padding(start = 16.dp))
+                        SettingsItemAnchor("appearance.video_card_open_up_space") {
+                            AppSwitchPreference(
+                                icon = rememberSettingsVector(R.drawable.ph_user_24, R.drawable.ms_person_24),
+                                title = settingItemTitle("appearance.video_card_open_up_space", context),
+                                subtitle = context.getString(R.string.appearance_card_open_up_space_summary),
+                                checked = homeConfiguration.videoCardOpenUpSpace,
+                                onCheckedChange = { enabled ->
+                                    scope.launch { SettingsManager.setVideoCardOpenUpSpace(context, enabled) }
+                                },
                             )
                         }
 

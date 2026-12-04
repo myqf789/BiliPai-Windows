@@ -21,6 +21,7 @@ import com.android.purebilibili.core.platform.platformSdkInt
 import com.android.purebilibili.core.ui.AppModalBottomSheet
 import com.android.purebilibili.core.ui.LocalNavigationBackHandler
 import com.android.purebilibili.core.ui.LocalPredictiveBackGestureEnabled
+import com.android.purebilibili.core.ui.adaptive.platformExternalImagePathDragSource
 import com.android.purebilibili.core.ui.components.*
 import com.android.purebilibili.core.ui.components.appVerticalScroll as verticalScroll
 import com.android.purebilibili.core.ui.isAppInDarkTheme
@@ -143,9 +144,19 @@ internal fun ShareImagePreviewSheet(
                     ) {
                         itemsIndexed(pages, key = { _, page -> page.path }) { index, page ->
                             val thumbnailPainter = rememberAsyncImagePainter(page.path)
+                            val ext = page.path.substringAfterLast('.', "")
                             val image = Modifier
                                 .fillMaxWidth()
                                 .aspectRatio(page.aspectRatio)
+                                .platformExternalImagePathDragSource(
+                                    filePath = page.path,
+                                    label = document.title.ifBlank { "BiliPai" },
+                                    previewTitle = document.title.ifBlank { "分享图片" },
+                                    mimeType = if (ext.equals("jpg", ignoreCase = true) ||
+                                        ext.equals("jpeg", ignoreCase = true)
+                                    ) "image/jpeg" else "image/png",
+                                    enabled = !busy && !previewActive,
+                                )
                                 .clickable(
                                     enabled = !busy && !previewActive,
                                     role = Role.Button,

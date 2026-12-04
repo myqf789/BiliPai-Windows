@@ -88,6 +88,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.constrainHeight
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.LayoutDirection
@@ -132,6 +133,7 @@ val LocalFloatingBottomBarTabScale = staticCompositionLocalOf { { 1f } }
 
 private val LocalFloatingBottomBarActionFeedback = staticCompositionLocalOf<(() -> Unit) -> Unit> { { action -> action() } }
 private val LocalFloatingBottomBarTapFeedback = staticCompositionLocalOf<(Int) -> Unit> { { _ -> } }
+internal val LocalFloatingBottomBarSingleDragRecoil = staticCompositionLocalOf { false }
 
 internal val LocalFloatingBottomBarIndicatorPosition = staticCompositionLocalOf { { 0f } }
 
@@ -152,8 +154,44 @@ internal val LocalFloatingBottomBarActiveContent = staticCompositionLocalOf { fa
 private val LocalFloatingBottomBarContentVerticalPadding = staticCompositionLocalOf { 0.dp }
 
 // Keep wide dock shells calmer than individual elastic buttons.
-private const val DOCK_SHELL_ELASTIC_GAIN = 0.6f
+internal const val DOCK_SHELL_ELASTIC_GAIN = 0.6f
+internal val DockDragEdgeScrollSpeed = 360.dp
 private const val DOCK_SHELL_MAX_EXTRA_STRETCH = 0.025f
+
+internal fun resolveDockDragTranslationPx(crossAxisExtentPx: Float, dragPx: Float): Float {
+    val extent = crossAxisExtentPx.coerceAtLeast(1f)
+    return extent * kotlin.math.tanh(0.05f * dragPx / extent) * DOCK_SHELL_ELASTIC_GAIN
+}
+
+internal suspend fun ScrollState.scrollDockWhileDragging(
+    density: Density,
+    isDragging: () -> Boolean,
+    slotExtentPx: () -> Float,
+    slotCenterInContentPx: (Float) -> Float,
+    viewportExtentPx: () -> Float,
+    onConsumed: (Float, Float) -> Unit,
+) {
+    val speed = with(density) { DockDragEdgeScrollSpeed.toPx() }
+    snapshotFlow(isDragging).collectLatest { dragging ->
+        if (!dragging) return@collectLatest
+        scroll {
+            var previousFrame = withFrameNanos { it }
+            while (isDragging()) {
+                val frame = withFrameNanos { it }
+                val seconds = ((frame - previousFrame) / 1_000_000_000f).coerceIn(0f, 0.032f)
+                previousFrame = frame
+                val slot = slotExtentPx()
+                if (slot <= 0f) continue
+                val viewport = viewportExtentPx()
+                val center = slotCenterInContentPx(slot) - this@scrollDockWhileDragging.value
+                val edge = minOf(slot * 0.65f, viewport / 3f)
+                val velocity = resolveDockDragEdgeScrollFraction(center, viewport, edge) * speed
+                val consumed = scrollBy(velocity * seconds)
+                if (consumed != 0f) onConsumed(consumed, slot)
+            }
+        }
+    }
+}
 
 @Immutable
 class FloatingBottomBarColors(
@@ -252,8 +290,7 @@ fun PlainMiuixFloatingBottomBar(
                     offsetJobHolder.job?.cancel()
                 },
                 onDragStopped = {
-                    val targetIndex = targetValue.fastRoundToInt().fastCoerceIn(0, maxIndex)
-                    animateToValue(targetIndex.toFloat(), animatePress = false)
+                    val targetIndex = settleSelection()
                     if (targetIndex != selectedIndexLatest.value.coerceIn(0, maxIndex)) {
                         onSelectedLatest.value(targetIndex)
                     }
@@ -265,7 +302,7 @@ fun PlainMiuixFloatingBottomBar(
                 onDrag = { _, dragAmount ->
                     if (itemWidthPx > 0f) {
                         val direction = if (isLtr) 1f else -1f
-                        updateValue(targetValue + dragAmount.x / itemWidthPx * direction)
+                        dragBySlotExtent(dragAmount.x * direction, itemWidthPx)
                         offsetJobHolder.job?.cancel()
                         offsetJobHolder.job = animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
                             offsetAnimation.snapTo(offsetAnimation.value + dragAmount.x)
@@ -402,8 +439,10 @@ internal fun shouldAnimateIndicatorToSelectedIndex(
     selectedIndex: Int,
     ownedTargetIndex: Int?,
     hasExternalPagerFollow: Boolean = false,
+    pendingDragSelectionOrigin: Int? = null,
 ): Boolean {
     if (isDragging || isPagerScrolling) return false
+    if (selectedIndex == pendingDragSelectionOrigin) return false
     // Continuous external pager follow already owns the pill. A second discrete spring on top of
     // it is what makes multi-page tab switches look stepped.
     if (hasExternalPagerFollow && ownedTargetIndex == null) return false
@@ -798,9 +837,11 @@ fun FloatingBottomBar(
     val pagerTargetPositionLatest by rememberUpdatedState(pagerTargetPositionProvider)
     val isPagerNavigatingLatest by rememberUpdatedState(isPagerNavigatingProvider)
     val externalPagerMotionEffectsLatest by rememberUpdatedState(externalPagerMotionEffectsEnabled)
+    val singleDragRecoil = isLiquidGlassMode && LocalFloatingBottomBarSingleDragRecoil.current
     val pagerFollowGate = remember { ExternalPagerIndicatorFollowGate() }
     var selectionTapFeedbackActive by remember { mutableStateOf(false) }
     var glassTapTarget by remember(isLiquidGlassMode, tabsCount) { mutableStateOf<Int?>(null) }
+    var pendingDragSelectionOrigin by remember(isLiquidGlassMode, safeTabsCount) { mutableStateOf<Int?>(null) }
     var indicatorHighlightFromDrag by remember { mutableStateOf(false) }
     val selectionTapFeedbackJob = remember {
         object {
@@ -845,6 +886,7 @@ fun FloatingBottomBar(
         isLtr,
         dragTrackingMode,
         isLiquidGlassMode,
+        singleDragRecoil,
         gestureHaptics,
         interactiveHighlight,
         gravityGate,
@@ -858,6 +900,7 @@ fun FloatingBottomBar(
             pressedScale = pressedScale,
             trackingMode = dragTrackingMode,
             useMiuixIndicatorMotion = isLiquidGlassMode,
+            dampDragReleaseScale = singleDragRecoil,
             canDrag = { offset ->
                 if (!interactionEnabled || !gravityGate.active) return@DampedDragAnimation false
                 val animation = holder.instance ?: return@DampedDragAnimation true
@@ -894,6 +937,7 @@ fun FloatingBottomBar(
                 selectionTapFeedbackJob.job?.cancel()
                 selectionTapFeedbackActive = false
                 glassTapTarget = null
+                pendingDragSelectionOrigin = null
                 val padding = with(density) { horizontalPaddingLatest.value.toPx() }
                 val slotStart = if (isLtr) {
                     padding + targetValue * tabWidthPx
@@ -907,11 +951,9 @@ fun FloatingBottomBar(
             },
             onDragStopped = {
                 interactiveHighlight?.release()
-                val targetIndex = targetValue.fastRoundToInt().fastCoerceIn(0, maxTabIndex)
                 // The pointer gesture already owns press/release. Only settle the value here so
                 // release is not launched twice and the indicator cannot visibly rebound twice.
-                if (isLiquidGlassMode) updateValue(targetIndex.toFloat())
-                else animateToValue(targetIndex.toFloat(), animatePress = false)
+                val targetIndex = settleSelection()
                 val selected = selectedIndexLatest.value().coerceIn(0, maxTabIndex)
                 pagerFollowGate.ownedTargetIndex = resolveIndicatorOwnedTargetOnDragStop(
                     targetIndex = targetIndex,
@@ -922,6 +964,10 @@ fun FloatingBottomBar(
                 pagerFollowGate.previousExternalPosition = null
                 val hadGestureFeedback = gestureHaptics.finish()
                 if (targetIndex != selected && interactionEnabled) {
+                    if (singleDragRecoil && indicatorPositionLatest == null) {
+                        // 两格控件直接提交选中值，状态回写前保留松手落点。
+                        pendingDragSelectionOrigin = selected
+                    }
                     if (isLiquidGlassMode && hadGestureFeedback) {
                         AppActionHaptics.runWithoutAdditionalFeedback { onSelectedLatest.value(targetIndex) }
                     } else onSelectedLatest.value(targetIndex)
@@ -937,10 +983,8 @@ fun FloatingBottomBar(
                     light.updatePosition(light.currentPosition + dragAmount)
                 }
                 if (tabWidthPx > 0f) {
-                    val nextPosition =
-                        (targetValue + dragAmount.x / tabWidthPx * if (isLtr) 1f else -1f)
-                            .fastCoerceIn(0f, maxTabIndex.toFloat())
-                    updateValue(nextPosition)
+                    val direction = if (isLtr) 1f else -1f
+                    val nextPosition = dragBySlotExtent(dragAmount.x * direction, tabWidthPx)
                     if (isLiquidGlassMode && gestureHaptics.update(nextPosition, SystemClock.uptimeMillis()) && hapticsEnabled) {
                         latestHaptic(HapticType.GESTURE_STEP)
                     }
@@ -956,6 +1000,7 @@ fun FloatingBottomBar(
         if (isLiquidGlassMode) {
             indicatorHighlightFromDrag = false
             glassTapTarget = targetIndex.coerceIn(0, maxTabIndex)
+            pendingDragSelectionOrigin = null
             pagerFollowGate.ownedTargetIndex = null
             pagerFollowGate.previousExternalPosition = null
             // One spring owns the whole tap; pager traversal cannot restart its bloom.
@@ -1050,6 +1095,7 @@ fun FloatingBottomBar(
     val dragEdgeScrollActive = dragInteractionActive && !com.android.purebilibili.core.ui.LocalSystemReduceMotion.current
     LaunchedEffect(dampedDragAnimation, dragInteractionActive) {
         if (!dragInteractionActive) {
+            pendingDragSelectionOrigin = null
             val wasDragging = dampedDragAnimation.isDragging
             dampedDragAnimation.cancelDrag()
             if (wasDragging) {
@@ -1067,34 +1113,22 @@ fun FloatingBottomBar(
     LaunchedEffect(dampedDragAnimation, dragScrollState, density, dragEdgeScrollActive) {
         if (!dragEdgeScrollActive) return@LaunchedEffect
         val scroll = dragScrollState ?: return@LaunchedEffect
-        snapshotFlow { dampedDragAnimation.isDragging }.collectLatest { dragging ->
-            if (!dragging) return@collectLatest
-            scroll.scroll {
-                var previousFrame = withFrameNanos { it }
-                while (dampedDragAnimation.isDragging) {
-                    val frame = withFrameNanos { it }
-                    val seconds = ((frame - previousFrame) / 1_000_000_000f).coerceIn(0f, 0.032f)
-                    previousFrame = frame
-                    if (tabWidthPx <= 0f) continue
-                    // Logical coordinates start at the first tab, so RTL uses the same
-                    // edge rule and ScrollState direction as LTR.
-                    val center = with(density) { horizontalPaddingLatest.value.toPx() } +
-                        (dampedDragAnimation.targetValue + 0.5f) * tabWidthPx - scroll.value
-                    val viewport = dragScrollViewportWidthLatest.value()
-                    val edge = minOf(tabWidthPx * 0.65f, viewport / 3f)
-                    val velocity = resolveDockDragEdgeScrollFraction(center, viewport, edge) *
-                        with(density) { 360.dp.toPx() }
-                    val consumed = scrollBy(velocity * seconds)
-                    if (consumed != 0f) {
-                        dampedDragAnimation.updateValue(
-                            (dampedDragAnimation.targetValue + consumed / tabWidthPx)
-                                .coerceIn(0f, maxTabIndex.toFloat())
-                        )
-                        if (isLiquidGlassMode && gestureHaptics.update(dampedDragAnimation.targetValue, SystemClock.uptimeMillis()) && hapticsEnabled) {
-                            latestHaptic(HapticType.GESTURE_STEP)
-                        }
-                    }
-                }
+        scroll.scrollDockWhileDragging(
+            density = density,
+            isDragging = { dampedDragAnimation.isDragging },
+            slotExtentPx = { tabWidthPx },
+            // Logical coordinates start at the first tab in both LTR and RTL.
+            slotCenterInContentPx = { slot ->
+                with(density) { horizontalPaddingLatest.value.toPx() } +
+                    (dampedDragAnimation.targetValue + 0.5f) * slot
+            },
+            viewportExtentPx = { dragScrollViewportWidthLatest.value() },
+        ) { consumed, slot ->
+            dampedDragAnimation.updateValue(
+                (dampedDragAnimation.targetValue + consumed / slot).coerceIn(0f, maxTabIndex.toFloat())
+            )
+            if (isLiquidGlassMode && gestureHaptics.update(dampedDragAnimation.targetValue, SystemClock.uptimeMillis()) && hapticsEnabled) {
+                latestHaptic(HapticType.GESTURE_STEP)
             }
         }
     }
@@ -1188,7 +1222,7 @@ fun FloatingBottomBar(
         )
     }
     val indicatorWobble = rememberLiquidIndicatorWobble(
-        enabled = isLiquidGlassMode,
+        enabled = isLiquidGlassMode && (!singleDragRecoil || gravityGate.active),
         // Position is in slots: search/label width changes must not recreate the shape spring.
         geometryKey = safeTabsCount,
         canSettle = canRecoil,
@@ -1197,7 +1231,7 @@ fun FloatingBottomBar(
         interactionActive = wobbleManualInteraction,
         // 点按身份持续到收尾结束；是否进入回弹由接近落点与缩放收回共同决定。
         selectionMotionActive = {
-            (glassTapTarget != null && isScrollInProgressLatest()) || selectionTapFeedbackActive
+            (glassTapTarget != null && (singleDragRecoil || isScrollInProgressLatest())) || selectionTapFeedbackActive
         },
         position = rawIndicatorPositionProvider,
     )
@@ -1329,6 +1363,7 @@ fun FloatingBottomBar(
         }
             .collectLatest { (index, isDragging, isPagerScrolling) ->
                 if (isLiquidGlassMode && glassTapTarget != null) return@collectLatest
+                if (pendingDragSelectionOrigin != index) pendingDragSelectionOrigin = null
                 if (
                     shouldAnimateIndicatorToSelectedIndex(
                         isDragging = isDragging,
@@ -1338,6 +1373,7 @@ fun FloatingBottomBar(
                         ownedTargetIndex = pagerFollowGate.ownedTargetIndex,
                         hasExternalPagerFollow = externalPagerMotionEffectsEnabled &&
                             indicatorPositionLatest != null,
+                        pendingDragSelectionOrigin = pendingDragSelectionOrigin,
                     )
                 ) {
                     // Non-tap selection and native surfaces keep their existing settle motion.
@@ -1408,9 +1444,10 @@ fun FloatingBottomBar(
     // Releasing the shared light position spring also returns the complete dock to its anchor.
     val dockDragTranslationY: () -> Float = remember(density, shellHeight, interactiveHighlight, inheritDeformation) {
         {
-            val heightPx = with(density) { shellHeight.toPx() }.coerceAtLeast(1f)
-            if (inheritDeformation) 0f else
-                heightPx * kotlin.math.tanh(0.05f * (interactiveHighlight?.offset?.y ?: 0f) / heightPx) * DOCK_SHELL_ELASTIC_GAIN
+            if (inheritDeformation) 0f else resolveDockDragTranslationPx(
+                crossAxisExtentPx = with(density) { shellHeight.toPx() },
+                dragPx = interactiveHighlight?.offset?.y ?: 0f,
+            )
         }
     }
     SideEffect { onDockTranslationProviderChanged?.invoke(dockDragTranslationY) }
@@ -1420,9 +1457,8 @@ fun FloatingBottomBar(
             derivedStateOf { indicatorOpticalProgressProvider() > 0.001f }
         }.value
     } else false
-    val hasVisibleShell = drawShell || LocalLinkedDockFusedGlassActive.current
     // 静止态指示器完全位于可见外壳内且无折射，复用可见外壳材质即可，避免每帧重复跑全壳模糊与折射。
-    val captureShellBackdrop = !hasVisibleShell || indicatorOpticalActive
+    val captureShellBackdrop = !drawShell || indicatorOpticalActive
     val baseHighlight = if (isLiquidGlassMode) rememberBiliPaiGravityHighlight(
         extraDegrees = -45f,
         active = enabled && drawShell && parentGlass == null && materialBackdrop != null && gravityGate.active,
@@ -1472,8 +1508,7 @@ fun FloatingBottomBar(
             LocalFloatingBottomBarBaseContentAlpha provides baseContentAlphaProvider,
             LocalFloatingBottomBarContentVerticalPadding provides verticalPadding,
         ) {
-            val effectiveDrawShell = drawShell && !LocalLinkedDockFusedGlassActive.current
-            val shellModifier = if (effectiveDrawShell) {
+            val shellModifier = if (drawShell) {
                 Modifier
                     .dropShadow(
                         shape = pillShape,
@@ -1576,7 +1611,7 @@ fun FloatingBottomBar(
                 Modifier
             }
             // 背景与文字分层；玻璃材质只裁剪背景，前景徽标可越过外壳上沿。
-            if (effectiveDrawShell) {
+            if (drawShell) {
                 Box(
                     Modifier
                         .matchParentSize()
@@ -1798,8 +1833,7 @@ fun FloatingBottomBar(
                         .floatingDockIndicatorOptics(
                             backdrop = combinedBackdrop,
                             shape = indicatorShape,
-                            width = fittedIndicatorWidth,
-                            height = fittedIndicatorHeight,
+                            thickness = fittedIndicatorHeight,
                             shellExtent = shellHeight,
                             // 玻璃指示器沿完整透镜边缘分色，不限制在壳体外溢缝隙。
                             gapOnlyDispersion = false,

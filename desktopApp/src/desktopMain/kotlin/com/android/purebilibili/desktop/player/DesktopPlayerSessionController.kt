@@ -34,6 +34,8 @@ import com.android.purebilibili.data.model.response.getBestAudio
 import com.android.purebilibili.data.model.response.getBestVideo
 import com.android.purebilibili.desktop.PortableDataPaths
 import com.android.purebilibili.desktop.PortableStorageConfig
+import com.android.purebilibili.feature.video.danmaku.DANMAKU_DEFAULT_OPACITY
+import com.android.purebilibili.feature.video.danmaku.normalizeDanmakuOpacity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -108,7 +110,7 @@ data class DesktopPlayerUiState(
     val listenMode: Boolean = false,
     val anime4KPreset: Anime4KPresetMode = Anime4KPresetMode.OFF,
     val danmakuVisible: Boolean = true,
-    val danmakuStyle: DanmakuStyleConfig = DanmakuStyleConfig(),
+    val danmakuStyle: DanmakuStyleConfig = DanmakuStyleConfig(opacity = DANMAKU_DEFAULT_OPACITY),
     val danmakuCount: Int = 0,
     val likedDanmakuIds: Set<Long> = emptySet(),
     val blockedUserHashes: Set<String> = emptySet(),
@@ -142,7 +144,7 @@ class DesktopPlayerSessionController(
     val anime4KController: Anime4KController = PlayerEngineAnime4KController(engine)
 
     val danmakuEngine: DesktopLibAssDanmakuEngine = danmakuEngineOverride ?: DesktopLibAssDanmakuEngine(
-        initialStyleConfig = DanmakuStyleConfig(),
+        initialStyleConfig = DanmakuStyleConfig(opacity = DANMAKU_DEFAULT_OPACITY),
         cacheDir = storageConfig.cacheDir.resolve("danmaku"),
         assFileName = "active_danmaku.ass",
         flushAssToDisk = true,
@@ -162,7 +164,7 @@ class DesktopPlayerSessionController(
     val uiState: StateFlow<DesktopPlayerUiState> = mutableUiState.asStateFlow()
 
     private val localDanmakuIdCounter = AtomicLong(-1L)
-    private var userDanmakuStyle: DanmakuStyleConfig = DanmakuStyleConfig()
+    private var userDanmakuStyle: DanmakuStyleConfig = DanmakuStyleConfig(opacity = DANMAKU_DEFAULT_OPACITY)
     private var loadedDanmakuItems: List<DanmakuItem> = emptyList()
     private var activePlayUrlData: PlayUrlData? = null
     private var activeRawSubtitleText: String? = null
@@ -241,6 +243,40 @@ class DesktopPlayerSessionController(
                 artist = if (bvid.isNotBlank()) "Bilibili · $bvid" else "Bilibili",
                 durationMs = engine.state.value.durationMs,
             )
+        )
+    }
+
+    /** Loads split-track offline cache (`video.mp4` + optional `audio.m4a`) directly via libmpv without remuxing. */
+    fun loadOfflineSplitTracks(
+        videoFilePath: String,
+        audioFilePath: String?,
+        title: String,
+        bvid: String = "",
+        cid: Long = 0L,
+        startPositionMs: Long = 0L,
+        playWhenReady: Boolean = true,
+    ) {
+        val cleanAudio = audioFilePath?.trim()?.takeIf { it.isNotEmpty() }
+        val source = if (cleanAudio != null) {
+            PlaybackMediaSource.Dash(
+                videoUrl = videoFilePath,
+                audioUrl = cleanAudio,
+                headers = emptyMap(),
+                startPositionMs = startPositionMs,
+            )
+        } else {
+            PlaybackMediaSource.Single(
+                url = videoFilePath,
+                headers = emptyMap(),
+                startPositionMs = startPositionMs,
+            )
+        }
+        loadMediaSource(
+            source = source,
+            title = title,
+            bvid = bvid,
+            cid = cid,
+            playWhenReady = playWhenReady,
         )
     }
 
@@ -490,17 +526,23 @@ class DesktopPlayerSessionController(
         seekTo(engine.state.value.positionMs + deltaMs)
     }
 
+    fun seekPodcastStep(forward: Boolean) {
+        seekRelative(if (forward) PODCAST_SEEK_STEP_MS else -PODCAST_SEEK_STEP_MS)
+    }
+
     fun setSpeed(speed: Float) {
         val clamped = speed.coerceIn(0.1f, 8.0f)
         if (!mutableUiState.value.longPressBoostActive) {
             speedBeforeBoost = clamped
         }
         engine.setSpeed(clamped)
-        danmakuEngine.updateConfig(
-            com.android.purebilibili.danmaku.engine.DanmakuRenderConfig(
-                playSpeedPercent = (clamped * 100f).toInt().coerceIn(25, 400),
-            )
-        )
+        // Preserve user danmaku style (including custom opacity) when adjusting playback speed.
+        val speedPercent = (clamped * 100f).toInt().coerceIn(25, 400)
+        if (userDanmakuStyle.playSpeedPercent != speedPercent) {
+            userDanmakuStyle = userDanmakuStyle.copy(playSpeedPercent = speedPercent)
+            mutableUiState.update { it.copy(danmakuStyle = userDanmakuStyle) }
+            applyEffectiveDanmakuStyle()
+        }
     }
 
     fun setVolume(volume: Float) {
@@ -632,9 +674,14 @@ class DesktopPlayerSessionController(
     }
 
     fun updateDanmakuStyle(transform: (DanmakuStyleConfig) -> DanmakuStyleConfig) {
-        userDanmakuStyle = transform(userDanmakuStyle)
+        val updated = transform(userDanmakuStyle)
+        userDanmakuStyle = updated.copy(opacity = normalizeDanmakuOpacity(updated.opacity))
         mutableUiState.update { it.copy(danmakuStyle = userDanmakuStyle) }
         applyEffectiveDanmakuStyle()
+    }
+
+    fun setDanmakuOpacity(opacity: Float) {
+        updateDanmakuStyle { it.copy(opacity = normalizeDanmakuOpacity(opacity)) }
     }
 
     fun hitTestDanmaku(
@@ -919,6 +966,8 @@ class DesktopPlayerSessionController(
         item.mergedOriginalText?.takeIf { it.isNotBlank() } ?: item.text.orEmpty()
 
     companion object {
+        const val PODCAST_SEEK_STEP_MS: Long = 15_000L
+
         /** Projects canvas pixel coordinates onto normalized `[0f, 1f]` video coordinates accounting for letterbox/pillarbox. */
         fun projectCanvasToNormalizedVideo(
             canvasX: Float,

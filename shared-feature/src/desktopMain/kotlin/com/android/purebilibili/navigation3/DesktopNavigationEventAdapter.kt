@@ -48,11 +48,11 @@ object DesktopNav3BackDispatcher {
                     remainingStackSize = updated.backStack.size,
                 )
             }
-            AppSystemBackAction.RETURN_TO_HOME_TAB -> {
+            AppSystemBackAction.RETURN_TO_ROOT_TAB -> {
                 onReturnToHomeTab()
                 controller to DesktopBackDispatchResult(
                     consumed = true,
-                    action = AppSystemBackAction.RETURN_TO_HOME_TAB,
+                    action = AppSystemBackAction.RETURN_TO_ROOT_TAB,
                     remainingStackSize = controller.backStack.size,
                 )
             }
@@ -87,11 +87,11 @@ object DesktopNav3BackDispatcher {
                     remainingStackSize = backStack.size,
                 )
             }
-            AppSystemBackAction.RETURN_TO_HOME_TAB -> {
+            AppSystemBackAction.RETURN_TO_ROOT_TAB -> {
                 onReturnToHomeTab()
                 DesktopBackDispatchResult(
                     consumed = true,
-                    action = AppSystemBackAction.RETURN_TO_HOME_TAB,
+                    action = AppSystemBackAction.RETURN_TO_ROOT_TAB,
                     remainingStackSize = backStack.size,
                 )
             }

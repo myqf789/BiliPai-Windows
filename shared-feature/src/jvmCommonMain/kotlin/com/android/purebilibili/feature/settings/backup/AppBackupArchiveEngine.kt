@@ -1,13 +1,27 @@
 package com.android.purebilibili.feature.settings.backup
 
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.PreferencesFileSerializer
 import com.android.purebilibili.core.bridge.CoreFeatureRuntime
 import com.android.purebilibili.core.platform.AppPaths
 import com.android.purebilibili.core.platform.PlatformContext
+import com.android.purebilibili.core.plugin.bpx.InstalledBpxRecord
+import com.android.purebilibili.core.plugin.js.InstalledBiliPaiJsPlugin
+import com.android.purebilibili.core.plugin.js.validateBiliPaiJsPluginManifest
+import com.android.purebilibili.core.store.settingsDataStore
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -35,10 +49,15 @@ private const val ENTRY_KV_TODAY_FEEDBACK = "kv_json/today_watch_feedback.kv.jso
 private const val ENTRY_KV_PLAYLIST_STATE = "kv_json/playlist_manager_state.kv.json"
 
 private const val DIR_JSON_PLUGINS = "json_plugins/"
+private const val DIR_BPX_EXTENSIONS = "bpx_extensions/"
+private const val DIR_JS_PLUGIN_RECORDS = "bilipai_js_plugins/installed/"
+private const val DIR_JS_PLUGIN_PACKAGES = "bilipai_js_plugins/packages/"
 private const val DIR_SETTINGS_PROFILES = "files/settings-profiles/"
 private const val DIR_LIQUID_GLASS_PROFILES = "files/liquid-glass-profiles/"
 
 private const val MAX_RESTORE_ENTRY_BYTES = 16L * 1024L * 1024L
+private val jsPluginPackagePath = Regex("[A-Za-z0-9_.-]{1,64}/plugin\\.js")
+private val restoreLock = Mutex()
 
 private val BACKUP_TIME_FORMATTER: DateTimeFormatter =
     DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.getDefault())
@@ -62,7 +81,7 @@ enum class AppBackupScope(
     PLUGINS(
         id = "plugins",
         label = "插件与扩展",
-        description = "插件开关、JSON 插件文件与布局预设",
+        description = "插件开关、JSON、BPX 和原生 JS 插件与布局预设",
     ),
     PERSONAL(
         id = "personal",
@@ -100,6 +119,7 @@ data class AppBackupRestoreReport(
     val skippedCount: Int,
     val restoredScopes: Set<AppBackupScope>,
     val manifest: AppBackupManifest?,
+    val settingsRestored: Boolean = false,
 )
 
 internal fun classifyBackupEntryScope(rawEntryName: String): AppBackupScope? {
@@ -118,6 +138,11 @@ internal fun classifyBackupEntryScope(rawEntryName: String): AppBackupScope? {
         entryName == ENTRY_SHARED_PREFS_JS_LAYOUT_PRESETS -> AppBackupScope.PLUGINS
         entryName == ENTRY_KV_JS_LAYOUT_PRESETS -> AppBackupScope.PLUGINS
         isSafeSingleJsonFileInDir(entryName, DIR_JSON_PLUGINS) -> AppBackupScope.PLUGINS
+        isSafeSingleFileInDir(entryName, DIR_BPX_EXTENSIONS) &&
+            (entryName.endsWith(".meta.json") || entryName.endsWith(".bpx.json") || entryName.endsWith(".bpx.js")) -> AppBackupScope.PLUGINS
+        isSafeSingleJsonFileInDir(entryName, DIR_JS_PLUGIN_RECORDS) -> AppBackupScope.PLUGINS
+        entryName.startsWith(DIR_JS_PLUGIN_PACKAGES) &&
+            jsPluginPackagePath.matches(entryName.removePrefix(DIR_JS_PLUGIN_PACKAGES)) -> AppBackupScope.PLUGINS
 
         entryName == ENTRY_SHARED_PREFS_KEEPSAKES -> AppBackupScope.PERSONAL
         entryName == ENTRY_KV_KEEPSAKES -> AppBackupScope.PERSONAL
@@ -149,12 +174,15 @@ internal fun formatBackupTimestamp(
     return BACKUP_TIME_FORMATTER.format(Instant.ofEpochMilli(epochMs).atZone(zoneId))
 }
 
-private fun isSafeSingleJsonFileInDir(entryName: String, dirPrefix: String): Boolean {
+private fun isSafeSingleFileInDir(entryName: String, dirPrefix: String): Boolean {
     if (!entryName.startsWith(dirPrefix)) return false
     val fileName = entryName.removePrefix(dirPrefix)
     if (fileName.isBlank() || fileName.contains('/') || fileName.contains('\\')) return false
-    return fileName.endsWith(".json", ignoreCase = true)
+    return true
 }
+
+private fun isSafeSingleJsonFileInDir(entryName: String, dirPrefix: String): Boolean =
+    isSafeSingleFileInDir(entryName, dirPrefix) && entryName.endsWith(".json", ignoreCase = true)
 
 /**
  * 统一应用备份归档引擎：
@@ -167,6 +195,7 @@ internal class AppBackupArchiveEngine(
     private val sharedPrefsDir: File,
     private val appVersion: String,
     private val configDir: File = File(filesDir, "datastore"),
+    private val restoreSettings: (suspend (Preferences) -> Unit)? = null,
 ) {
     constructor(context: PlatformContext) : this(
         filesDir = File(AppPaths.filesDir(context, "")),
@@ -174,6 +203,7 @@ internal class AppBackupArchiveEngine(
         appVersion = CoreFeatureRuntime.versionName,
         configDir = File(AppPaths.configFile(context, "settings_prefs.preferences_pb")).parentFile
             ?: File(AppPaths.filesDir(context, ""), "datastore"),
+        restoreSettings = { preferences -> context.settingsDataStore.updateData { preferences } },
     )
 
     fun createArchive(
@@ -247,50 +277,119 @@ internal class AppBackupArchiveEngine(
         )
     }
 
-    fun restoreArchive(
+    suspend fun restoreArchive(
         zipBytes: ByteArray,
         allowedScopes: Set<AppBackupScope> = AppBackupScope.entries.toSet(),
-    ): AppBackupRestoreReport {
+    ): AppBackupRestoreReport = restoreLock.withLock {
         val activeScopes = allowedScopes.ifEmpty { AppBackupScope.entries.toSet() }
         var manifest: AppBackupManifest? = null
-        var restoredCount = 0
         var skippedCount = 0
         val restoredScopes = linkedSetOf<AppBackupScope>()
-
-        ZipInputStream(ByteArrayInputStream(zipBytes)).use { zip ->
-            var entry = zip.nextEntry
-            while (entry != null) {
-                if (!entry.isDirectory) {
-                    val name = entry.name.trim()
-                    if (name == APP_BACKUP_MANIFEST_ENTRY) {
-                        val raw = readBoundedBytes(zip).toString(Charsets.UTF_8)
-                        manifest = runCatching {
-                            backupManifestJson.decodeFromString(AppBackupManifest.serializer(), raw)
-                        }.getOrNull()
-                    } else {
-                        val scope = classifyBackupEntryScope(name)
-                        val target = if (scope != null && scope in activeScopes) resolveTargetFile(name) else null
-                        if (scope != null && target != null) {
-                            val bytes = readBoundedBytes(zip)
-                            writeFileAtomically(target, bytes)
-                            restoredCount++
-                            restoredScopes += scope
+        val staged = linkedMapOf<String, StagedRestoreFile>()
+        val requiredPluginFiles = mutableSetOf<String>()
+        val replaced = mutableListOf<StagedRestoreFile>()
+        filesDir.mkdirs()
+        val stagingDir = Files.createTempDirectory(filesDir.toPath(), "backup-restore-").toFile()
+        var rollbackFailed = false
+        try {
+            ZipInputStream(ByteArrayInputStream(zipBytes)).use { zip ->
+                var entry = zip.nextEntry
+                while (entry != null) {
+                    if (!entry.isDirectory) {
+                        val name = entry.name.trim()
+                        if (name == APP_BACKUP_MANIFEST_ENTRY) {
+                            val raw = readBoundedBytes(zip).toString(Charsets.UTF_8)
+                            manifest = runCatching {
+                                backupManifestJson.decodeFromString(AppBackupManifest.serializer(), raw)
+                            }.getOrNull()
                         } else {
-                            skippedCount++
+                            val scope = classifyBackupEntryScope(name)
+                            val target = if (scope != null && scope in activeScopes) resolveTargetFile(name) else null
+                            if (scope != null && target != null) {
+                                check(name !in staged) { "备份中存在重复文件：$name" }
+                                val bytes = readBoundedBytes(zip)
+                                requiredPluginFile(name, bytes)?.let(requiredPluginFiles::add)
+                                val pending = File(stagingDir, "${staged.size}.new")
+                                pending.outputStream().use { out ->
+                                    out.write(bytes)
+                                    out.fd.sync()
+                                }
+                                staged[name] = StagedRestoreFile(target, pending, File(stagingDir, "${staged.size}.previous"))
+                                restoredScopes += scope
+                            } else {
+                                skippedCount++
+                            }
                         }
                     }
+                    zip.closeEntry()
+                    entry = zip.nextEntry
                 }
-                zip.closeEntry()
-                entry = zip.nextEntry
             }
+            val expectedEntries = manifest?.entries.orEmpty().filter {
+                classifyBackupEntryScope(it)?.let(activeScopes::contains) == true
+            }
+            check(staged.keys.containsAll(expectedEntries)) { "备份缺少清单中选定的文件" }
+            check(staged.keys.containsAll(requiredPluginFiles)) { "备份中的插件缺少安装文件" }
+            val settingsFile = if (restoreSettings != null) staged[ENTRY_DATASTORE_SETTINGS] else null
+            val settings = settingsFile?.pending?.inputStream()?.use { PreferencesFileSerializer.readFrom(it) }
+            // 整包校验完以后再保存旧文件并提交，以便任一替换失败时回滚。
+            val directFiles = staged.values.filterNot { it === settingsFile }
+            directFiles.forEach { file ->
+                if (file.target.exists()) file.target.copyTo(file.previous)
+            }
+            withContext(NonCancellable) {
+                directFiles.forEach { file ->
+                    Files.createDirectories(checkNotNull(file.target.parentFile).toPath())
+                    replaceRestoreFile(file.pending, file.target)
+                    replaced += file
+                }
+                if (settings != null) checkNotNull(restoreSettings).invoke(settings)
+            }
+        } catch (error: Exception) {
+            replaced.asReversed().forEach { file ->
+                try {
+                    if (file.previous.exists()) replaceRestoreFile(file.previous, file.target)
+                    else Files.deleteIfExists(file.target.toPath())
+                } catch (rollbackError: Exception) {
+                    rollbackFailed = true
+                    error.addSuppressed(rollbackError)
+                }
+            }
+            throw error
+        } finally {
+            if (!rollbackFailed) stagingDir.deleteRecursively()
         }
 
-        return AppBackupRestoreReport(
-            restoredCount = restoredCount,
+        AppBackupRestoreReport(
+            restoredCount = staged.size,
             skippedCount = skippedCount,
             restoredScopes = restoredScopes,
             manifest = manifest,
+            settingsRestored = ENTRY_DATASTORE_SETTINGS in staged,
         )
+    }
+
+    private data class StagedRestoreFile(val target: File, val pending: File, val previous: File)
+
+    private fun requiredPluginFile(name: String, bytes: ByteArray): String? = when {
+        name.startsWith(DIR_BPX_EXTENSIONS) && name.endsWith(".meta.json") -> {
+            val record = backupManifestJson.decodeFromString(InstalledBpxRecord.serializer(), bytes.toString(Charsets.UTF_8))
+            val id = name.removePrefix(DIR_BPX_EXTENSIONS).removeSuffix(".meta.json")
+            check(
+                record.manifest.id.replace(Regex("[^A-Za-z0-9_.-]"), "_") == id &&
+                    record.format in setOf("json", "js") && record.sourceFileName == "$id.bpx.${record.format}"
+            ) { "BPX 插件安装记录无效：$id" }
+            DIR_BPX_EXTENSIONS + record.sourceFileName
+        }
+        name.startsWith(DIR_JS_PLUGIN_RECORDS) -> {
+            val record = backupManifestJson.decodeFromString(InstalledBiliPaiJsPlugin.serializer(), bytes.toString(Charsets.UTF_8))
+            val id = name.removePrefix(DIR_JS_PLUGIN_RECORDS).substringBeforeLast('.')
+            check(record.manifest.id == id && validateBiliPaiJsPluginManifest(record.manifest) == null) {
+                "JS 插件安装记录无效：$id"
+            }
+            "$DIR_JS_PLUGIN_PACKAGES$id/plugin.js"
+        }
+        else -> null
     }
 
     private fun collectSourceEntries(scopes: Set<AppBackupScope>): List<Pair<String, File>> {
@@ -325,6 +424,17 @@ internal class AppBackupArchiveEngine(
             addIfPresent(ENTRY_SHARED_PREFS_JS_LAYOUT_PRESETS, File(sharedPrefsDir, "bilipai_js_layout_presets.xml"))
             addIfPresent(ENTRY_KV_JS_LAYOUT_PRESETS, File(configDir, "bilipai_js_layout_presets.kv.json"))
             addJsonDirectory(DIR_JSON_PLUGINS, File(filesDir, "json_plugins"))
+            File(filesDir, DIR_BPX_EXTENSIONS).listFiles().orEmpty()
+                .filter { classifyBackupEntryScope(DIR_BPX_EXTENSIONS + it.name) == AppBackupScope.PLUGINS }
+                .sortedBy { it.name }
+                .forEach { addIfPresent(DIR_BPX_EXTENSIONS + it.name, it) }
+            addJsonDirectory(DIR_JS_PLUGIN_RECORDS, File(filesDir, DIR_JS_PLUGIN_RECORDS))
+            File(filesDir, DIR_JS_PLUGIN_PACKAGES).listFiles().orEmpty().sortedBy { it.name }.forEach { dir ->
+                val entryName = "$DIR_JS_PLUGIN_PACKAGES${dir.name}/plugin.js"
+                if (classifyBackupEntryScope(entryName) == AppBackupScope.PLUGINS) {
+                    addIfPresent(entryName, File(dir, "plugin.js"))
+                }
+            }
         }
 
         if (AppBackupScope.PERSONAL in scopes) {
@@ -361,6 +471,8 @@ internal class AppBackupArchiveEngine(
                 val fileName = entryName.removePrefix(DIR_JSON_PLUGINS)
                 filesDir to File(filesDir, "json_plugins/$fileName")
             }
+            entryName.startsWith(DIR_BPX_EXTENSIONS) || entryName.startsWith(DIR_JS_PLUGIN_RECORDS) ||
+                entryName.startsWith(DIR_JS_PLUGIN_PACKAGES) -> filesDir to File(filesDir, entryName)
             entryName.startsWith(DIR_SETTINGS_PROFILES) -> {
                 val fileName = entryName.removePrefix(DIR_SETTINGS_PROFILES)
                 filesDir to File(filesDir, "settings-profiles/$fileName")
@@ -395,22 +507,11 @@ internal class AppBackupArchiveEngine(
         return out.toByteArray()
     }
 
-    private fun writeFileAtomically(target: File, bytes: ByteArray) {
-        val parent = target.parentFile ?: error("无效的目标路径")
-        if (!parent.exists()) parent.mkdirs()
-        val temp = File(parent, "${target.name}.restore.tmp")
+    private fun replaceRestoreFile(source: File, target: File) {
         try {
-            temp.outputStream().use { out ->
-                out.write(bytes)
-                out.fd.sync()
-            }
-            if (!temp.renameTo(target)) {
-                target.writeBytes(bytes)
-                temp.delete()
-            }
-        } catch (error: Throwable) {
-            temp.delete()
-            throw error
+            Files.move(source.toPath(), target.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(source.toPath(), target.toPath(), REPLACE_EXISTING)
         }
     }
 }

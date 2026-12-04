@@ -1,7 +1,5 @@
 package com.android.purebilibili.core.util
 
-import android.os.Build
-import android.view.HapticFeedbackConstants
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -42,46 +40,13 @@ actual fun rememberHapticFeedback(
     val config by rememberUpdatedState(LocalAppThemeConfig.current)
     return remember(view, scene) {
         { type: HapticType ->
-            val feedbackConstant = when (type) {
-                HapticType.LIGHT -> {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                        HapticFeedbackConstants.SEGMENT_TICK
-                    } else {
-                        HapticFeedbackConstants.KEYBOARD_TAP
-                    }
-                }
-                HapticType.MEDIUM -> {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        HapticFeedbackConstants.CONFIRM
-                    } else {
-                        HapticFeedbackConstants.KEYBOARD_TAP
-                    }
-                }
-                HapticType.HEAVY -> {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        HapticFeedbackConstants.REJECT
-                    } else {
-                        HapticFeedbackConstants.LONG_PRESS
-                    }
-                }
-                HapticType.GESTURE_STEP -> {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                        HapticFeedbackConstants.SEGMENT_TICK
-                    } else {
-                        HapticFeedbackConstants.CLOCK_TICK
-                    }
-                }
-                HapticType.SELECTION -> {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                        HapticFeedbackConstants.SEGMENT_FREQUENT_TICK
-                    } else {
-                        HapticFeedbackConstants.CLOCK_TICK
-                    }
-                }
-            }
             if (config.hapticFeedbackEnabled && config.hapticSettings.isEnabled(scene)) {
                 AppActionHaptics.dispatch {
-                    view.performHapticFeedback(feedbackConstant)
+                    com.android.purebilibili.core.ui.performRichHapticFeedback(
+                        view = view,
+                        pattern = resolveLegacyHapticPattern(scene, type),
+                        texture = config.hapticTexture,
+                    )
                 }
             } else {
                 AppActionHaptics.suppressCurrentActionFeedback()

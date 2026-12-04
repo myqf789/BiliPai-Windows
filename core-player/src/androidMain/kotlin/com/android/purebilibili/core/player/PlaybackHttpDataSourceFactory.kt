@@ -3,212 +3,267 @@
 package com.android.purebilibili.core.player
 
 import android.content.Context
-import android.net.http.HttpEngine
-import android.os.Build
-import android.os.ext.SdkExtensions
-import androidx.annotation.RequiresExtension
+import android.net.ConnectivityManager
 import androidx.media3.datasource.DataSource
-import androidx.media3.datasource.HttpEngineDataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.HttpDataSource
+import androidx.media3.datasource.TransferListener
+import androidx.media3.datasource.cronet.CronetDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import com.android.purebilibili.core.network.CoreDataLog
 import com.android.purebilibili.core.network.CoreNetworkRuntime
+import com.android.purebilibili.core.network.FORCE_COOKIE_HEADER
+import com.android.purebilibili.core.network.NetworkModule
+import com.android.purebilibili.core.network.PlaybackTransportFailure
+import com.android.purebilibili.core.network.PlaybackTransportInfo
+import com.android.purebilibili.core.network.PlaybackTransportRecovery
+import com.android.purebilibili.core.network.PlaybackTransportRecoveryDiagnostics
+import com.android.purebilibili.core.network.PlaybackTransportRecoveryFailure
+import com.android.purebilibili.core.network.PlaybackTransportTrace
 import com.android.purebilibili.core.network.policy.shouldEnableTrustAllCertificates
-import java.net.Proxy
-import java.net.ProxySelector
-import java.net.URI
+import com.android.purebilibili.core.store.NetworkProxyStore
+import com.android.purebilibili.data.repository.videoPlaybackAccountScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.chromium.net.CronetEngine
+import org.chromium.net.CronetProvider
+import org.chromium.net.NetworkException
+import org.chromium.net.UrlRequest
+import okhttp3.Call
+import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.concurrent.Executor
-import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
-import okhttp3.OkHttpClient
+import javax.net.ssl.SSLException
 
-internal const val HTTP_ENGINE_MIN_SDK_INT = Build.VERSION_CODES.UPSIDE_DOWN_CAKE
-internal const val HTTP_ENGINE_MIN_S_EXTENSION_VERSION = 7
-private const val PLAYBACK_CONNECT_TIMEOUT_MS = 15_000
-private const val PLAYBACK_READ_TIMEOUT_MS = 20_000
-private val PROXY_PROBE_URI: URI = URI.create("https://upos-sz-mirrorcos.bilivideo.com/")
-
-/**
- * 判断是否允许优先启用系统内置 `HttpEngine`（QUIC / HTTP/3）：
- * - 需 Android 14+（S-Extension >= 7）；
- * - 若启用自定义应用代理、存在系统 HTTP 代理（防本机回环代理触发 ECONNREFUSED）
- *   或调试期信任全部证书（抓包场景），自动保留 OkHttp 通道。
- */
-internal fun shouldUsePlatformHttpEngine(
-    sdkInt: Int,
-    sExtensionVersion: Int,
-    customProxyEnabled: Boolean,
-    trustAllCertificates: Boolean,
-    systemHttpProxyActive: Boolean = false,
-): Boolean {
-    if (sdkInt < HTTP_ENGINE_MIN_SDK_INT) return false
-    if (sExtensionVersion < HTTP_ENGINE_MIN_S_EXTENSION_VERSION) return false
-    if (customProxyEnabled || systemHttpProxyActive || trustAllCertificates) return false
-    return true
-}
-
-internal fun splitHttpEngineHeaders(headers: Map<String, String>): Pair<String?, Map<String, String>> {
-    if (headers.isEmpty()) return null to emptyMap()
-    var userAgent: String? = null
-    val remaining = LinkedHashMap<String, String>(headers.size)
-    headers.forEach { (key, value) ->
-        if (key.equals("User-Agent", ignoreCase = true)) {
-            userAgent = value
-        } else {
-            remaining[key] = value
-        }
-    }
-    return userAgent to remaining
-}
-
-private fun hasSystemProxyProperty(): Boolean {
-    val propHost = System.getProperty("http.proxyHost") ?: System.getProperty("https.proxyHost")
-    return !propHost.isNullOrBlank()
-}
-
-private fun probeProxySelectorOffMain(): Boolean {
-    val proxies = runCatching { ProxySelector.getDefault()?.select(PROXY_PROBE_URI).orEmpty() }
-        .getOrDefault(emptyList())
-    return proxies.any { it.type() != Proxy.Type.DIRECT }
-}
-
-/**
- * 为媒体播放构造上游 HTTP `DataSource.Factory`：
- * - Android 14+ 优先走系统内置 `HttpEngine`（支持 HTTP/3 QUIC、0-RTT 与无队头阻塞，零 APK 体积增量）；
- * - `HttpEngine` 构建与 `ProxySelector` 探测严格在后台预热线程执行，调用方（含主线程）绝不阻塞；
- *   若尚未预热完成则本次即时回退 `OkHttpDataSource.Factory` 并异步触发预热，后续播放无缝命中 `HttpEngine`；
- * - 禁用 `HttpEngine` 自带磁盘缓存，避免与 Media3 `SimpleCache` 双重落盘；
- * - 旧系统、无系统主线模块、存在代理或初始化异常时自动回退至 `OkHttpDataSource.Factory`。
- */
 object PlaybackHttpDataSourceFactory {
-    private val engineLock = Any()
+    private const val TAG = "PlaybackHttpDataSource"
+    private val callbackExecutor = Executor { it.run() }
+    private val engine by lazy {
+        NetworkModule.appContext?.let(::createBundledEngine)
+    }
 
-    @Volatile
-    private var sharedHttpEngine: Any? = null
+    private val mutableHttp3Observed = MutableStateFlow(false)
+    val http3Observed = mutableHttp3Observed.asStateFlow()
 
-    @Volatile
-    private var engineInitFailed = false
-
-    @Volatile
-    private var systemProxyDetected = false
-
-    private val warmUpScheduled = AtomicBoolean(false)
-
-    private val threadCounter = AtomicInteger(1)
-    private val sharedExecutor: Executor by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-        Executors.newCachedThreadPool { runnable ->
-            Thread(runnable, "BiliPai-HttpEngine-${threadCounter.getAndIncrement()}").apply {
-                isDaemon = true
+    fun create(headers: Map<String, String>): DataSource.Factory {
+        val useOnlyOkHttp = headers.keys.any(::isPlaybackCredentialHeader) ||
+            shouldEnableTrustAllCertificates(CoreNetworkRuntime.config.debug)
+        val cronetHeaders by lazy { HttpDataSource.RequestProperties().apply { set(headers) } }
+        fun createOkHttpTransport(): PlaybackTransport {
+            val trace = PlaybackTransportTrace(proxy = "DIRECT")
+            val client = NetworkModule.playbackOkHttpClient
+            val factory = OkHttpDataSource.Factory(Call.Factory { request ->
+                client.newCall(request.newBuilder().tag(PlaybackTransportTrace::class.java, trace).build())
+            }).setDefaultRequestProperties(headers)
+            return PlaybackTransport(factory.createDataSource(), details = { trace.snapshot })
+        }
+        return DataSource.Factory {
+            PlaybackTransportDataSource { request ->
+                // 在 Media3 的加载线程判定当前代理并按需初始化网络引擎。
+                val context = NetworkModule.appContext
+                val useCronet = !useOnlyOkHttp && context != null &&
+                    canUsePlaybackHttp3(
+                        scheme = request.uri.scheme,
+                        host = request.uri.host,
+                        method = request.httpMethod,
+                        headerNames = request.httpRequestHeaders.keys,
+                    ) &&
+                    request.uri.userInfo == null &&
+                    !NetworkProxyStore.getSync().enabled &&
+                    context.getSystemService(ConnectivityManager::class.java)?.defaultProxy == null
+                val cronet = if (useCronet) engine else null
+                if (cronet == null) {
+                    createOkHttpTransport()
+                } else {
+                    val source = Http3ReportingDataSource(cronet, cronetHeaders)
+                    PlaybackTransport(source, source::transportInfo, fallback = ::createOkHttpTransport)
+                }
             }
         }
     }
 
-    /**
-     * 在后台线程异步探测系统代理并预热 `HttpEngine`，避免在主线程首次点击视频时触发冷启动建链耗时。
-     */
-    fun warmUpAsync(context: Context?) {
-        val appContext = context?.applicationContext ?: return
-        if (engineInitFailed || sharedHttpEngine != null) return
-        val sExtVersion = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S)
-        } else {
-            0
-        }
-        val trustAll = shouldEnableTrustAllCertificates(CoreNetworkRuntime.config.debug)
-        if (!shouldUsePlatformHttpEngine(
-                sdkInt = Build.VERSION.SDK_INT,
-                sExtensionVersion = sExtVersion,
-                customProxyEnabled = false,
-                trustAllCertificates = trustAll,
-                systemHttpProxyActive = hasSystemProxyProperty(),
-            )
-        ) {
-            return
-        }
-        if (!warmUpScheduled.compareAndSet(false, true)) return
-        sharedExecutor.execute {
-            val proxyActive = hasSystemProxyProperty() || probeProxySelectorOffMain()
-            systemProxyDetected = proxyActive
-            if (!proxyActive &&
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
-                SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S) >= HTTP_ENGINE_MIN_S_EXTENSION_VERSION
+    private class Http3ReportingDataSource(
+        engine: CronetEngine,
+        headers: HttpDataSource.RequestProperties,
+    ) : CronetDataSource(
+        engine,
+        callbackExecutor,
+        UrlRequest.Builder.REQUEST_PRIORITY_MEDIUM,
+        15_000,
+        20_000,
+        true, // Reset the connection timeout on a redirect.
+        false,
+        null,
+        headers,
+        null,
+        false,
+        32 * 1024, // Media3's default read buffer.
+    ) {
+        override fun open(dataSpec: DataSpec): Long {
+            val length = super.open(dataSpec)
+            if (!mutableHttp3Observed.value && responseCode in 200..299 &&
+                isNegotiatedHttp3(getCurrentUrlResponseInfo()?.negotiatedProtocol)
             ) {
-                getOrCreateHttpEngineApi34(appContext)
+                mutableHttp3Observed.value = true
+            }
+            return length
+        }
+
+        fun transportInfo(): PlaybackTransportInfo {
+            val response = getCurrentUrlResponseInfo()
+            return PlaybackTransportInfo(
+                engine = "Cronet",
+                protocol = response?.negotiatedProtocol,
+                host = response?.url?.let { android.net.Uri.parse(it).host },
+                status = response?.httpStatusCode,
+            )
+        }
+    }
+
+    private fun createBundledEngine(context: Context): CronetEngine? {
+        try {
+            val provider = CronetProvider.getAllProviders(context).firstOrNull {
+                it.name == CronetProvider.PROVIDER_NAME_APP_PACKAGED && it.isEnabled
+            } ?: return null
+            return provider.createBuilder()
+                .enableHttp2(true)
+                .enableQuic(true)
+                .enableHttpCache(CronetEngine.Builder.HTTP_CACHE_DISABLED, 0L)
+                .build()
+        } catch (error: IllegalStateException) {
+            CoreDataLog.w(TAG, "Bundled playback transport unavailable", error)
+        } catch (error: UnsatisfiedLinkError) {
+            CoreDataLog.w(TAG, "Bundled playback transport native library unavailable", error)
+        }
+        return null
+    }
+}
+
+internal fun isNegotiatedHttp3(protocol: String?): Boolean =
+    protocol == "h3" || protocol?.startsWith("h3-") == true
+
+internal fun canUsePlaybackHttp3(
+    scheme: String?,
+    host: String?,
+    method: Int,
+    headerNames: Set<String>,
+): Boolean {
+    if (!"https".equals(scheme, ignoreCase = true) || method != DataSpec.HTTP_METHOD_GET) return false
+    val cdnHost = host?.lowercase() ?: return false
+    return (cdnHost == "bilivideo.com" || cdnHost.endsWith(".bilivideo.com") ||
+        cdnHost == "bilivideo.cn" || cdnHost.endsWith(".bilivideo.cn")) &&
+        headerNames.none(::isPlaybackCredentialHeader)
+}
+
+private fun isPlaybackCredentialHeader(name: String): Boolean =
+    name.equals("Cookie", ignoreCase = true) ||
+        name.equals(FORCE_COOKIE_HEADER, ignoreCase = true) ||
+        name.equals("Authorization", ignoreCase = true) ||
+        name.equals("Proxy-Authorization", ignoreCase = true)
+
+internal fun cronetOpenFallbackReason(failure: IOException): String? {
+    val causes = generateSequence<Throwable>(failure) { it.cause }.toList()
+    if (causes.any {
+            it is HttpDataSource.InvalidResponseCodeException ||
+                (it is InterruptedIOException && it !is SocketTimeoutException) ||
+                it is InterruptedException || it is java.util.concurrent.CancellationException
+        }
+    ) return null
+    return when {
+        causes.any { it is UnknownHostException } -> "DNS"
+        causes.any { it is SSLException } -> "TLS"
+        causes.any { it is SocketTimeoutException } -> "timeout"
+        causes.any { it is ConnectException || it is NoRouteToHostException || it is NetworkException } -> "connect"
+        else -> null
+    }
+}
+
+private class PlaybackTransport(
+    val source: DataSource,
+    val details: () -> PlaybackTransportInfo,
+    val fallback: (() -> PlaybackTransport)? = null,
+)
+
+private class PlaybackTransportDataSource(
+    private val createUpstream: (DataSpec) -> PlaybackTransport,
+) : DataSource {
+    private val listeners = LinkedHashSet<TransferListener>()
+    private var upstream: PlaybackTransport? = null
+
+    override fun addTransferListener(transferListener: TransferListener) {
+        if (listeners.add(transferListener)) upstream?.source?.addTransferListener(transferListener)
+    }
+
+    override fun open(dataSpec: DataSpec): Long {
+        val transport = createUpstream(dataSpec)
+        val account = transport.fallback?.let { videoPlaybackAccountScope() }
+        try {
+            return openTransport(transport, dataSpec)
+        } catch (failure: IOException) {
+            val fallbackFactory = transport.fallback ?: throw failure
+            val reason = cronetOpenFallbackReason(failure) ?: throw failure
+            if (account == null || account != videoPlaybackAccountScope() ||
+                Thread.currentThread().isInterrupted || transport.details().status != null
+            ) throw failure
+            try {
+                close()
+            } catch (closeFailure: IOException) {
+                failure.addSuppressed(closeFailure)
+                throw failure
+            }
+            if (Thread.currentThread().isInterrupted || account != videoPlaybackAccountScope()) throw failure
+            val fallback = fallbackFactory()
+            fun record(result: PlaybackTransportRecovery) {
+                if (account != videoPlaybackAccountScope() || Thread.currentThread().isInterrupted) return
+                PlaybackTransportRecoveryDiagnostics.record(
+                    dataSpec.uri.toString(), account, result,
+                )
+            }
+            return try {
+                openTransport(fallback, dataSpec).also {
+                    record(PlaybackTransportRecovery(reason, succeeded = true, transport = fallback.details()))
+                }
+            } catch (fallbackFailure: IOException) {
+                val result = PlaybackTransportRecovery(reason, succeeded = false, transport = fallback.details())
+                fallbackFailure.addSuppressed(failure)
+                fallbackFailure.addSuppressed(PlaybackTransportRecoveryFailure(result))
+                if (fallbackFailure !is InterruptedIOException || fallbackFailure is SocketTimeoutException) {
+                    record(result)
+                }
+                throw fallbackFailure
             }
         }
     }
 
-    fun create(
-        context: Context?,
-        fallbackClient: OkHttpClient,
-        headers: Map<String, String> = emptyMap(),
-        customProxyEnabled: Boolean = false,
-    ): DataSource.Factory {
-        val appContext = context?.applicationContext
-        val sExtVersion = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S)
-        } else {
-            0
-        }
-        val trustAll = shouldEnableTrustAllCertificates(CoreNetworkRuntime.config.debug)
-        val systemProxyActive = hasSystemProxyProperty() || systemProxyDetected
-        if (appContext != null &&
-            !engineInitFailed &&
-            shouldUsePlatformHttpEngine(
-                sdkInt = Build.VERSION.SDK_INT,
-                sExtensionVersion = sExtVersion,
-                customProxyEnabled = customProxyEnabled,
-                trustAllCertificates = trustAll,
-                systemHttpProxyActive = systemProxyActive,
-            ) &&
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
-            SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S) >= HTTP_ENGINE_MIN_S_EXTENSION_VERSION
-        ) {
-            createHttpEngineFactoryIfReadyApi34(headers)?.let { return it }
-            warmUpAsync(appContext)
-        }
-        return OkHttpDataSource.Factory(fallbackClient).apply {
-            if (headers.isNotEmpty()) setDefaultRequestProperties(headers)
-        }
+    private fun openTransport(transport: PlaybackTransport, dataSpec: DataSpec): Long {
+        listeners.forEach(transport.source::addTransferListener)
+        upstream = transport
+        return withTransportDetails(transport) { transport.source.open(dataSpec) }
     }
 
-    @RequiresExtension(extension = Build.VERSION_CODES.S, version = HTTP_ENGINE_MIN_S_EXTENSION_VERSION)
-    private fun createHttpEngineFactoryIfReadyApi34(
-        headers: Map<String, String>,
-    ): DataSource.Factory? {
-        val engine = sharedHttpEngine as? HttpEngine ?: return null
-        val (userAgent, requestHeaders) = splitHttpEngineHeaders(headers)
-        return HttpEngineDataSource.Factory(engine, sharedExecutor)
-            .setConnectionTimeoutMs(PLAYBACK_CONNECT_TIMEOUT_MS)
-            .setReadTimeoutMs(PLAYBACK_READ_TIMEOUT_MS)
-            .setResetTimeoutOnRedirects(true)
-            .apply {
-                if (!userAgent.isNullOrBlank()) setUserAgent(userAgent)
-                if (requestHeaders.isNotEmpty()) setDefaultRequestProperties(requestHeaders)
-            }
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        val transport = checkNotNull(upstream)
+        return withTransportDetails(transport) { transport.source.read(buffer, offset, length) }
     }
 
-    @RequiresExtension(extension = Build.VERSION_CODES.S, version = HTTP_ENGINE_MIN_S_EXTENSION_VERSION)
-    private fun getOrCreateHttpEngineApi34(appContext: Context): HttpEngine? {
-        (sharedHttpEngine as? HttpEngine)?.let { return it }
-        if (engineInitFailed) return null
-        synchronized(engineLock) {
-            (sharedHttpEngine as? HttpEngine)?.let { return it }
-            if (engineInitFailed) return null
-            val created = try {
-                HttpEngine.Builder(appContext)
-                    .setEnableHttp2(true)
-                    .setEnableQuic(true)
-                    .setEnableBrotli(true)
-                    .setEnableHttpCache(HttpEngine.Builder.HTTP_CACHE_DISABLED, 0L)
-                    .build()
-            } catch (_: Throwable) {
-                engineInitFailed = true
-                null
-            }
-            if (created != null) {
-                sharedHttpEngine = created
-            }
-            return created
-        }
+    private inline fun <T> withTransportDetails(transport: PlaybackTransport, read: () -> T): T = try {
+        read()
+    } catch (failure: IOException) {
+        failure.addSuppressed(PlaybackTransportFailure(transport.details()))
+        throw failure
+    }
+
+    override fun getUri() = upstream?.source?.uri
+
+    override fun getResponseHeaders() = upstream?.source?.responseHeaders.orEmpty()
+
+    override fun close() {
+        val source = upstream
+        upstream = null
+        source?.source?.close()
     }
 }

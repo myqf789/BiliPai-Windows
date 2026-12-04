@@ -10,7 +10,6 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.source.ConcatenatingMediaSource
@@ -198,7 +197,8 @@ abstract class BasePlayerViewModel : ViewModel() {
         seekToMs: Long = 0L,
         resetPlayer: Boolean = true,
         referer: String = "https://www.bilibili.com",
-        dashManifest: String? = null
+        dashManifest: String? = null,
+        playWhenReady: Boolean = true
     ) {
         val player = exoPlayer
         if (player == null) {
@@ -226,12 +226,12 @@ abstract class BasePlayerViewModel : ViewModel() {
         
         //  [修复] 使用 resetPosition=false 减少切换时的闪烁
         player.setMediaSource(finalSource, /* resetPosition = */ resetPlayer)
+        player.playWhenReady = playWhenReady
         player.prepare()
         if (seekToMs > 0) {
             player.seekTo(seekToMs)
         }
-        player.playWhenReady = true
-        Logger.d(TAG, "✅ playDashVideo: Player prepared and started, playWhenReady=true")
+        Logger.d(TAG, "✅ playDashVideo: Player prepared, playWhenReady=$playWhenReady")
     }
 
     /**
@@ -252,8 +252,6 @@ abstract class BasePlayerViewModel : ViewModel() {
             "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
         )
         val upstreamFactory = PlaybackHttpDataSourceFactory.create(
-            context = context,
-            fallbackClient = NetworkModule.playbackOkHttpClient,
             headers = headers,
         )
         val cachedFactory = PlaybackMediaCache.buildCachedDataSourceFactory(context, upstreamFactory)
@@ -288,7 +286,8 @@ abstract class BasePlayerViewModel : ViewModel() {
         segmentUrls: List<String>,
         seekToMs: Long = 0L,
         resetPlayer: Boolean = true,
-        referer: String = "https://www.bilibili.com"
+        referer: String = "https://www.bilibili.com",
+        playWhenReady: Boolean = true
     ) {
         val player = exoPlayer ?: return
         val cleanUrls = segmentUrls.filter { it.isNotBlank() }
@@ -300,7 +299,8 @@ abstract class BasePlayerViewModel : ViewModel() {
                 audioUrl = null,
                 seekToMs = seekToMs,
                 resetPlayer = resetPlayer,
-                referer = referer
+                referer = referer,
+                playWhenReady = playWhenReady
             )
             return
         }
@@ -314,11 +314,11 @@ abstract class BasePlayerViewModel : ViewModel() {
         }
 
         player.setMediaSource(concatenated, resetPlayer)
+        player.playWhenReady = playWhenReady
         player.prepare()
         if (seekToMs > 0) {
             player.seekTo(seekToMs)
         }
-        player.playWhenReady = true
         Logger.d(TAG, "✅ playSegmentedVideo: segmentCount=${cleanUrls.size}, seekTo=${seekToMs}ms")
     }
 
@@ -329,8 +329,6 @@ abstract class BasePlayerViewModel : ViewModel() {
             "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
         )
         val upstreamFactory = PlaybackHttpDataSourceFactory.create(
-            context = NetworkModule.appContext,
-            fallbackClient = NetworkModule.playbackOkHttpClient,
             headers = headers,
         )
         val dataSourceFactory: DataSource.Factory = NetworkModule.appContext?.let { context ->

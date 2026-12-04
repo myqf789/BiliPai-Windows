@@ -54,6 +54,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuOpen
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CollectionsBookmark
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.History
@@ -63,6 +64,7 @@ import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.WatchLater
 import androidx.compose.material.icons.outlined.CollectionsBookmark
@@ -125,6 +127,7 @@ import androidx.compose.ui.graphics.shadow.Shadow as ComposeShadow
 import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -271,6 +274,20 @@ enum class BottomNavItem(
         R.string.bottom_nav_favorite_desc,
         listOf("收藏夹"),
         ScreenRoutes.Favorite.route
+    ),
+    FAVORITE_SUBSCRIBED(
+        "合集订阅",
+        R.string.bottom_nav_favorite_subscribed,
+        R.string.bottom_nav_favorite_subscribed_desc,
+        listOf("订阅合集", "订阅收藏夹"),
+        ScreenRoutes.FavoriteSubscribed.route
+    ),
+    SUBSCRIPTIONS(
+        "订阅",
+        R.string.bottom_nav_subscriptions,
+        R.string.bottom_nav_subscriptions_desc,
+        listOf("订阅源", "RSS"),
+        ScreenRoutes.Subscriptions.route
     ),
     LIVE(
         "直播",
@@ -1716,7 +1733,7 @@ internal fun resolveBottomBarIndicatorLayerTransform(
 @Composable
 internal fun rememberBottomBarIndicatorDragScaleProgress(
     isDragging: Boolean
-): Float {
+): androidx.compose.runtime.State<Float> {
     val progress = remember { Animatable(0f) }
     LaunchedEffect(isDragging) {
         progress.animateTo(
@@ -1728,7 +1745,7 @@ internal fun rememberBottomBarIndicatorDragScaleProgress(
             )
         )
     }
-    return progress.value
+    return progress.asState()
 }
 
 /**
@@ -1743,7 +1760,7 @@ internal fun rememberBottomBarIndicatorDragScaleProgress(
 internal fun rememberBottomBarIndicatorLayerScaleTransform(
     active: Boolean,
     target: Float = BOTTOM_BAR_INDICATOR_DRAG_SCALE_TARGET
-): BottomBarIndicatorLayerTransform {
+): androidx.compose.runtime.State<BottomBarIndicatorLayerTransform> {
     val scaleX = remember { Animatable(1f) }
     val scaleY = remember { Animatable(1f) }
     LaunchedEffect(active, target) {
@@ -1751,7 +1768,9 @@ internal fun rememberBottomBarIndicatorLayerScaleTransform(
         launch { scaleX.animateTo(resolvedTarget, com.android.purebilibili.core.ui.animation.LiquidIndicatorMotion.scaleXSpec()) }
         launch { scaleY.animateTo(resolvedTarget, com.android.purebilibili.core.ui.animation.LiquidIndicatorMotion.scaleYSpec()) }
     }
-    return BottomBarIndicatorLayerTransform(scaleX = scaleX.value, scaleY = scaleY.value)
+    return remember(scaleX, scaleY) {
+        derivedStateOf { BottomBarIndicatorLayerTransform(scaleX = scaleX.value, scaleY = scaleY.value) }
+    }
 }
 
 internal fun resolveBottomBarVisualIndicatorPosition(
@@ -2212,6 +2231,10 @@ fun FrostedBottomBar(
     isTopLevelDestination: Boolean = true,
     isSearchSelected: Boolean = false,
     animateNowPlayingPresence: Boolean = true,
+    phoneDockPlacement: com.android.purebilibili.core.store.navigation.PhoneDockPlacement =
+        com.android.purebilibili.core.store.navigation.PhoneDockPlacement.Horizontal,
+    dockInteractive: Boolean = true,
+    hasIndependentSideDockPlayback: Boolean = false,
 ) {
     val foldPosture = com.android.purebilibili.core.util.LocalAppWindowAdaptiveInfo.current.posture
     val forceBottomNavigation = foldPosture == com.android.purebilibili.core.util.AppFoldPosture.Tabletop
@@ -2254,9 +2277,54 @@ fun FrostedBottomBar(
         }
     }
     ProvideBottomBarSkinMotion(uiSkinDecoration) {
+        val renderVerticalDock: @Composable (SharedFloatingBottomBarIconStyle, Boolean) -> Unit =
+            { iconStyle, sharedLiquidGlassEnabled ->
+                VerticalPhoneDock(
+                    placement = phoneDockPlacement,
+                    currentItem = currentItem,
+                    onItemClick = resolvedItemClick,
+                    onSearchClick = onSearchClick,
+                    onSearchKeywordSubmit = onSearchKeywordSubmit,
+                    visibleItems = visibleItems,
+                    itemLabels = itemLabels,
+                    itemColorIndices = itemColorIndices,
+                    dynamicUnreadCount = dynamicUnreadCount,
+                    homeSettings = homeSettings,
+                    labelMode = labelMode,
+                    iconStyle = iconStyle,
+                    sharedLiquidGlassEnabled = sharedLiquidGlassEnabled,
+                    uiSkinDecoration = uiSkinDecoration,
+                    isSearchSelected = isSearchSelected,
+                    interactive = dockInteractive,
+                    isTopLevelDestination = isTopLevelDestination,
+                    nowPlayingContent = nowPlayingContent,
+                    hasIndependentPlayback = hasIndependentSideDockPlayback,
+                    animateNowPlayingPresence = animateNowPlayingPresence,
+                    collapseLinkedDock = collapseLinkedDock,
+                    linkedDockPhase = linkedDockPhase,
+                    onLinkedDockPhaseChange = onLinkedDockPhaseChange,
+                    indicatorPositionProvider = indicatorPositionProvider,
+                    isPagerScrollInProgressProvider = isPagerScrollInProgressProvider ?: { false },
+                    isPagerDraggingProvider = isPagerDraggingProvider,
+                    pagerTargetPositionProvider = pagerTargetPositionProvider,
+                    isPagerNavigatingProvider = isPagerNavigatingProvider,
+                    motionTier = motionTier,
+                    forceLowBlurBudget = forceLowBlurBudget,
+                    backdrop = miuixBackdrop,
+                    hazeState = hazeState,
+                    modifier = modifier,
+                )
+            }
         AppBottomNavigationHost(
             androidNativeLiquidGlassEnabled = homeSettings.bottomDockGlassEnabled,
             materialContent = { policy ->
+                if (phoneDockPlacement != com.android.purebilibili.core.store.navigation.PhoneDockPlacement.Horizontal) {
+                    renderVerticalDock(
+                        SharedFloatingBottomBarIconStyle.MATERIAL,
+                        policy.liquidGlassEnabled,
+                    )
+                    return@AppBottomNavigationHost
+                }
                 MaterialBottomBar(
                     currentItem = currentItem,
                     nowPlayingContent = nowPlayingContent,
@@ -2295,6 +2363,13 @@ fun FrostedBottomBar(
                 )
             },
             platformContent = { policy ->
+                if (phoneDockPlacement != com.android.purebilibili.core.store.navigation.PhoneDockPlacement.Horizontal) {
+                    renderVerticalDock(
+                        SharedFloatingBottomBarIconStyle.MIUIX,
+                        policy.liquidGlassEnabled,
+                    )
+                    return@AppBottomNavigationHost
+                }
                 MiuixBottomBar(
                     currentItem = currentItem,
                     nowPlayingContent = nowPlayingContent,
@@ -3645,7 +3720,10 @@ internal fun IllustratedSkinBottomBar(
                                 text = label,
                                 color = contentColor,
                                 style = appTextStyleWithLineHeightStyle(DockLabelLineHeightStyle),
-                                fontSize = resolveBottomBarSkinDockLabelFontSize(LocalDensity.current.fontScale),
+                                fontSize = resolveBottomBarSkinDockLabelFontSize(
+                                    fontScale = LocalDensity.current.fontScale,
+                                    typography = MaterialTheme.typography,
+                                ),
                                 lineHeight = resolveBottomBarSkinDockLabelLineHeight(LocalDensity.current.fontScale),
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                 maxLines = 1,
@@ -3804,6 +3882,54 @@ private fun RowScope.MiuixDockedBottomBarItem(
             )
         }
     }
+}
+
+internal data class FloatingBottomBarSelectionColors(
+    val selectedContent: Color,
+    val unselectedContent: Color,
+    val indicatorSurface: Color?,
+    val nativeMiuixNavigation: Boolean,
+    val themedMiuixSelection: Boolean,
+)
+
+@Composable
+internal fun rememberFloatingBottomBarSelectionColors(
+    glassEnabled: Boolean,
+    iconStyle: SharedFloatingBottomBarIconStyle,
+    hasSkinDecoration: Boolean = false,
+): FloatingBottomBarSelectionColors {
+    val nativeNavigationColors = com.android.purebilibili.core.ui.AppInteractionColors.nativeNavigation(
+        com.android.purebilibili.core.ui.AppNavigationColorRole.BAR,
+    )
+    val useNativeMiuixNavigation = com.android.purebilibili.core.ui.isMiuixNonGlassEnabled() && !hasSkinDecoration
+    val themedMiuixSelection = LocalAppUiStyle.current == AppUiStyle.MIUIX &&
+        !glassEnabled && !hasSkinDecoration
+    val themedMd3Selection = LocalAppUiStyle.current == AppUiStyle.MATERIAL3 &&
+        !glassEnabled && !hasSkinDecoration
+    val nativeSelectionColors = AppInteractionColors.rememberMaterialNavigationSelection()
+    val baseSelectedColor = when {
+        useNativeMiuixNavigation -> nativeNavigationColors?.selectedContent
+            ?: top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onSurfaceContainer
+        themedMd3Selection -> nativeSelectionColors.contentColor
+        else -> AppContentColors.selectionAccent(glassEnabled)
+    }
+    val baseUnselectedColor = if (!glassEnabled && !themedMiuixSelection && iconStyle == SharedFloatingBottomBarIconStyle.MATERIAL) {
+        AppContentColors.secondaryText()
+    } else {
+        AppContentColors.primaryText()
+    }
+    val indicatorSurface = when {
+        themedMiuixSelection -> AppInteractionColors.miuixNavigationBarIndicatorColor()
+        themedMd3Selection -> nativeSelectionColors.backgroundColor
+        else -> null
+    }
+    return FloatingBottomBarSelectionColors(
+        selectedContent = baseSelectedColor,
+        unselectedContent = baseUnselectedColor,
+        indicatorSurface = indicatorSurface,
+        nativeMiuixNavigation = useNativeMiuixNavigation,
+        themedMiuixSelection = themedMiuixSelection,
+    )
 }
 
 @Composable
@@ -4069,26 +4195,15 @@ private fun BiliPaiFloatingBottomBarChrome(
         else -> visibleItems.indexOf(currentItem).coerceAtLeast(0)
     }
     val isValidSelection = (isSearchSelected && hasInlineSearch) || (currentItem in visibleItems)
-    val nativeNavigationColors = com.android.purebilibili.core.ui.AppInteractionColors.nativeNavigation(
-        com.android.purebilibili.core.ui.AppNavigationColorRole.BAR,
+    val selection = rememberFloatingBottomBarSelectionColors(
+        glassEnabled = effectiveGlassEnabled,
+        iconStyle = iconStyle,
+        hasSkinDecoration = uiSkinDecoration != null,
     )
-    val useNativeMiuixNavigation = com.android.purebilibili.core.ui.isMiuixNonGlassEnabled() && uiSkinDecoration == null
-    val themedMiuixSelection = LocalAppUiStyle.current == AppUiStyle.MIUIX &&
-        !effectiveGlassEnabled && uiSkinDecoration == null
-    val themedMd3Selection = LocalAppUiStyle.current == AppUiStyle.MATERIAL3 &&
-        !effectiveGlassEnabled && uiSkinDecoration == null
-    val nativeSelectionColors = AppInteractionColors.rememberMaterialNavigationSelection()
-    val baseSelectedColor = when {
-        useNativeMiuixNavigation -> nativeNavigationColors?.selectedContent
-            ?: top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onSurfaceContainer
-        themedMd3Selection -> nativeSelectionColors.contentColor
-        else -> AppContentColors.selectionAccent(effectiveGlassEnabled)
-    }
-    val baseUnselectedColor = if (!effectiveGlassEnabled && !themedMiuixSelection && iconStyle == SharedFloatingBottomBarIconStyle.MATERIAL) {
-        AppContentColors.secondaryText()
-    } else {
-        AppContentColors.primaryText()
-    }
+    val useNativeMiuixNavigation = selection.nativeMiuixNavigation
+    val themedMiuixSelection = selection.themedMiuixSelection
+    val baseSelectedColor = selection.selectedContent
+    val baseUnselectedColor = selection.unselectedContent
     val sampledFloatingTailLum by com.android.purebilibili.core.plugin.skin.rememberSkinRegionLuminance(
         filePath = uiSkinDecoration?.bottomTrimImagePath,
         topFraction = 0.35f,
@@ -4209,9 +4324,7 @@ private fun BiliPaiFloatingBottomBarChrome(
         } else {
             OpticalContrastPalette.Highlight.copy(alpha = 0.34f)
         }
-        themedMiuixSelection -> AppInteractionColors.miuixNavigationBarIndicatorColor()
-        themedMd3Selection -> nativeSelectionColors.backgroundColor
-        else -> null
+        else -> selection.indicatorSurface
     }
     val floatingColors = FloatingBottomBarColors(
         containerColor = floatingContainerColor,
@@ -4800,10 +4913,12 @@ private fun ColumnScope.FloatingBottomBarTabVisual(
                 showIcon = showIcon,
                 showText = showText,
                 fontScale = LocalDensity.current.fontScale,
+                typography = MaterialTheme.typography,
             ),
             lineHeight = resolveFloatingDockLabelLineHeight(
                 showIcon = showIcon,
                 fontScale = LocalDensity.current.fontScale,
+                typography = MaterialTheme.typography,
             ),
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
@@ -4833,6 +4948,37 @@ private fun ColumnScope.FloatingBottomBarTabVisual(
         )
     }
 }
+
+@Composable
+internal fun ColumnScope.SharedBottomBarTabVisual(
+    item: BottomNavItem?,
+    label: String,
+    selected: Boolean,
+    showIcon: Boolean,
+    showText: Boolean,
+    iconStyle: SharedFloatingBottomBarIconStyle,
+    skinIconPath: String?,
+    dynamicUnreadCount: Int,
+    labelScrimColor: Color,
+    labelScrimAlpha: Float,
+    hasSkinArtwork: Boolean,
+    reminderBadgeText: String?,
+    customIcon: ImageVector? = null,
+) = FloatingBottomBarTabVisual(
+    item = item,
+    label = label,
+    selected = selected,
+    showIcon = showIcon,
+    showText = showText,
+    iconStyle = iconStyle,
+    skinIconPath = skinIconPath,
+    dynamicUnreadCount = dynamicUnreadCount,
+    labelScrimColor = labelScrimColor,
+    labelScrimAlpha = labelScrimAlpha,
+    hasSkinArtwork = hasSkinArtwork,
+    reminderBadgeText = reminderBadgeText,
+    customIcon = customIcon,
+)
 
 @Composable
 internal fun BoxScope.BiliPaiMiuixBottomBarIndicatorLayer(
@@ -5014,8 +5160,7 @@ internal fun BoxScope.BiliPaiMiuixBottomBarIndicatorLayer(
                     floatingDockIndicatorOptics(
                         backdrop = indicatorBackdrop,
                         shape = shellShape,
-                        width = indicatorWidth,
-                        height = indicatorHeight,
+                        thickness = if (swapMotionAxes) indicatorWidth else indicatorHeight,
                         shellExtent = if (swapMotionAxes) {
                             (opticalShellExtentDp ?: (indicatorWidth.value * 64f / 56f)).dp
                         } else (indicatorHeight.value * 64f / 56f).dp,
@@ -5509,10 +5654,12 @@ private fun RowScope.AndroidNativeBottomBarItem(
                     color = contentColor,
                     style = appTextStyleWithLineHeightStyle(DockLabelLineHeightStyle),
                     fontSize = resolveBottomBarSkinDockLabelFontSize(
-                        fontScale = LocalDensity.current.fontScale
+                        fontScale = LocalDensity.current.fontScale,
+                        typography = MaterialTheme.typography,
                     ),
                     lineHeight = resolveBottomBarSkinDockLabelLineHeight(
-                        fontScale = LocalDensity.current.fontScale
+                        fontScale = LocalDensity.current.fontScale,
+                        typography = MaterialTheme.typography,
                     ),
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center,
@@ -5621,6 +5768,7 @@ private fun RowScope.AndroidNativeBottomBarItem(
     }
 }
 
+@Composable
 internal fun resolveMaterialBottomBarIcon(
     item: BottomNavItem,
     selected: Boolean
@@ -5632,6 +5780,8 @@ internal fun resolveMaterialBottomBarIcon(
     BottomNavItem.LISTEN_VIDEO -> if (selected) Icons.Filled.LibraryMusic else Icons.Outlined.LibraryMusic
     BottomNavItem.PROFILE -> if (selected) Icons.Filled.Person else Icons.Outlined.Person
     BottomNavItem.FAVORITE -> if (selected) Icons.Filled.CollectionsBookmark else Icons.Outlined.CollectionsBookmark
+    BottomNavItem.FAVORITE_SUBSCRIBED -> if (selected) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder
+    BottomNavItem.SUBSCRIPTIONS -> ImageVector.vectorResource(R.drawable.ms_rss_feed_24)
     BottomNavItem.LIVE -> if (selected) BottomBarLiveIconFilled else BottomBarLiveIconOutlined
     BottomNavItem.WATCHLATER -> if (selected) Icons.Filled.WatchLater else Icons.Outlined.WatchLater
     BottomNavItem.SETTINGS -> if (selected) Icons.Filled.Settings else Icons.Outlined.Settings
@@ -5738,7 +5888,7 @@ private fun BottomBarBlendedMaterialIcon(
 }
 
 @Composable
-private fun BottomBarReminderBadgeAnchor(
+internal fun BottomBarReminderBadgeAnchor(
     item: BottomNavItem?,
     unreadCount: Int = 0,
     modifier: Modifier = Modifier,

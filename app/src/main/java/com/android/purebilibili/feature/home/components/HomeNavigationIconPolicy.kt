@@ -15,11 +15,11 @@ import top.yukonga.miuix.kmp.icon.extended.Home
 import top.yukonga.miuix.kmp.icon.extended.Music
 import top.yukonga.miuix.kmp.icon.extended.Notes
 import top.yukonga.miuix.kmp.icon.extended.Play
-import top.yukonga.miuix.kmp.icon.extended.Recent
 import top.yukonga.miuix.kmp.icon.extended.Recording
 import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.icon.extended.Stopwatch
 import top.yukonga.miuix.kmp.icon.extended.Store
+import top.yukonga.miuix.kmp.icon.extended.Tasks
 import top.yukonga.miuix.kmp.icon.extended.Theme
 import top.yukonga.miuix.kmp.icon.extended.TopDownloads
 
@@ -31,6 +31,7 @@ private enum class HomeNavigationIconRole {
     LISTEN_VIDEO,
     PROFILE,
     FAVORITE,
+    FAVORITE_SUBSCRIBED,
     LIVE,
     WATCH_LATER,
     SETTINGS,
@@ -57,6 +58,7 @@ private fun resolveHomeNavigationIconRole(tabId: String): HomeNavigationIconRole
     "LISTEN_VIDEO" -> HomeNavigationIconRole.LISTEN_VIDEO
     "PROFILE" -> HomeNavigationIconRole.PROFILE
     "FAVORITE" -> HomeNavigationIconRole.FAVORITE
+    "FAVORITE_SUBSCRIBED" -> HomeNavigationIconRole.FAVORITE_SUBSCRIBED
     "LIVE" -> HomeNavigationIconRole.LIVE
     "WATCHLATER", "WATCH_LATER" -> HomeNavigationIconRole.WATCH_LATER
     "SETTINGS" -> HomeNavigationIconRole.SETTINGS
@@ -100,6 +102,7 @@ private fun resolveMiuixNavigationFilledResource(role: HomeNavigationIconRole): 
     HomeNavigationIconRole.LISTEN_VIDEO -> R.drawable.bp_nav_music_filled_24
     HomeNavigationIconRole.PROFILE -> R.drawable.ic_home_nav_profile_filled
     HomeNavigationIconRole.FAVORITE -> R.drawable.bp_nav_favorite_filled_24
+    HomeNavigationIconRole.FAVORITE_SUBSCRIBED -> R.drawable.ph_bookmarks_24
     HomeNavigationIconRole.LIVE -> R.drawable.ic_home_nav_live_filled
     HomeNavigationIconRole.WATCH_LATER -> R.drawable.ms_watch_later_fill_24
     HomeNavigationIconRole.SETTINGS -> null
@@ -114,10 +117,11 @@ private fun resolveMiuixNavigationFilledResource(role: HomeNavigationIconRole): 
 }
 
 /**
- * 底栏与侧栏固定使用同一个 Miuix 字形，选中态由颜色、胶囊和标签字重表达。
+ * 底栏与侧栏的选中态和未选中态共用字形，由颜色、胶囊和标签字重表达选中状态。
  * 顶部分区仍沿用 [resolveMiuixPreferredHomeNavigationIcon] 的共享映射。
  */
 @Suppress("UNUSED_PARAMETER")
+@Composable
 internal fun resolveMiuixBottomNavigationIcon(
     item: BottomNavItem,
     selected: Boolean,
@@ -125,10 +129,12 @@ internal fun resolveMiuixBottomNavigationIcon(
     BottomNavItem.HOME -> MiuixIcons.Regular.Home
     BottomNavItem.DYNAMIC -> MiuixIcons.Regular.Community
     BottomNavItem.STORY -> MiuixIcons.Regular.Play
-    BottomNavItem.HISTORY -> MiuixIcons.Regular.Recent
+    BottomNavItem.HISTORY -> ImageVector.vectorResource(R.drawable.bp_nav_history_outline_24)
     BottomNavItem.LISTEN_VIDEO -> MiuixIcons.Regular.Music
     BottomNavItem.PROFILE -> MiuixIcons.Regular.ContactsCircle
     BottomNavItem.FAVORITE -> MiuixIcons.Regular.Favorites
+    BottomNavItem.FAVORITE_SUBSCRIBED -> MiuixIcons.Regular.Tasks
+    BottomNavItem.SUBSCRIPTIONS -> MiuixIcons.Regular.Notes
     BottomNavItem.LIVE -> MiuixIcons.Regular.Recording
     BottomNavItem.WATCHLATER -> MiuixIcons.Regular.Stopwatch
     BottomNavItem.SETTINGS -> MiuixIcons.Regular.Settings
@@ -152,6 +158,7 @@ private fun resolveMiuixHomeNavigationIcon(
         HomeNavigationIconRole.LISTEN_VIDEO -> MiuixIcons.Light.Music
         HomeNavigationIconRole.PROFILE -> MiuixIcons.Light.ContactsCircle
         HomeNavigationIconRole.FAVORITE -> MiuixIcons.Light.Favorites
+        HomeNavigationIconRole.FAVORITE_SUBSCRIBED -> MiuixIcons.Light.Tasks
         HomeNavigationIconRole.LIVE -> MiuixIcons.Light.Recording
         HomeNavigationIconRole.WATCH_LATER -> MiuixIcons.Light.Stopwatch
         HomeNavigationIconRole.SETTINGS -> if (selected) MiuixIcons.Demibold.Settings else MiuixIcons.Light.Settings

@@ -5,6 +5,8 @@ import com.android.purebilibili.core.platform.PlatformContext
 import kotlinx.coroutines.flow.*
 import kotlin.concurrent.Volatile
 
+private const val DEFAULT_HIDE_AI_REPLIES = true
+
 enum class ContentFilterScope { VIDEO, COMMENT, DANMAKU, DYNAMIC }
 enum class ContentVideoSurface { RECOMMEND, POPULAR, RANK, SEARCH, RELATED, OTHER }
 
@@ -35,9 +37,10 @@ data class ContentFilterSnapshot(
     val legacyDanmakuKeywords: List<String> = emptyList(),
     val danmakuFilteringEnabled: Boolean = false,
     val videoPolicy: ContentVideoKeywordPolicy = ContentVideoKeywordPolicy(),
-    val hideAiReplies: Boolean = false,
+    val hideAiReplies: Boolean = DEFAULT_HIDE_AI_REPLIES,
     val filterRepeatedReplies: Boolean = false,
     val aiReplyAllowedMids: Set<Long> = emptySet(),
+    val aiReplyConfirmedMids: Set<Long> = emptySet(),
 ) {
     private val titleRegex by lazy { compileContentTitlePattern(videoTitlePattern) }
     private val sharedKeywordMatcher by lazy { ContentKeywordMatcher.compile(keywords) }
@@ -92,6 +95,7 @@ object ContentFilterRules {
     private val repeatedReplies = booleanPreferencesKey("content.filter_repeated_replies")
     private val hideAiReplies = booleanPreferencesKey("content.hide_ai_replies")
     private val aiReplyAllowedMids = stringSetPreferencesKey("content.ai_reply_allowed_mids")
+    private val aiReplyConfirmedMids = stringSetPreferencesKey("content.ai_reply_confirmed_mids")
     private val goods = booleanPreferencesKey(ContentDisplaySettings.BLOCK_GOODS_REPLY)
     private val videoPattern = stringPreferencesKey("content.video_title_pattern")
     private val adWords = stringPreferencesKey("content.ad_video_keywords")
@@ -118,9 +122,10 @@ object ContentFilterRules {
             scopes = prefs[scopeKey]?.map { ContentFilterScope.valueOf(it) }?.toSet()
                 ?: setOf(ContentFilterScope.COMMENT),
             blockGoodsReplies = prefs[goods] ?: false,
-            hideAiReplies = prefs[hideAiReplies] ?: false,
+            hideAiReplies = prefs[hideAiReplies] ?: DEFAULT_HIDE_AI_REPLIES,
             filterRepeatedReplies = prefs[repeatedReplies] ?: false,
             aiReplyAllowedMids = prefs[aiReplyAllowedMids].orEmpty().mapNotNull(String::toLongOrNull).toSet(),
+            aiReplyConfirmedMids = prefs[aiReplyConfirmedMids].orEmpty().mapNotNull(String::toLongOrNull).toSet(),
             videoTitlePattern = prefs[videoPattern].orEmpty(),
             adVideoKeywords = parseCommentKeywords(prefs[adWords].orEmpty()),
             legacyDanmakuKeywords = parseCommentKeywords(prefs[danmakuWords].orEmpty()),
@@ -175,6 +180,32 @@ object ContentFilterRules {
         store(context).edit {
             it[hideAiReplies] = hide
             it[aiReplyAllowedMids] = allowedMids.map(Long::toString).toSet()
+        }
+    }
+
+    suspend fun setAiReplyFilterEnabled(context: PlatformContext, enabled: Boolean) {
+        store(context).edit { it[hideAiReplies] = enabled }
+    }
+
+    suspend fun updateAiReplyAllowlist(context: PlatformContext, addedMids: Set<Long>, removedMids: Set<Long> = emptySet()) {
+        store(context).edit { prefs ->
+            val added = addedMids.map(Long::toString).toSet()
+            prefs[aiReplyAllowedMids] = prefs[aiReplyAllowedMids].orEmpty() -
+                removedMids.map(Long::toString).toSet() + added
+            prefs[aiReplyConfirmedMids] = prefs[aiReplyConfirmedMids].orEmpty() - added
+        }
+    }
+
+    suspend fun setAiReplyAuthorConfirmed(context: PlatformContext, mid: Long, confirmed: Boolean) {
+        val uid = mid.toString()
+        store(context).edit { prefs ->
+            val current = prefs[aiReplyConfirmedMids].orEmpty()
+            if (confirmed) {
+                prefs[aiReplyConfirmedMids] = current + uid
+                prefs[aiReplyAllowedMids] = prefs[aiReplyAllowedMids].orEmpty() - uid
+            } else {
+                prefs[aiReplyConfirmedMids] = current - uid
+            }
         }
     }
 

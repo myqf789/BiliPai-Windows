@@ -35,13 +35,25 @@ internal class AppPolicyHapticFeedback(
     val delegate: HapticFeedback,
     private val configProvider: () -> AppThemeConfig,
     private val scene: AppHapticScene = AppHapticScene.CONTROLS,
+    private val richHapticDispatcher: ((AppRichHapticPattern, AppHapticTexture) -> Unit)? = null,
 ) : HapticFeedback {
-    fun forScene(scene: AppHapticScene): HapticFeedback = AppPolicyHapticFeedback(delegate, configProvider, scene)
+    fun forScene(scene: AppHapticScene): HapticFeedback =
+        AppPolicyHapticFeedback(delegate, configProvider, scene, richHapticDispatcher)
 
     override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
         val config = configProvider()
         if (config.hapticFeedbackEnabled && config.hapticSettings.isEnabled(scene)) {
-            AppActionHaptics.dispatch { delegate.performHapticFeedback(hapticFeedbackType) }
+            AppActionHaptics.dispatch {
+                val dispatcher = richHapticDispatcher
+                if (dispatcher != null) {
+                    dispatcher(
+                        resolveSceneRichHapticPattern(scene, hapticFeedbackType),
+                        config.hapticTexture,
+                    )
+                } else {
+                    delegate.performHapticFeedback(hapticFeedbackType)
+                }
+            }
         } else {
             AppActionHaptics.suppressCurrentActionFeedback()
         }
@@ -52,11 +64,12 @@ internal class AppPolicyHapticFeedback(
 @Composable
 fun rememberAppHapticFeedback(scene: AppHapticScene): HapticFeedback {
     val current = LocalHapticFeedback.current
+    val dispatcher = rememberPlatformRichHapticDispatcher()
     val config = LocalAppThemeConfig.current
     val latestConfig = rememberUpdatedState(config)
-    return remember(current, scene) {
+    return remember(current, scene, dispatcher) {
         if (current is AppPolicyHapticFeedback) current.forScene(scene)
-        else AppPolicyHapticFeedback(current, { latestConfig.value }, scene)
+        else AppPolicyHapticFeedback(current, { latestConfig.value }, scene, dispatcher)
     }
 }
 

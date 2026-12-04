@@ -15,6 +15,9 @@ object PlaybackErrorCode {
     const val DECODER_INIT_FAILED = 4001
     const val DECODER_QUERY_FAILED = 4002
     const val DECODING_FAILED = 4003
+    const val DECODING_FORMAT_EXCEEDS_CAPABILITIES = 4004
+    const val DECODING_FORMAT_UNSUPPORTED = 4005
+    const val DECODING_RESOURCES_RECLAIMED = 4006
     const val AUDIO_TRACK_INIT_FAILED = 5001
     const val AUDIO_TRACK_WRITE_FAILED = 5002
 }
@@ -110,10 +113,21 @@ fun isNetworkPlaybackError(errorKind: PlaybackErrorKind): Boolean {
     return errorKind == PlaybackErrorKind.NETWORK
 }
 
+fun isDecoderErrorCode(errorCode: Int): Boolean {
+    return errorCode == PlaybackErrorCode.DECODER_INIT_FAILED ||
+        errorCode == PlaybackErrorCode.DECODER_QUERY_FAILED ||
+        errorCode == PlaybackErrorCode.DECODING_FAILED ||
+        errorCode == PlaybackErrorCode.DECODING_FORMAT_EXCEEDS_CAPABILITIES ||
+        errorCode == PlaybackErrorCode.DECODING_FORMAT_UNSUPPORTED ||
+        errorCode == PlaybackErrorCode.DECODING_RESOURCES_RECLAIMED
+}
+
 fun isDecoderLikeFailure(
     errorMessage: String?,
-    causeClassName: String?
+    causeClassName: String?,
+    errorCode: Int = 0,
 ): Boolean {
+    if (isDecoderErrorCode(errorCode)) return true
     val message = errorMessage.orEmpty().lowercase()
     val cause = causeClassName.orEmpty().lowercase()
     return message.contains("decoder") ||

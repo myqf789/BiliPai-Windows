@@ -58,7 +58,7 @@ object DesktopBackNavigationPolicy {
         isOnHomeTab: Boolean,
     ): AppSystemBackAction = when {
         stackSize > 1 -> AppSystemBackAction.NAVIGATE_UP
-        !isOnHomeTab -> AppSystemBackAction.RETURN_TO_HOME_TAB
+        !isOnHomeTab -> AppSystemBackAction.RETURN_TO_ROOT_TAB
         else -> AppSystemBackAction.FINISH_ACTIVITY
     }
 }

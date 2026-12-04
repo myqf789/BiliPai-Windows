@@ -19,6 +19,10 @@ actual data class PlatformPath(
     val svgPathData: String = "",
 )
 
+actual data class PlatformPicture(
+    val svgDocument: String = "",
+)
+
 actual data class PlatformRectF(
     val left: Float = 0f,
     val top: Float = 0f,

@@ -27,6 +27,7 @@ actual object MessageNotificationSettingsStore {
             notifySystemNotices = kv.getBoolean("system_notice", true),
             notifyDynamicUpdates = kv.getBoolean("dynamic", true),
             notifyLiveAlerts = kv.getBoolean("live", true),
+            foregroundToastEnabled = kv.getBoolean("foreground_toast", true),
         )
     }
 
@@ -48,4 +49,5 @@ actual object MessageNotificationSettingsStore {
     actual suspend fun setSystemNoticesEnabled(context: PlatformContext, enabled: Boolean) = update(context) { putBoolean("system_notice", enabled) }
     actual suspend fun setDynamicUpdatesEnabled(context: PlatformContext, enabled: Boolean) = update(context) { putBoolean("dynamic", enabled) }
     actual suspend fun setLiveAlertsEnabled(context: PlatformContext, enabled: Boolean) = update(context) { putBoolean("live", enabled) }
+    actual suspend fun setForegroundToastEnabled(context: PlatformContext, enabled: Boolean) = update(context) { putBoolean("foreground_toast", enabled) }
 }

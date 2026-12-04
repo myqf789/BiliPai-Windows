@@ -86,7 +86,7 @@ object CdnSpeedTest {
     private val report = MutableStateFlow<Report?>(null)
     private val measurement = Mutex()
 
-    private fun currentNetworkKey(context: PlatformContext): String? {
+    internal fun currentNetworkKey(context: PlatformContext): String? {
         val lan = LocalNetworkDiscovery.selectPrimaryLanIpv4(context)
         if (!lan.isNullOrBlank()) return lan
         return LocalNetworkDiscovery.listIpv4Interfaces(context).firstOrNull()?.ipv4Address
@@ -130,7 +130,9 @@ object CdnSpeedTest {
             null
         }
         val sample = data?.dash?.video?.firstOrNull { track ->
-            (listOf(track.baseUrl) + track.backupUrl.orEmpty()).any(::isHostPortableCdnUrl)
+            (listOf(track.baseUrl) + track.backupUrl.orEmpty()).any {
+                isHostPortableCdnUrl(it) || isAkamaiCdnUrl(it)
+            }
         }
         if (sample == null) {
             send(CdnSpeedTestUpdate.Failed("无法获取测速视频流"))
@@ -144,7 +146,13 @@ object CdnSpeedTest {
             .sortedByDescending { it.host != null }
             .mapNotNull { preference ->
                 val url = applyPlaybackCdnPreference(candidates, preference).firstOrNull()?.videoUrl
-                    ?.takeIf { !isRiskyCdnUrl(it) && (preference.host == null || preference.host == hostFromCdnUrl(it)) }
+                    ?.takeUnless(::isRiskyCdnUrl)
+                    ?.takeIf {
+                        when (preference) {
+                            PlaybackCdnPreference.AKAMAI -> isAkamaiCdnUrl(it)
+                            else -> preference.host == null || preference.host == hostFromCdnUrl(it)
+                        }
+                    }
                     ?: return@mapNotNull null
                 preference to url
             }
@@ -153,9 +161,7 @@ object CdnSpeedTest {
             send(CdnSpeedTestUpdate.Failed("测速视频没有可用线路"))
             return
         }
-        val client = NetworkModule.playbackOkHttpClient.newBuilder()
-            .cache(null)
-            .followRedirects(false)
+        val client = cdnRangeOkHttpClient.newBuilder()
             .retryOnConnectionFailure(false)
             .callTimeout(4, TimeUnit.SECONDS)
             .build()

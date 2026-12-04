@@ -10,10 +10,6 @@ actual fun localNetworkRuntimePermissions(
 ): Array<String> = when (resolveLocalNetworkPermissionRequirement(sdkInt)) {
     LocalNetworkPermissionRequirement.LOCAL_NETWORK -> arrayOf(Manifest.permission.ACCESS_LOCAL_NETWORK)
     LocalNetworkPermissionRequirement.NEARBY_WIFI_DEVICES -> arrayOf(Manifest.permission.NEARBY_WIFI_DEVICES)
-    LocalNetworkPermissionRequirement.LOCATION -> arrayOf(
-        Manifest.permission.ACCESS_FINE_LOCATION,
-        Manifest.permission.ACCESS_COARSE_LOCATION,
-    )
     LocalNetworkPermissionRequirement.NONE -> emptyArray()
 }
 

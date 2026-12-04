@@ -1,5 +1,6 @@
 package com.android.purebilibili.feature.download
 
+import com.android.purebilibili.data.model.response.ViewPoint
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -104,6 +105,51 @@ class DownloadPersistencePolicyTest {
                 baseTask.copy(localDanmakuSegmentPaths = listOf("/tmp/seg.pb"))
             )
         )
+        assertTrue(
+            shouldPersistDownloadTaskUpdate(
+                baseTask,
+                baseTask.copy(
+                    options = DownloadOptions(includeDanmaku = true, includeSubtitle = false)
+                )
+            )
+        )
+        assertTrue(
+            shouldPersistDownloadTaskUpdate(
+                baseTask,
+                baseTask.copy(
+                    localSubtitleManifestPath = "/tmp/sub_manifest.json",
+                    localSubtitlePaths = listOf("/tmp/sub_1.json")
+                )
+            )
+        )
+        assertTrue(
+            shouldPersistDownloadTaskUpdate(
+                baseTask,
+                baseTask.copy(exportedSubtitleUris = listOf("content://sub.srt"))
+            )
+        )
+        assertTrue(
+            shouldPersistDownloadTaskUpdate(
+                baseTask,
+                baseTask.copy(queuePriority = 42L)
+            )
+        )
+    }
+
+    @Test
+    fun completedDownloadsPersistChaptersAndDistinguishMissingFromEmptyMetadata() {
+        val oldTask = Json.decodeFromString<DownloadTask>(
+            Json.encodeToString(baseTask.copy(status = DownloadStatus.COMPLETED)),
+        )
+        assertNull(oldTask.viewPoints)
+
+        val downloadedChapters = listOf(ViewPoint(content = "第二章", from = 30, to = 60))
+        for (chapters in listOf(downloadedChapters, emptyList())) {
+            val updatedTask = oldTask.copy(viewPoints = chapters)
+            assertTrue(shouldPersistDownloadTaskUpdate(oldTask, updatedTask))
+            val restoredTask = Json.decodeFromString<DownloadTask>(Json.encodeToString(updatedTask))
+            assertEquals(chapters, normalizeRestoredDownloadTask(restoredTask).viewPoints)
+        }
     }
 
     private val baseTask = DownloadTask(

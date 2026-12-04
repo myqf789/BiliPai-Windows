@@ -8,7 +8,6 @@ internal enum class LocalNetworkPermissionRequirement {
     NONE,
     LOCAL_NETWORK,
     NEARBY_WIFI_DEVICES,
-    LOCATION
 }
 
 internal fun resolveLocalNetworkPermissionRequirement(
@@ -16,7 +15,6 @@ internal fun resolveLocalNetworkPermissionRequirement(
 ): LocalNetworkPermissionRequirement = when {
     sdkInt >= 37 -> LocalNetworkPermissionRequirement.LOCAL_NETWORK
     sdkInt >= 33 -> LocalNetworkPermissionRequirement.NEARBY_WIFI_DEVICES
-    sdkInt >= 31 -> LocalNetworkPermissionRequirement.LOCATION
     else -> LocalNetworkPermissionRequirement.NONE
 }
 

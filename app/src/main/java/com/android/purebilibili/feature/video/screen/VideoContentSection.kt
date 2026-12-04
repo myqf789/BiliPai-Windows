@@ -1647,7 +1647,8 @@ private fun VideoIntroTab(
                     onVideoClick = { video ->
                         val navOptions = buildVideoNavigationOptions(
                             targetCid = video.cid,
-                            coverUrl = video.pic
+                            coverUrl = video.pic,
+                            fromRecommendation = true,
                         )
                         onRelatedVideoClick(video.bvid, navOptions)
                     },
@@ -2525,7 +2526,7 @@ internal fun VideoContentTabBar(
                 compactMiuixWhenTwoOptions = false,
                 height = liquidChromeSpec.segmentedControlHeightDp.dp,
                 indicatorHeight = liquidChromeSpec.segmentedControlIndicatorHeightDp.dp,
-                labelFontSize = com.android.purebilibili.core.ui.appTabLabelFontSize(),
+                labelFontSize = com.android.purebilibili.core.ui.appPrimaryTabLabelFontSize(),
                 dragSelectionEnabled = true,
                 tapPressRefractionEnabled = true,
                 miuixBackdrop = miuixBackdrop,

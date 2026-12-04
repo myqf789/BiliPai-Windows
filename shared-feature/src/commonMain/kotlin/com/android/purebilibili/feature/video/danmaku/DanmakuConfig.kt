@@ -12,22 +12,41 @@ import com.android.purebilibili.danmaku.engine.DanmakuRenderConfig
  */
 class DanmakuConfig {
     var isEnabled = true
-    var opacity = 0.85f
-    var fontScale = 1.0f
-    var fontWeight = 5
-    var speedFactor = 1.0f
-    var scrollDurationSeconds = 7.0f
-    var displayAreaRatio = 0.5f
-    var lineHeight = 1.6f
+    // 透明度 (0.0 - 1.0)
+    var opacity = DANMAKU_DEFAULT_OPACITY
+
+    // 字体缩放 (0.5 - 2.0)
+    var fontScale = DANMAKU_DEFAULT_FONT_SCALE
+
+    // 字重（1-9；Android 9+ 映射到 100-900，旧系统降级为 normal/bold）
+    var fontWeight = DANMAKU_DEFAULT_FONT_WEIGHT
+
+    // 滚动速度因子 (数值越大弹幕越慢)
+    var speedFactor = DANMAKU_DEFAULT_SPEED
+
+    // 明确的滚动时长（秒）
+    var scrollDurationSeconds = DANMAKU_DEFAULT_SCROLL_DURATION_SECONDS
+
+    // 显示区域比例 (0.125 至 1.0，每档增加 0.125)
+    var displayAreaRatio = DANMAKU_DEFAULT_DISPLAY_AREA
+
+    // 行高倍率
+    var lineHeight = DANMAKU_DEFAULT_LINE_HEIGHT
+
+    // 描边设置
     var strokeEnabled = true
-    var strokeWidth = 1.5f
-    var staticDurationSeconds = 4.0f
+    var strokeWidth = DANMAKU_DEFAULT_STROKE_WIDTH
+
+    // 静态弹幕停留时长（秒）
+    var staticDurationSeconds = DANMAKU_DEFAULT_STATIC_DURATION_SECONDS
+
+    // 固定速度模式：视口越宽，滚动时长越长，保持像素速度稳定
     var scrollFixedVelocity = false
     var staticDanmakuToScroll = false
     var massiveMode = false
     var mergeDuplicates = true
-    var duplicateMergeWindowMs = 15_000
-    var duplicateMergeCountThreshold = 2
+    var duplicateMergeWindowMs = DANMAKU_DEFAULT_DUPLICATE_MERGE_WINDOW_MS
+    var duplicateMergeCountThreshold = DANMAKU_DEFAULT_DUPLICATE_MERGE_COUNT_THRESHOLD
     var duplicateSuppressThreshold = 0
     var allowScroll = true
     var allowTop = true

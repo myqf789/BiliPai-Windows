@@ -30,7 +30,9 @@ import com.android.purebilibili.core.theme.AppUiStyle
 import com.android.purebilibili.core.theme.LocalAppUiStyle
 import com.android.purebilibili.core.ui.LocalAppThemeConfig
 import com.android.purebilibili.core.ui.AppContentColors
+import com.android.purebilibili.core.ui.components.AppIcon
 import com.android.purebilibili.core.ui.components.AppListItem
+import com.android.purebilibili.core.ui.components.AppSurface
 import com.android.purebilibili.core.ui.components.AppText
 import com.android.purebilibili.core.ui.isMiuixNonGlassEnabled
 import com.android.purebilibili.core.ui.rememberAppQualityIcon
@@ -64,6 +66,7 @@ internal fun PlayerNativeSettingsHost(
     isFullscreen: Boolean = false,
     playerBounds: androidx.compose.ui.unit.IntRect? = null,
     title: String = "更多操作",
+    allowUserDismiss: () -> Boolean = { true },
     content: @Composable () -> Unit,
 ) {
     val uiStyle = LocalAppUiStyle.current
@@ -107,6 +110,7 @@ internal fun PlayerNativeSettingsHost(
             interactiveContent = true,
             showScrollbar = false,
             useAvailableHeight = true,
+            allowUserDismiss = allowUserDismiss,
         ) {
             PlayerNativeMenuTheme(uiStyle) {
                 CompositionLocalProvider(LocalPlayerGlassSettingsSurface provides true) {
@@ -117,7 +121,10 @@ internal fun PlayerNativeSettingsHost(
     // 播放器提供避让宿主时，横屏更多操作与选集共用侧面板；其他入口保留原有弹窗。
     if (sidePanel) {
         PlayerNativeMenuTheme(uiStyle) {
-            PlayerDetailPanel(title, isFullscreen, playerBounds, onDismiss) { requestDismiss ->
+            PlayerDetailPanel(
+                title, isFullscreen, playerBounds, onDismiss,
+                allowUserDismiss = allowUserDismiss,
+            ) { requestDismiss ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -125,7 +132,7 @@ internal fun PlayerNativeSettingsHost(
                         .padding(horizontal = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(title, fontSize = 16.sp)
+                    Text(title, style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.weight(1f))
                     PanelAction(Icons.Outlined.Close, "关闭", requestDismiss)
                 }
@@ -135,8 +142,8 @@ internal fun PlayerNativeSettingsHost(
         return
     }
     PlayerNativeMenuTheme(uiStyle) {
-        DanmakuSettingsPanelHost(false, policy, onDismiss, uiStyle = uiStyle) {
-            Surface(
+        DanmakuSettingsPanelHost(false, policy, onDismiss, uiStyle = uiStyle, allowUserDismiss = allowUserDismiss) {
+            AppSurface(
                 modifier = Modifier
                     .padding(12.dp)
                     .padding(bottom = bottomPaddingDp.dp)
@@ -231,9 +238,9 @@ internal fun PlayerSettingsRow(
         leading()
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+            Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
             if (!subtitle.isNullOrBlank()) Text(
-                subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         trailing?.invoke()
@@ -300,7 +307,7 @@ internal fun PlayerSettingsPopupRow(
         ) {
             options.forEachIndexed { index, label ->
                 com.android.purebilibili.core.ui.components.AppDropdownMenuItem(
-                    text = { Text(label, fontSize = 14.sp) },
+                    text = { Text(label, style = MaterialTheme.typography.bodyMedium) },
                     enabled = enabled && enabledOptions.getOrElse(index) { true },
                     onClick = {
                         expanded = false
@@ -325,7 +332,7 @@ internal fun PlayerSettingsSelectionRow(
     val rowModifier = Modifier
         .fillMaxWidth()
         .appActionClickable(enabled = enabled) { if (!selected || allowSelectedClick) onClick() }
-    if (isMiuixNonGlassEnabled()) {
+    if (LocalAppUiStyle.current == AppUiStyle.MIUIX) {
         AppListItem(
             modifier = rowModifier,
             headlineContent = {
@@ -333,14 +340,14 @@ internal fun PlayerSettingsSelectionRow(
             },
             supportingContent = subtitle?.let { summary -> { AppText(summary) } },
             trailingContent = if (selected) ({
-                Icon(Icons.Outlined.Done, null, tint = AppContentColors.accent())
+                AppIcon(Icons.Outlined.Done, null, tint = AppContentColors.accent())
             }) else null,
         )
         return
     }
     ListItem(
-        headlineContent = { Text(title, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.38f)) },
-        supportingContent = if (subtitle != null) ({ Text(subtitle, fontSize = 12.sp) }) else null,
+        headlineContent = { Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.38f)) },
+        supportingContent = if (subtitle != null) ({ Text(subtitle, style = MaterialTheme.typography.bodySmall) }) else null,
         trailingContent = { if (selected) Icon(Icons.Outlined.Done, null, tint = MaterialTheme.colorScheme.primary) },
         modifier = rowModifier,
         // 玻璃容器接管时透出父容器；其他场景保留原生列表底色。
@@ -369,7 +376,7 @@ internal fun PlayerSettingsToggleRow(
         Text(
             text = title,
             modifier = Modifier.weight(1f),
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
         AppSwitch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)

@@ -290,6 +290,21 @@ fun MessageNotificationSettingsScreen(
                     )
                 }
                 AppPreferenceDivider()
+                SettingsItemAnchor("notification.foreground_toast_enabled") {
+                    SettingSwitchItem(
+                        icon = rememberSettingsSemanticIcon(SettingsIconRole.MESSAGE_NOTIFICATION),
+                        title = com.android.purebilibili.feature.settings.settingItemTitle("notification.foreground_toast_enabled"),
+                        subtitle = "应用在前台收到新消息时弹出底部提示",
+                        checked = settings.foregroundToastEnabled,
+                        onCheckedChange = { enabled ->
+                            scope.launch {
+                                MessageNotificationSettingsStore.setForegroundToastEnabled(context, enabled)
+                            }
+                        },
+                        iconTint = AppContentColors.secondaryText(),
+                    )
+                }
+                AppPreferenceDivider()
                 SettingsItemAnchor("notification.mode") {
                     AppSingleChoicePreference(
                         icon = rememberSettingsSemanticIcon(SettingsIconRole.NOTIFICATION_DELIVERY_MODE),

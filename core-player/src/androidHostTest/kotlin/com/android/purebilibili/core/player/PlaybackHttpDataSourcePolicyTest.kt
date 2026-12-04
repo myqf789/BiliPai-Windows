@@ -1,91 +1,66 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.android.purebilibili.core.player
 
+import androidx.media3.datasource.DataSpec
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.ConnectException
+import java.net.ProtocolException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import javax.net.ssl.SSLHandshakeException
 
 class PlaybackHttpDataSourcePolicyTest {
+    @Test
+    fun `wrapped connection failures qualify but interruption and protocol errors do not`() {
+        assertEquals("DNS", cronetOpenFallbackReason(IOException(UnknownHostException())))
+        assertEquals("TLS", cronetOpenFallbackReason(IOException(SSLHandshakeException("handshake failed"))))
+        assertEquals("timeout", cronetOpenFallbackReason(IOException(SocketTimeoutException())))
+        assertEquals("connect", cronetOpenFallbackReason(IOException(ConnectException())))
+        assertNull(cronetOpenFallbackReason(IOException(InterruptedIOException().apply {
+            initCause(ConnectException())
+        })))
+        assertNull(cronetOpenFallbackReason(IOException(ProtocolException())))
+    }
 
     @Test
-    fun `enables platform HttpEngine on Android 14 plus with S extension 7 and direct network`() {
+    fun `only a negotiated HTTP3 protocol qualifies for the playback notice`() {
+        assertTrue(isNegotiatedHttp3("h3"))
+        assertTrue(isNegotiatedHttp3("h3-29"))
+        assertFalse(isNegotiatedHttp3("h2"))
+        assertFalse(isNegotiatedHttp3("http/1.1"))
+        assertFalse(isNegotiatedHttp3("quic/1+spdy/3"))
+        assertFalse(isNegotiatedHttp3(""))
+        assertFalse(isNegotiatedHttp3(null))
+    }
+
+    @Test
+    fun `only secure CDN media GETs use the bundled transport`() {
         assertTrue(
-            shouldUsePlatformHttpEngine(
-                sdkInt = HTTP_ENGINE_MIN_SDK_INT,
-                sExtensionVersion = HTTP_ENGINE_MIN_S_EXTENSION_VERSION,
-                customProxyEnabled = false,
-                trustAllCertificates = false,
-                systemHttpProxyActive = false,
-            )
-        )
-    }
-
-    @Test
-    fun `falls back to OkHttp on older SDK, missing extension, proxy, or trust-all debug mode`() {
-        assertFalse(
-            shouldUsePlatformHttpEngine(
-                sdkInt = HTTP_ENGINE_MIN_SDK_INT - 1,
-                sExtensionVersion = HTTP_ENGINE_MIN_S_EXTENSION_VERSION,
-                customProxyEnabled = false,
-                trustAllCertificates = false,
-            )
-        )
-        assertFalse(
-            shouldUsePlatformHttpEngine(
-                sdkInt = HTTP_ENGINE_MIN_SDK_INT,
-                sExtensionVersion = HTTP_ENGINE_MIN_S_EXTENSION_VERSION - 1,
-                customProxyEnabled = false,
-                trustAllCertificates = false,
-            )
-        )
-        assertFalse(
-            shouldUsePlatformHttpEngine(
-                sdkInt = HTTP_ENGINE_MIN_SDK_INT,
-                sExtensionVersion = HTTP_ENGINE_MIN_S_EXTENSION_VERSION,
-                customProxyEnabled = true,
-                trustAllCertificates = false,
-            )
-        )
-        assertFalse(
-            shouldUsePlatformHttpEngine(
-                sdkInt = HTTP_ENGINE_MIN_SDK_INT,
-                sExtensionVersion = HTTP_ENGINE_MIN_S_EXTENSION_VERSION,
-                customProxyEnabled = false,
-                trustAllCertificates = false,
-                systemHttpProxyActive = true,
-            )
-        )
-        assertFalse(
-            shouldUsePlatformHttpEngine(
-                sdkInt = HTTP_ENGINE_MIN_SDK_INT,
-                sExtensionVersion = HTTP_ENGINE_MIN_S_EXTENSION_VERSION,
-                customProxyEnabled = false,
-                trustAllCertificates = true,
-            )
-        )
-    }
-
-    @Test
-    fun `extracts User-Agent case-insensitively while preserving remaining request headers`() {
-        val (ua, remaining) = splitHttpEngineHeaders(
-            mapOf(
-                "user-agent" to "BiliPai-Test/1.0",
-                "Referer" to "https://www.bilibili.com",
-                "Origin" to "https://www.bilibili.com",
-            )
-        )
-        assertEquals("BiliPai-Test/1.0", ua)
-        assertEquals(
-            mapOf(
-                "Referer" to "https://www.bilibili.com",
-                "Origin" to "https://www.bilibili.com",
+            canUsePlaybackHttp3(
+                "https", "media.bilivideo.com", DataSpec.HTTP_METHOD_GET, setOf("Range", "Referer"),
             ),
-            remaining,
         )
+        assertTrue(canUsePlaybackHttp3("https", "media.bilivideo.cn", DataSpec.HTTP_METHOD_GET, emptySet()))
+        assertFalse(canUsePlaybackHttp3("https", "bilivideo.com.example.org", DataSpec.HTTP_METHOD_GET, emptySet()))
+        assertFalse(canUsePlaybackHttp3("https", "api.bilibili.com", DataSpec.HTTP_METHOD_GET, emptySet()))
+        assertFalse(canUsePlaybackHttp3("http", "media.bilivideo.com", DataSpec.HTTP_METHOD_GET, emptySet()))
+        assertFalse(canUsePlaybackHttp3("https", "media.bilivideo.com", DataSpec.HTTP_METHOD_POST, emptySet()))
+    }
 
-        val (emptyUa, emptyRemaining) = splitHttpEngineHeaders(emptyMap())
-        assertNull(emptyUa)
-        assertTrue(emptyRemaining.isEmpty())
+    @Test
+    fun `credential headers keep requests on the existing OkHttp path`() {
+        for (name in listOf("cookie", "Authorization", "Proxy-Authorization", "x-bilipai-force-cookie")) {
+            assertFalse(
+                canUsePlaybackHttp3("https", "media.bilivideo.com", DataSpec.HTTP_METHOD_GET, setOf(name)),
+                name,
+            )
+        }
     }
 }

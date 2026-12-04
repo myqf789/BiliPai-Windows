@@ -5,12 +5,14 @@ import com.android.purebilibili.feature.settings.readPlatformTargetBytes
 import com.android.purebilibili.feature.settings.writePlatformTargetBytes
 import com.android.purebilibili.core.network.NetworkModule
 import com.android.purebilibili.core.network.buildAppDns
+import com.android.purebilibili.core.store.SettingsManager
 import com.android.purebilibili.feature.settings.backup.AppBackupArchiveEngine
 import com.android.purebilibili.feature.settings.backup.AppBackupArchiveInspection
 import com.android.purebilibili.feature.settings.backup.AppBackupRestoreReport
 import com.android.purebilibili.feature.settings.backup.AppBackupScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import okhttp3.Credentials
 import okhttp3.MediaType.Companion.toMediaType
@@ -87,7 +89,7 @@ class WebDavBackupService(private val context: PlatformContext) {
         scopes: Set<AppBackupScope> = AppBackupScope.entries.toSet(),
     ): Result<AppBackupRestoreReport> = withContext(Dispatchers.IO) {
         runCatchingCancelable {
-            val report = archiveEngine.restoreArchive(session.zipBytes, allowedScopes = scopes)
+            val report = restoreArchiveAndApplySettings(session.zipBytes, scopes)
             if (report.restoredCount <= 0) {
                 throw IOException("未匹配到所选范围内的可恢复文件")
             }
@@ -229,7 +231,7 @@ class WebDavBackupService(private val context: PlatformContext) {
         }
     }
 
-    private fun restoreEntryInternal(
+    private suspend fun restoreEntryInternal(
         config: WebDavBackupConfig,
         authHeader: String,
         entry: WebDavBackupEntry,
@@ -249,9 +251,20 @@ class WebDavBackupService(private val context: PlatformContext) {
             response.body.bytes()
         }
 
-        val report = archiveEngine.restoreArchive(zipBytes, allowedScopes = scopes)
+        val report = restoreArchiveAndApplySettings(zipBytes, scopes)
         if (report.restoredCount <= 0) {
             throw IOException("备份文件无可恢复内容")
+        }
+        return report
+    }
+
+    private suspend fun restoreArchiveAndApplySettings(
+        zipBytes: ByteArray,
+        scopes: Set<AppBackupScope>,
+    ): AppBackupRestoreReport {
+        val report = archiveEngine.restoreArchive(zipBytes, allowedScopes = scopes)
+        if (report.settingsRestored) {
+            withContext(NonCancellable) { SettingsManager.reconcileRestoredSettings(context) }
         }
         return report
     }

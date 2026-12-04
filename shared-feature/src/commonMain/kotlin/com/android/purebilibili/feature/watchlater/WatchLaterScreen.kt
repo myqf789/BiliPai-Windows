@@ -140,6 +140,12 @@ import com.android.purebilibili.data.repository.FavoriteRepository
 import com.android.purebilibili.data.repository.WatchLaterRepository
 import com.android.purebilibili.feature.list.resolveCommonListRenderKeys
 import com.android.purebilibili.feature.list.resolveHistoryFilterTabChromeSpec
+import com.android.purebilibili.feature.download.BatchDownloadReportDialog
+import com.android.purebilibili.feature.download.FeedBatchDownloadModalHost
+import com.android.purebilibili.feature.download.FeedBatchDownloadReport
+import com.android.purebilibili.feature.download.FeedDownloadVideo
+import com.android.purebilibili.feature.download.summarizeBatchDownloadQueueResult
+import com.android.purebilibili.feature.download.supportsBatchVideoDownload
 import com.android.purebilibili.feature.personal.PersonalMediaCardFrame
 import com.android.purebilibili.feature.personal.PersonalMediaCardSkeleton
 import com.android.purebilibili.feature.home.components.cards.HorizontalVideoStatRow
@@ -631,11 +637,7 @@ class WatchLaterViewModel : ViewModel() {
                         totalCount = (latest.totalCount - 1).coerceAtLeast(0),
                     )
                 }
-                android.widget.Toast.makeText(
-                    appContext,
-                    "撤销失败: ${result.exceptionOrNull()?.message ?: "请稍后重试"}",
-                    android.widget.Toast.LENGTH_SHORT,
-                ).show()
+                PlatformToastBridge.show(appContext, "撤销失败: ${result.exceptionOrNull()?.message ?: "请稍后重试"}")
             }
         }
     }
@@ -800,11 +802,7 @@ class WatchLaterViewModel : ViewModel() {
         if (result.isSuccess) {
             tabCache.clear()
             _uiState.update { it.copy(isManaging = false) }
-            android.widget.Toast.makeText(
-                appContext,
-                resolveWatchLaterManagementSuccessMessage(action, snapshot.affectedCount),
-                android.widget.Toast.LENGTH_SHORT
-            ).show()
+            PlatformToastBridge.show(appContext, resolveWatchLaterManagementSuccessMessage(action, snapshot.affectedCount))
             loadData()
         } else {
             _uiState.update { latest ->
@@ -854,11 +852,7 @@ class WatchLaterViewModel : ViewModel() {
                     onFailure = { error ->
                         if (error is CancellationException) throw error
                         _uiState.update { it.copy(isTransferLoading = false) }
-                        android.widget.Toast.makeText(
-                            appContext,
-                            error.message ?: "加载收藏夹失败",
-                            android.widget.Toast.LENGTH_SHORT,
-                        ).show()
+                        PlatformToastBridge.show(appContext, error.message ?: "加载收藏夹失败")
                     },
                 )
             } catch (e: CancellationException) {
@@ -898,11 +892,7 @@ class WatchLaterViewModel : ViewModel() {
                     onSuccess = {
                         tabCache.clear()
                         _uiState.update { it.copy(isTransferLoading = false) }
-                        android.widget.Toast.makeText(
-                            appContext,
-                            if (copy) "复制成功" else "移动成功",
-                            android.widget.Toast.LENGTH_SHORT,
-                        ).show()
+                        PlatformToastBridge.show(appContext, if (copy) "复制成功" else "移动成功")
                         if (!copy) loadData(showLoading = false)
                     },
                     onFailure = { error ->
@@ -920,11 +910,7 @@ class WatchLaterViewModel : ViewModel() {
                                 )
                             }
                         }
-                        android.widget.Toast.makeText(
-                            appContext,
-                            error.message ?: if (copy) "复制失败" else "移动失败",
-                            android.widget.Toast.LENGTH_SHORT,
-                        ).show()
+                        PlatformToastBridge.show(appContext, error.message ?: if (copy) "复制失败" else "移动失败")
                     },
                 )
             } catch (e: CancellationException) {
@@ -1014,7 +1000,8 @@ fun WatchLaterScreen(
         )
     }
     val context = LocalPlatformContext.current
-    val homeSettings by remember(context) { SettingsManager.getHomeSettings(context) }.collectAsStateWithLifecycle(initialValue = com.android.purebilibili.core.store.HomeSettings(),
+    val homeSettings by remember(context) { SettingsManager.getHomeSettings(context) }.collectAsStateWithLifecycle(
+        initialValue = remember { SettingsManager.getInitialHomeSettings() },
         context = kotlin.coroutines.EmptyCoroutineContext
     )
     val gridColumnPreference = rememberFeedGridColumnPreference(
@@ -1079,6 +1066,8 @@ fun WatchLaterScreen(
     var pendingTransferCopy by rememberSaveable(accountIdentity) { mutableStateOf<Boolean?>(null) }
     var selectedTransferFolderId by rememberSaveable(accountIdentity) { mutableStateOf<Long?>(null) }
     var pendingManagementAction by rememberSaveable(accountIdentity) { mutableStateOf<WatchLaterManagementAction?>(null) }
+    var watchLaterBatchDownloadRequest by remember { mutableStateOf<List<FeedDownloadVideo>?>(null) }
+    var watchLaterBatchDownloadReport by remember { mutableStateOf<FeedBatchDownloadReport?>(null) }
     var searchQuery by rememberSaveable(accountIdentity) {
         mutableStateOf(if (accountIdentity == initialAccountIdentity) initialSearchQuery else "")
     }
@@ -1173,7 +1162,7 @@ fun WatchLaterScreen(
     val bottomBarChromeScrollOffset = com.android.purebilibili.feature.home.LocalHomeScrollOffset.current
     val globalFeedScrollInProgress = com.android.purebilibili.feature.home.LocalHomeFeedScrollInProgress.current
     val appNavigationSettings by remember(context) { SettingsManager.getAppNavigationSettings(context) }
-        .collectAsStateWithLifecycle(initialValue = com.android.purebilibili.core.store.AppNavigationSettings())
+        .collectAsStateWithLifecycle(initialValue = com.android.purebilibili.core.store.SettingsManager.getInitialAppNavigationSettings())
     val shouldAutoHideBottomBar = com.android.purebilibili.core.ui.shouldAutoHideBottomBarOnScroll(
         visibilityMode = appNavigationSettings.bottomBarVisibilityMode,
     )
@@ -1314,6 +1303,22 @@ fun WatchLaterScreen(
         }
         AppTextButton(
             enabled = selectedBvids.isNotEmpty() && !state.isManaging,
+            onClick = {
+                val videos = state.items
+                    .filter { it.bvid in selectedBvids && it.supportsBatchVideoDownload() }
+                    .distinctBy { it.bvid }
+                    .map { FeedDownloadVideo(bvid = it.bvid, title = it.title) }
+                if (videos.isNotEmpty()) {
+                    watchLaterBatchDownloadRequest = videos
+                } else {
+                    PlatformToastBridge.show(context, "所选条目不支持视频缓存")
+                }
+            },
+        ) {
+            AppText("缓存")
+        }
+        AppTextButton(
+            enabled = selectedBvids.isNotEmpty() && !state.isManaging,
             onClick = { showBatchDeleteConfirm = true },
         ) {
             AppText(
@@ -1324,16 +1329,27 @@ fun WatchLaterScreen(
     }
 
     val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
-    LaunchedEffect(viewModel) {
+    val bulletinController = com.android.purebilibili.core.ui.components.LocalAppBulletinController.current
+    LaunchedEffect(viewModel, bulletinController) {
         viewModel.undoRemovedItem.collect { removedItem ->
-            snackbarHostState.currentSnackbarData?.dismiss()
-            val result = snackbarHostState.showSnackbar(
-                message = "已从稍后再看移除",
-                actionLabel = "撤销",
-                duration = androidx.compose.material3.SnackbarDuration.Short,
-            )
-            if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
-                viewModel.restoreItem(removedItem)
+            if (bulletinController != null) {
+                bulletinController.show(
+                    message = "已从稍后再看移除",
+                    actionLabel = "撤销",
+                    durationMs = 4_000L,
+                    showUndoProgress = true,
+                    onAction = { viewModel.restoreItem(removedItem) },
+                )
+            } else {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                val result = snackbarHostState.showSnackbar(
+                    message = "已从稍后再看移除",
+                    actionLabel = "撤销",
+                    duration = androidx.compose.material3.SnackbarDuration.Short,
+                )
+                if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                    viewModel.restoreItem(removedItem)
+                }
             }
         }
     }
@@ -1343,7 +1359,9 @@ fun WatchLaterScreen(
             .nestedScroll(bottomBarScrollHideConnection)
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         snackbarHost = {
-            com.android.purebilibili.core.ui.components.AppSnackbarHost(hostState = snackbarHostState)
+            if (bulletinController == null) {
+                com.android.purebilibili.core.ui.components.AppSnackbarHost(hostState = snackbarHostState)
+            }
         },
         topBar = {
             // 使用 Box 包裹实现毛玻璃背景
@@ -1468,6 +1486,16 @@ fun WatchLaterScreen(
                                                             )
                                                         }
                                                     }
+                                                },
+                                            ),
+                                            AppWindowAction(
+                                                label = "批量缓存",
+                                                enabled = !state.isManaging && displayedItems.any { it.supportsBatchVideoDownload() },
+                                                onClick = {
+                                                    watchLaterBatchDownloadRequest = displayedItems
+                                                        .filter { it.supportsBatchVideoDownload() }
+                                                        .distinctBy { it.bvid }
+                                                        .map { FeedDownloadVideo(bvid = it.bvid, title = it.title) }
                                                 },
                                             ),
                                             AppWindowAction(
@@ -1663,7 +1691,11 @@ fun WatchLaterScreen(
                                             .then(if (skeletonColumns == 1) Modifier.responsiveContentWidth(com.android.purebilibili.core.util.resolveSingleColumnFeedMaxWidth()) else Modifier)
                                             .fillMaxSize(),
                                     ) {
-                                        items(skeletonColumns * 6) {
+                                        items(
+                                            count = skeletonColumns * 6,
+                                            key = { index -> "watch_later_skeleton_$index" },
+                                            contentType = { "watch_later_skeleton" },
+                                        ) {
                                             PersonalMediaCardSkeleton(
                                                 blockColor = skeletonBlockColor,
                                                 stacked = skeletonColumns > 1,
@@ -1711,6 +1743,11 @@ fun WatchLaterScreen(
                                     val columns = pinchListColumns
                                     val showFullCardContent = com.android.purebilibili.core.ui.LocalFullVideoCardContentVisible.current
                                     val alignRows = columns > 1 && !showFullCardContent
+                                    val alignedRows = remember(alignRows, displayedItems.size, columns) {
+                                        if (alignRows) {
+                                            com.android.purebilibili.feature.home.resolveHomeFeedAlignedRows(displayedItems.size, columns)
+                                        } else emptyList()
+                                    }
                                     AppLazyVerticalStaggeredGrid(
                                         state = gridState,
                                         columns = StaggeredGridCells.Fixed(columns),
@@ -1804,14 +1841,19 @@ fun WatchLaterScreen(
                                             }
                                         }
                                         if (!alignRows) {
-                                            itemsIndexed(displayedItems, key = { index, _ -> renderKeys[index] }) { index, _ ->
+                                            itemsIndexed(
+                                                displayedItems,
+                                                key = { index, _ -> renderKeys[index] },
+                                                contentType = { _, _ -> "watch_later_video" },
+                                            ) { index, _ ->
                                                 renderCard(index, videoListItemModifier(enabled = homeSettings.cardAnimationEnabled))
                                             }
                                         } else {
-                                            com.android.purebilibili.feature.home.resolveHomeFeedAlignedRows(displayedItems.size, columns)
+                                            alignedRows
                                                 .forEach { row ->
                                                     item(
                                                         key = "watch_later_row_${renderKeys[row.first]}",
+                                                        contentType = "watch_later_row",
                                                         span = androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan.FullLine,
                                                     ) {
                                                         com.android.purebilibili.feature.home.HomeAlignedVideoRow(
@@ -1971,6 +2013,30 @@ fun WatchLaterScreen(
                     AppText("取消")
                 }
             }
+        )
+    }
+
+    FeedBatchDownloadModalHost(
+        request = watchLaterBatchDownloadRequest,
+        dialogTitle = "稍后再看",
+        onDismissRequest = { watchLaterBatchDownloadRequest = null },
+        onCompleted = { completed ->
+            if (isBatchMode) {
+                selectedBvids = emptySet()
+                isBatchMode = false
+            }
+            if (completed.failures.isNotEmpty()) {
+                watchLaterBatchDownloadReport = completed
+            } else {
+                PlatformToastBridge.show(context, summarizeBatchDownloadQueueResult(completed.result))
+            }
+        },
+    )
+
+    watchLaterBatchDownloadReport?.let { completed ->
+        BatchDownloadReportDialog(
+            report = completed,
+            onDismiss = { watchLaterBatchDownloadReport = null },
         )
     }
 }
@@ -2172,6 +2238,7 @@ private fun WatchLaterVideoCard(
         },
         coverContent = {
             PageAwareAsyncImage(
+                dimInDarkTheme = true,
                 model = stationaryCoverRequest,
                 contentDescription = item.title,
                 contentScale = ContentScale.Crop,

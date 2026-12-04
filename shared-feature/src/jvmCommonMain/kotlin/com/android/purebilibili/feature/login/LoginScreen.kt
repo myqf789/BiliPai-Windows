@@ -48,6 +48,7 @@ import com.android.purebilibili.core.ui.AppScaffold
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.android.purebilibili.core.ui.components.AppIcon
 import com.android.purebilibili.core.ui.components.AppIconButton
+import com.android.purebilibili.core.ui.components.AppLinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import com.android.purebilibili.core.ui.components.AppOutlinedButton
 import com.android.purebilibili.core.ui.components.AppTextButton
@@ -676,7 +677,7 @@ internal fun BiliPaiTransferDialog(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                androidx.compose.material3.LinearProgressIndicator(
+                                AppLinearProgressIndicator(
                                     progress = { received.toFloat() / total.coerceAtLeast(1).toFloat() },
                                     modifier = Modifier.fillMaxWidth(),
                                 )
@@ -1344,7 +1345,7 @@ private fun PhoneRegionPickerSheet(
                     item {
                         AppText(
                             text = "常用",
-                            style = MaterialTheme.typography.labelLarge,
+                            style = com.android.purebilibili.core.ui.appSectionLabelTextStyle(),
                             color = AppContentColors.secondaryText(),
                             modifier = Modifier.padding(vertical = 4.dp),
                         )
@@ -1362,7 +1363,7 @@ private fun PhoneRegionPickerSheet(
                     item {
                         AppText(
                             text = "全部",
-                            style = MaterialTheme.typography.labelLarge,
+                            style = com.android.purebilibili.core.ui.appSectionLabelTextStyle(),
                             color = AppContentColors.secondaryText(),
                             modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
                         )

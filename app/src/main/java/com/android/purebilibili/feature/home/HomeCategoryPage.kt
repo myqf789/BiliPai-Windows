@@ -38,10 +38,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.lazy.staggeredgrid.*
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.android.purebilibili.core.ui.AppHapticScene
 import com.android.purebilibili.core.ui.AppShapes
@@ -71,6 +71,7 @@ import com.android.purebilibili.core.ui.components.PageAwareAsyncImage
 import com.android.purebilibili.core.ui.rememberVisualWorkActive
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick as semanticClick
 import androidx.compose.ui.semantics.selected
@@ -241,6 +242,7 @@ internal fun shouldShowHomeGuestLoginBanner(
 internal fun HomeCategoryPageContent(
     category: HomeCategory,
     categoryState: CategoryContent,
+    benchmarkFeedAnchorEnabled: Boolean = false,
     memoryRecovery: HomeFeedMemorySnapshot? = null,
     onMemoryRecoveryConsumed: (String, Boolean) -> Unit = { _, _ -> },
     isActive: Boolean,
@@ -259,6 +261,7 @@ internal fun HomeCategoryPageContent(
     coverRequestSpec: HomeCoverRequestSpec,
     coverPreloadAllowed: Boolean = false,
     coverPreloadAheadCount: Int = 0,
+    prewarmStartupVideo: (suspend (VideoItem) -> Unit)? = null,
     onVideoClick: (HomeVideoClickRequest) -> Unit,
     onUpClick: (Long) -> Unit = {},
     onLiveClick: (Long, String, String) -> Unit,
@@ -389,12 +392,15 @@ internal fun HomeCategoryPageContent(
     val latestOnLoadMore by rememberUpdatedState(onLoadMore)
     val shouldLoadMore by remember(gridState, gridColumns) {
         derivedStateOf {
+            val current = latestCategoryState
+            if (!latestIsActive || current.loadMoreError != null || current.isLoading || !current.hasMore) {
+                return@derivedStateOf false
+            }
             val totalItems = gridState.totalItemsCount
             // Staggered lanes do not guarantee that the last visible entry has the greatest
             // adapter index. Use the maximum across lanes so pagination cannot stall.
             val lastVisibleItemIndex = gridState.lastVisibleItemIndex
-            val current = latestCategoryState
-            latestIsActive && current.loadMoreError == null && shouldRequestHomeCategoryLoadMore(
+            shouldRequestHomeCategoryLoadMore(
                 totalItems = totalItems,
                 lastVisibleItemIndex = lastVisibleItemIndex,
                 isLoading = current.isLoading,
@@ -497,7 +503,6 @@ internal fun HomeCategoryPageContent(
         (if (categoryState.refreshError != null) 1 else 0) +
         (if (category == HomeCategory.RECOMMEND && showHeroCarousel) 1 else 0) +
         (if (category == HomeCategory.RECOMMEND && todayWatchEnabled) 1 else 0) +
-        (if (category == HomeCategory.POPULAR) 1 else 0) +
         (if (category == HomeCategory.POPULAR && popularSubCategory == PopularSubCategory.WEEKLY) 1 else 0)
     LaunchedEffect(memoryRecovery?.id, videoGridKeys, memoryHeaderItemCount, gridState, pageOnScreen) {
         val saved = memoryRecovery ?: return@LaunchedEffect
@@ -526,6 +531,34 @@ internal fun HomeCategoryPageContent(
     val visibleVideoRange = remember(visibleLazyItemKeys, videoRangesByLazyKey) {
         derivedStateOf { resolveHomeVisibleVideoRange(visibleLazyItemKeys.value, videoRangesByLazyKey) }
     }
+    val heroPagerState = if (showHeroCarousel) rememberPagerState { carouselVideos.size } else null
+    val latestCarouselVideos by rememberUpdatedState(carouselVideos)
+    val latestGridVideos by rememberUpdatedState(visibleGridVideos)
+    val latestVideoRanges by rememberUpdatedState(videoRangesByLazyKey)
+    LaunchedEffect(prewarmStartupVideo, gridState, heroPagerState, pageScrollInProgress) {
+        if (prewarmStartupVideo == null) return@LaunchedEffect
+        withFrameNanos { }
+        val firstVisible = snapshotFlow {
+            val keys = visibleLazyItemKeys.value
+            val heroVisible = heroPagerState != null && "home_hero_carousel" in keys
+            if (gridState.isScrollInProgress || pageScrollInProgress?.value == true ||
+                (heroVisible && heroPagerState?.isScrollInProgress == true)
+            ) {
+                null
+            } else {
+                val hero = if (heroVisible && heroPagerState != null) {
+                    latestCarouselVideos.getOrNull(heroPagerState.currentPage)
+                } else null
+                hero?.takeIf(::isHomeStartupVideoCandidate) ?: keys.asSequence()
+                    .filterIsInstance<String>()
+                    .mapNotNull { latestVideoRanges[it]?.first }
+                    .filter { latestGridVideos.getOrNull(it)?.let(::isHomeStartupVideoCandidate) == true }
+                    .minOrNull()
+                    ?.let(latestGridVideos::get)
+            }
+        }.first { it != null }
+        firstVisible?.let { prewarmStartupVideo(it) }
+    }
     val coverLoadRange = remember(
         visibleVideoRange, visibleGridVideos.size,
     ) {
@@ -546,8 +579,6 @@ internal fun HomeCategoryPageContent(
         com.android.purebilibili.core.ui.LocalAppThemeConfig.current.uiEntranceAnimationEnabled
     val refreshOffset = remember(gridState) { Animatable(0f) }
     var liftingCardKeys by remember(gridState) { mutableStateOf(emptySet<String>()) }
-    val latestGridVideos by rememberUpdatedState(visibleGridVideos)
-    val latestVideoRanges by rememberUpdatedState(videoRangesByLazyKey)
     val refreshLiftPx = with(LocalDensity.current) { 14.dp.toPx() }
     LaunchedEffect(refreshedCardKeys, gridState, refreshMotionAllowed, refreshLiftPx) {
         if (refreshedCardKeys == null || !refreshMotionAllowed) return@LaunchedEffect
@@ -804,7 +835,8 @@ internal fun HomeCategoryPageContent(
     }
 
     Box(modifier = modifier) {
-        val popularMotionGroup = if (category == HomeCategory.POPULAR) rememberNavigationControlMotionGroup() else null
+        val popularMotionGroup = LocalNavigationControlMotionGroup.current
+            ?: if (category == HomeCategory.POPULAR) rememberNavigationControlMotionGroup() else null
         CompositionLocalProvider(
             LocalVideoCardSharedElementSourceRoute provides sourceRoute,
             LocalHomeScrollTickProvider provides homeScrollTickProvider,
@@ -916,7 +948,7 @@ internal fun HomeCategoryPageContent(
                         }
                     }
                 }
-                if (showHeroCarousel) {
+                if (heroPagerState != null) {
                     item(
                         key = "home_hero_carousel",
                         contentType = "home_hero_carousel",
@@ -930,11 +962,15 @@ internal fun HomeCategoryPageContent(
                         CompositionLocalProvider(LocalPageImageLoadingAllowed provides heroWorkAllowed) {
                             if (LocalConfiguration.current.screenWidthDp >= HOME_HERO_CAROUSEL_WIDE_BREAKPOINT_DP.toInt()) {
                                 // 折叠屏/平板展开态:全幅沉浸式 hero(与 TV 首页同一视觉语言)
+                                val heroLayoutDirection = LocalLayoutDirection.current
                                 HomeHeroCarouselImmersive(
                                     videos = carouselVideos,
+                                    pagerState = heroPagerState,
+                                    modifier = firstGridItemModifier,
                                     autoAdvanceAllowed = heroMotionAllowed && downloadSelection?.active != true,
                                     onGestureActiveChange = onHeroCarouselGestureActiveChange,
-                                    horizontalEscapeDp = contentPadding.calculateLeftPadding(LocalLayoutDirection.current),
+                                    horizontalEscapeDp = contentPadding.calculateLeftPadding(heroLayoutDirection),
+                                    endEscapeDp = contentPadding.calculateRightPadding(heroLayoutDirection),
                                     onVideoClick = { video ->
                                         if (downloadSelection?.active == true) downloadSelection.toggle(video)
                                         else onVideoClick(
@@ -955,6 +991,8 @@ internal fun HomeCategoryPageContent(
                             } else {
                                 HomeHeroCarousel(
                                     videos = carouselVideos,
+                                    pagerState = heroPagerState,
+                                    modifier = firstGridItemModifier,
                                     autoplayEnabled = homeHeroCarouselAutoplayEnabled && heroMotionAllowed && downloadSelection?.active != true,
                                     onGestureActiveChange = onHeroCarouselGestureActiveChange,
                                     dissolvingVideos = dissolvingVideos,
@@ -1017,22 +1055,6 @@ internal fun HomeCategoryPageContent(
                     }
                 }
             }
-            if (category == HomeCategory.POPULAR) {
-                item(fullLine = true) {
-                    val categoryMotion = if (popularSubCategory == PopularSubCategory.WEEKLY) {
-                        rememberSystemWindowControlNeighborModifier()
-                    } else Modifier
-                    PopularSubCategorySegmentedControl(
-                        selectedSubCategory = popularSubCategory,
-                        onSubCategoryChange = onPopularSubCategoryChange,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .then(categoryMotion)
-                            .padding(horizontal = AppSpacingTokens.Small, vertical = AppSpacingTokens.None)
-                    )
-                }
-            }
-
             if (category == HomeCategory.POPULAR && popularSubCategory == PopularSubCategory.WEEKLY) {
                 item(fullLine = true) {
                     val archive = rememberSystemWindowNavigationControl(
@@ -1050,9 +1072,20 @@ internal fun HomeCategoryPageContent(
                 }
             }
 
+            if (category == HomeCategory.POPULAR && categoryState.videos.isEmpty()) {
+                categoryState.error?.let { message ->
+                    item(key = "popular_category_error", contentType = "popular_category_error", fullLine = true) {
+                        ListLoadError(
+                            message = message,
+                            onRetry = onRetryRefresh,
+                            modifier = Modifier.fillMaxWidth().padding(AppSpacingTokens.Medium),
+                        )
+                    }
+                }
+            }
+
             if (visibleGridVideos.isNotEmpty()) {
                 val dividerIndex = alignedDividerIndex
-
                 fun addCards(startIndex: Int, endExclusive: Int) {
                     items(
                         count = endExclusive - startIndex,
@@ -1068,6 +1101,9 @@ internal fun HomeCategoryPageContent(
                                 dissolveReflowEnabled = dissolveReflowEnabled && isActive &&
                                     visualWorkActive && componentMotionEnabled && !reduceMotion,
                                 dissolveReflowActive = cardReflowActive,
+                            ).then(
+                                if (benchmarkFeedAnchorEnabled) Modifier.testTag("home_pager_feed_card_$index")
+                                else Modifier,
                             ),
                             videoGridKeys[index],
                         )
@@ -1153,10 +1189,12 @@ internal fun HomeCategoryPageContent(
 }
 
 @Composable
-private fun PopularSubCategorySegmentedControl(
+internal fun PopularSubCategorySegmentedControl(
     selectedSubCategory: PopularSubCategory,
     onSubCategoryChange: (PopularSubCategory) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    indicatorPositionProvider: (() -> Float)? = null,
+    isScrollInProgressProvider: () -> Boolean = { false },
 ) {
     val subCategories = PopularSubCategory.entries
     val selectedIndex = subCategories.indexOf(selectedSubCategory).coerceAtLeast(0)
@@ -1198,6 +1236,8 @@ private fun PopularSubCategorySegmentedControl(
                 role = com.android.purebilibili.core.ui.components.AppTabRowRole.SECONDARY,
                 miuixBackdrop = wallpaperBackdrop,
                 glassContainerColor = glassContainerColor,
+                indicatorPositionProvider = indicatorPositionProvider,
+                isScrollInProgressProvider = isScrollInProgressProvider,
                 // 仅玻璃热门子分类上移，原生槽位及列表卡片位置保持原参数。
                 modifier = Modifier
                     .widthIn(max = 400.dp)
@@ -1239,6 +1279,8 @@ private fun PopularSubCategorySegmentedControl(
             tapPressRefractionEnabled = true,
             dragSelectionEnabled = labels.size > 1,
             preferInlineContentStyle = true,
+            indicatorPositionProvider = indicatorPositionProvider,
+            isScrollInProgressProvider = isScrollInProgressProvider,
         )
     }
 }
@@ -2039,7 +2081,7 @@ private fun WaterfallReveal(
 
 @Composable
 private fun OldContentDivider(onClick: () -> Unit) {
-    Surface(
+    AppSurface(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = AppSpacingTokens.Medium, vertical = AppSpacingTokens.ExtraSmall + AppSpacingTokens.Micro)

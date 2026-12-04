@@ -29,7 +29,6 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -147,7 +146,7 @@ internal fun PlayerSeekCancelHint(
             animationSpec = tween(gestureMotionSpec.orientationHintExitDurationMillis)
         )
     ) {
-        Surface(
+        AppSurface(
             shape = RoundedCornerShape(8.dp),
             color = MaterialTheme.colorScheme.secondaryContainer,
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -927,6 +926,41 @@ internal fun BindLongPressSlideSpeedEffects(
             session.manualFeedbackSpeed = observedPlaybackSpeed
             session.manualFeedbackVisible = true
             session.manualFeedbackGeneration += 1L
+        }
+    }
+}
+
+@Composable
+internal fun PlayerFeedbackSnackbarHost(
+    hostState: androidx.compose.material3.SnackbarHostState,
+    hintAlpha: Float = 0.5f,
+    modifier: Modifier = Modifier,
+) {
+    androidx.compose.material3.SnackbarHost(
+        hostState = hostState,
+        modifier = modifier,
+    ) { data ->
+        val shape = AppShapes.container(ContainerLevel.Floating)
+        AppSurface(
+            shape = shape,
+            color = Color.Black.copy(alpha = (hintAlpha * 1.18f).coerceIn(0.45f, 0.88f)),
+            contentColor = Color.White,
+            tonalElevation = 0.dp,
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .border(
+                    width = 1.dp,
+                    color = Color.White.copy(alpha = 0.14f),
+                    shape = shape,
+                ),
+        ) {
+            AppText(
+                text = data.visuals.message,
+                color = Color.White,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                maxLines = 2,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            )
         }
     }
 }

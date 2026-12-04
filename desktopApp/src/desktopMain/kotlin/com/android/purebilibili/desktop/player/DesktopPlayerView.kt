@@ -78,6 +78,7 @@ import com.android.purebilibili.core.ui.rememberAppSparklesIcon
 import com.android.purebilibili.core.ui.rememberAppSpeedIcon
 import com.android.purebilibili.core.ui.rememberAppVisibilityOffIcon
 import com.android.purebilibili.core.ui.rememberAppVisibilityOnIcon
+import com.android.purebilibili.feature.video.danmaku.DANMAKU_DEFAULT_OPACITY
 import java.awt.Canvas
 import java.awt.Cursor
 import java.awt.FileDialog
@@ -178,6 +179,8 @@ fun DesktopPlayerHostScreen(
                         ListenModePlaceholderPanel(
                             title = uiState.title,
                             decoderBackend = uiState.engineState.decoderStats.videoOutputDriver,
+                            onSeekBackward = { controller.seekPodcastStep(forward = false) },
+                            onSeekForward = { controller.seekPodcastStep(forward = true) },
                             onRestoreVideo = { controller.setListenMode(false) },
                         )
                     } else {
@@ -743,6 +746,26 @@ private fun DesktopPlayerSidePanel(
                 onCheckedChange = { controller.setDanmakuVisible(it) },
             )
         }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "弹幕不透明度 ${(uiState.danmakuStyle.opacity * 100).toInt()}%",
+                color = Color.White,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            TextButton(onClick = { controller.setDanmakuOpacity(DANMAKU_DEFAULT_OPACITY) }) {
+                Text("重置")
+            }
+        }
+        Slider(
+            value = uiState.danmakuStyle.opacity.coerceIn(0f, 1f),
+            onValueChange = { controller.setDanmakuOpacity(it) },
+            valueRange = 0f..1f,
+            modifier = Modifier.fillMaxWidth().height(24.dp),
+        )
         OutlinedTextField(
             value = danmakuInputText,
             onValueChange = onDanmakuInputChange,
@@ -769,6 +792,8 @@ private fun DesktopPlayerSidePanel(
 private fun ListenModePlaceholderPanel(
     title: String,
     decoderBackend: String,
+    onSeekBackward: () -> Unit,
+    onSeekForward: () -> Unit,
     onRestoreVideo: () -> Unit,
 ) {
     Column(
@@ -784,7 +809,7 @@ private fun ListenModePlaceholderPanel(
         )
         Spacer(Modifier.height(16.dp))
         Text(
-            text = "听视频模式 (vid=no, vo=${decoderBackend.ifBlank { "null" }})",
+            text = "听视频 / 播客模式 (vid=no, vo=${decoderBackend.ifBlank { "null" }})",
             style = MaterialTheme.typography.titleMedium,
             color = Color.White,
         )
@@ -794,7 +819,16 @@ private fun ListenModePlaceholderPanel(
             style = MaterialTheme.typography.bodyMedium,
             color = Color(0xFF9AA4B2),
         )
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = onSeekBackward) {
+                Text("-15秒")
+            }
+            OutlinedButton(onClick = onSeekForward) {
+                Text("+15秒")
+            }
+        }
+        Spacer(Modifier.height(16.dp))
         Button(onClick = onRestoreVideo) {
             Text("恢复视频画面 (vo=gpu, vid=auto)")
         }

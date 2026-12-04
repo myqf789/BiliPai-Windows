@@ -2,6 +2,8 @@ package com.android.purebilibili.feature.live
 
 import com.android.purebilibili.core.util.toUserFriendlyMessage
 
+import com.android.purebilibili.core.player.isInMultiWindowPlaybackMode
+import com.android.purebilibili.core.player.rememberIsInMultiWindowPlaybackMode
 import com.android.purebilibili.core.player.withAppVideoDecoderDiagnostics
 import com.android.purebilibili.core.player.withAppVideoDecoderPreference
 
@@ -78,6 +80,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -99,9 +102,10 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionParameters
-import com.android.purebilibili.core.player.withDynamicScheduling
 import com.android.purebilibili.feature.video.danmaku.rememberPlayerDanmakuTargetFrameRateHz
 import com.android.purebilibili.feature.video.danmaku.shouldUseIndependentDanmakuSurface
+import com.android.purebilibili.core.ui.LocalVisualWorkAllowed
+import com.android.purebilibili.core.ui.shouldRunVisualWork
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -153,6 +157,7 @@ import com.android.purebilibili.feature.video.ui.overlay.shouldRebindFullscreenS
 import com.android.purebilibili.feature.video.ui.section.rebindPlayerSurfaceIfNeeded
 import com.android.purebilibili.feature.video.ui.section.shouldKickPlaybackAfterSurfaceRecovery
 import com.android.purebilibili.feature.video.ui.overlay.LiveDanmakuOverlay
+import com.android.purebilibili.feature.video.ui.overlay.shouldKeepLiveDanmakuActiveInMultiWindow
 import com.android.purebilibili.feature.video.ui.components.VideoAspectRatio
 import com.android.purebilibili.feature.video.ui.components.resolveVideoViewportLayout
 import com.android.purebilibili.feature.video.player.PlayerKeyAction
@@ -201,7 +206,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlin.math.roundToInt
 import androidx.lifecycle.compose.currentStateAsState
 import com.android.purebilibili.feature.video.playback.session.PlaybackWindowLifecycle
-import com.android.purebilibili.feature.video.playback.session.isInMultiWindowPlaybackMode
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private const val TAG = "LivePlayerScreen"
@@ -336,6 +340,20 @@ private fun LiveRoomScreen(
     }
     var reportTarget by remember(roomId, siteId) { mutableStateOf<LiveDanmakuItem?>(null) }
     var fullscreenRequested by rememberSaveable { mutableStateOf(startFullscreen) }
+    var manualFullscreenRequested by rememberSaveable { mutableStateOf(startFullscreen) }
+    var manualPortraitHoldActive by rememberSaveable { mutableStateOf(false) }
+    val autoRotateEnabled by remember(context) {
+        SettingsManager.getAutoRotateEnabled(context)
+    }.collectAsStateWithLifecycle(
+        initialValue = remember(context) { SettingsManager.isAutoRotateEnabledSync(context) }
+    )
+    val landscapeHoldEnabled by remember(context) {
+        SettingsManager.getLandscapeHoldEnabled(context)
+    }.collectAsStateWithLifecycle(initialValue = false)
+    val rotationSensitivity by remember(context) {
+        com.android.purebilibili.core.store.ContentDisplayPreferences.rotationSensitivity(context)
+    }.collectAsStateWithLifecycle(initialValue = com.android.purebilibili.core.util.PlayerRotationSensitivity.STANDARD)
+    val systemAutoRotateEnabled by com.android.purebilibili.feature.video.screen.rememberSystemAutoRotateEnabled(context)
     var isPlaying by remember { mutableStateOf(true) }
     var selectedInteractionTab by rememberSaveable(roomId, siteId) { mutableIntStateOf(0) }
     val chatListState = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -416,15 +434,26 @@ private fun LiveRoomScreen(
     // 直播布局只看当前可用窗口，分屏/自由窗口不会沿用物理平板布局。
     val isTablet = windowSizeClass.isTablet
     val isLandscape = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val isLiveActivityInMultiWindowMode = activity?.let {
+        com.android.purebilibili.feature.video.screen.isActivityInMultiWindowOrFloatingMode(
+            activity = it,
+            displayContext = displayContext,
+        )
+    } ?: displayContext.isInMultiWindowMode
+    val isLiveOrientationDriven =
+        com.android.purebilibili.core.util.shouldUsePhonePlayerOrientation(displayContext) &&
+            !displayContext.usesInWindowFullscreen
     val liveRequestedOrientationMode = resolveLiveRequestedOrientationMode(
         displayContext = displayContext,
         isFullscreen = fullscreenRequested,
         isPortraitLive = isPortraitLive,
+        isInMultiWindowMode = isLiveActivityInMultiWindowMode,
     )
     val isFullscreen = shouldPresentLiveFullscreen(
         fullscreenRequested = fullscreenRequested,
         isLandscape = isLandscape,
         orientationMode = liveRequestedOrientationMode,
+        waitForOrientationMatch = isLiveOrientationDriven,
     )
     val liveLayoutMode = resolveLiveRoomLayoutMode(
         isLandscape = isLandscape,
@@ -519,12 +548,23 @@ private fun LiveRoomScreen(
     fun toggleFullscreen() {
         val targetFullscreen = !fullscreenRequested
         if (!targetFullscreen) showLandscapeInteraction = false
+        manualFullscreenRequested = targetFullscreen
+        manualPortraitHoldActive = !targetFullscreen
+        val requestedOrientation = resolveLiveRequestedOrientationMode(
+            displayContext = displayContext,
+            isFullscreen = targetFullscreen,
+            isPortraitLive = isPortraitLive,
+            isInMultiWindowMode = isLiveActivityInMultiWindowMode,
+        ).toActivityOrientation()
+        val effectiveOrientation = if (requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
+            com.android.purebilibili.feature.video.screen.resolveCurrentExactLandscapeOrientation(
+                activity?.requestedOrientation
+            ) ?: requestedOrientation
+        } else {
+            requestedOrientation
+        }
         activity?.applyPlayerRequestedOrientation(
-            requestedOrientation = resolveLiveRequestedOrientationMode(
-                displayContext = displayContext,
-                isFullscreen = targetFullscreen,
-                isPortraitLive = isPortraitLive,
-            ).toActivityOrientation(),
+            requestedOrientation = effectiveOrientation,
             displayContext = displayContext,
         )
         fullscreenRequested = targetFullscreen
@@ -701,7 +741,8 @@ private fun LiveRoomScreen(
                     .withAppVideoDecoderPreference(context)
             )
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
-            .withDynamicScheduling()
+            // Media3 1.11+ 默认开启动态调度；直播流对低延迟追帧更敏感，显式关闭以保留固定轮询追帧节奏。
+            .experimentalSetDynamicSchedulingEnabled(false)
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -747,12 +788,17 @@ private fun LiveRoomScreen(
             viewModel.setLivePlaybackRequested(false)
         }
     }
+    val livePageActive = LocalVisualWorkAllowed.current
+    val liveDanmakuInVisibleMultiWindow = shouldKeepLiveDanmakuActiveInMultiWindow(
+        pageActive = livePageActive,
+        lifecycleState = liveHostLifecycleState,
+        inMultiWindowPlayback = rememberIsInMultiWindowPlaybackMode(),
+    )
+    val liveChatWorkActive = liveVisualWorkActive || liveDanmakuInVisibleMultiWindow
     val landscapeInteractionAvailable = isLandscape &&
         (isFullscreen || liveLayoutMode == LiveRoomLayoutMode.LandscapeOverlay)
-    val landscapeInteractionVisible = showLandscapeInteraction && landscapeInteractionAvailable && liveVisualWorkActive &&
-        liveHostLifecycleState.isAtLeast(Lifecycle.State.RESUMED) &&
-        androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused &&
-        !miniPlayerManager.isMiniMode && !pipPresentation &&
+    val landscapeInteractionVisible = showLandscapeInteraction && landscapeInteractionAvailable &&
+        liveChatWorkActive && !miniPlayerManager.isMiniMode && !pipPresentation &&
         liveDanmakuInteractionEnabled
     LocalNavigationBackHandler(enabled = landscapeInteractionVisible) { showLandscapeInteraction = false }
     var liveBackdropRequired by remember(roomId, siteId) { mutableStateOf(true) }
@@ -1164,6 +1210,7 @@ private fun LiveRoomScreen(
                 nextRole = displayContext.foldableDisplayRole,
             )
         ) {
+            manualPortraitHoldActive = false
             activity?.applyPlayerRequestedOrientation(
                 requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
                 displayContext = displayContext,
@@ -1173,11 +1220,43 @@ private fun LiveRoomScreen(
     }
     LaunchedEffect(activity, displayContext, liveRequestedOrientationMode, pipPresentation) {
         if (pipPresentation) return@LaunchedEffect
+        val targetOrientation = liveRequestedOrientationMode.toActivityOrientation()
+        val effectiveOrientation = if (targetOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
+            com.android.purebilibili.feature.video.screen.resolveCurrentExactLandscapeOrientation(
+                activity?.requestedOrientation
+            ) ?: targetOrientation
+        } else {
+            targetOrientation
+        }
         activity?.applyPlayerRequestedOrientation(
-            requestedOrientation = liveRequestedOrientationMode.toActivityOrientation(),
+            requestedOrientation = effectiveOrientation,
             displayContext = displayContext,
         )
     }
+
+    com.android.purebilibili.feature.video.screen.PhoneAutoRotateSensorEffect(
+        activity = activity,
+        displayContext = displayContext,
+        enabled = !pipPresentation && !isPortraitLive,
+        autoRotateEnabled = autoRotateEnabled,
+        systemAutoRotateEnabled = systemAutoRotateEnabled,
+        isOrientationDrivenFullscreen = isLiveOrientationDriven,
+        fullscreenMode = com.android.purebilibili.core.store.FullscreenMode.AUTO,
+        isFullscreenMode = isFullscreen,
+        manualFullscreenRequested = manualFullscreenRequested,
+        manualPortraitHoldActive = manualPortraitHoldActive,
+        isInMultiWindowMode = isLiveActivityInMultiWindowMode,
+        isInPictureInPictureMode = pipPresentation,
+        landscapeHoldEnabled = landscapeHoldEnabled,
+        rotationSensitivity = rotationSensitivity,
+        onReleaseManualPortraitHold = { manualPortraitHoldActive = false },
+        onClearManualFullscreenRequest = { manualFullscreenRequested = false },
+        onSensorEnterLandscape = { fullscreenRequested = true },
+        onSensorExitToPortrait = {
+            showLandscapeInteraction = false
+            fullscreenRequested = false
+        },
+    )
 
     // 布局结构
     val superChatOverlayEnabled = liveSuperChatEnabled && liveSuperChatFlashEnabled
@@ -1194,6 +1273,20 @@ private fun LiveRoomScreen(
         if (canInteractWithRoom) reportTarget = item
         else showLiveFeedback("账号未登录")
     }
+    var superChatDialogWindow by remember(roomId, siteId) { mutableStateOf<WindowInfo?>(null) }
+    val onSuperChatDialogWindowChanged: (WindowInfo, Boolean) -> Unit = remember(roomId, siteId) {
+        { window, attached ->
+            if (attached) superChatDialogWindow = window
+            else if (superChatDialogWindow === window) superChatDialogWindow = null
+        }
+    }
+    // 醒目留言窗口接管焦点时，画面弹幕继续跟随直播时间。
+    val liveDanmakuVisualWorkActive = liveChatWorkActive ||
+        shouldRunVisualWork(
+            pageActive = livePageActive,
+            resumed = liveHostLifecycleState.isAtLeast(Lifecycle.State.RESUMED),
+            focused = superChatDialogWindow?.isWindowFocused == true,
+        )
 
     val superChatStrip: @Composable (Modifier) -> Unit = { modifier ->
         key(roomId, siteId) {
@@ -1209,6 +1302,7 @@ private fun LiveRoomScreen(
                     onUserClick = onUserClick,
                     onReport = onSuperChatReport,
                     onCountdownPauseChange = onSuperChatCountdownPauseChange,
+                    onDialogWindowChanged = onSuperChatDialogWindowChanged,
                     modifier = modifier,
                 )
             }
@@ -1269,6 +1363,9 @@ private fun LiveRoomScreen(
                     )
                 }
 
+                com.android.purebilibili.core.ui.foldable.ReportActiveFoldableSurfaceView(
+                    active = !useTextureSurfaceForLivePlayer,
+                )
                 key(exoPlayer, useTextureSurfaceForLivePlayer) {
                 AndroidView(
                     factory = { ctx ->
@@ -1329,7 +1426,7 @@ private fun LiveRoomScreen(
             val liveDanmakuInPip = pipPresentation
             if (liveDanmakuLayerEnabled && sharedSurfaceVisible) {
                 val liveDanmakuActive = showLiveDanmakuOverlay && (
-                    (liveVisualWorkActive && !miniPlayerManager.isMiniMode) ||
+                    (liveDanmakuVisualWorkActive && !miniPlayerManager.isMiniMode) ||
                         (liveDanmakuInPip && !pipNoDanmaku)
                     )
                 val useIndependentLiveDanmakuSurface = shouldUseIndependentDanmakuSurface(
@@ -1611,7 +1708,7 @@ private fun LiveRoomScreen(
                 followingLatest = followingLatestChat,
                 onFollowingLatestChange = { followingLatestChat = it },
                 active = (!landscapeInteractionAvailable || (landscapeInteractionVisible && !landscapeInteractionCollapsed)) &&
-                    selectedInteractionTab == 0 && liveHostLifecycleState.isAtLeast(Lifecycle.State.RESUMED) &&
+                    selectedInteractionTab == 0 && liveChatWorkActive &&
                     !miniPlayerManager.isMiniMode && !pipPresentation,
                 modifier = Modifier.fillMaxSize()
             )
@@ -2267,20 +2364,20 @@ private fun LivePortraitOverlayAppBar(
                         anchorInfo.uname.ifBlank { roomTitle },
                         modifier = Modifier.weight(1f, fill = false),
                         color = LiveStatusPalette.MediaContent,
-                        fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     if (onlineRankText.isNotBlank()) {
                         AppText(
                             onlineRankText,
                             modifier = Modifier.padding(start = 10.dp).clickable(onClick = onOpenRank),
-                            color = LiveStatusPalette.MediaContent, fontSize = 12.sp,
+                            color = LiveStatusPalette.MediaContent, style = MaterialTheme.typography.bodySmall,
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
                 AppText(
                     subtitle, color = LiveStatusPalette.MediaContent.copy(alpha = 0.75f),
-                    fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -2563,7 +2660,7 @@ private fun LiveDanmakuSettingsDialog(
                             onValuePreview = { onStylePreview(LiveDanmakuStyleOption.Speed, it) },
                             onValueChangeFinished = { onStyleChanged(LiveDanmakuStyleOption.Speed, it) }
                         )
-                        AppText("按类型屏蔽", style = MaterialTheme.typography.labelLarge)
+                        AppText("按类型屏蔽", style = com.android.purebilibili.core.ui.appSectionLabelTextStyle())
                         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             com.android.purebilibili.core.ui.components.AppFilterChip(!allowScroll, onToggleAllowScroll, label = { AppText("滚动") })
                             com.android.purebilibili.core.ui.components.AppFilterChip(!allowTop, onToggleAllowTop, label = { AppText("顶部") })

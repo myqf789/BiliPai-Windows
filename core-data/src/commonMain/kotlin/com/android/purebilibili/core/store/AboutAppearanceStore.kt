@@ -1,10 +1,11 @@
 package com.android.purebilibili.core.store
-import com.android.purebilibili.core.platform.AppPreferencesStoreFactory
 
-import com.android.purebilibili.core.platform.PlatformContext
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.android.purebilibili.core.platform.AppPreferencesStoreFactory
+import com.android.purebilibili.core.platform.PlatformContext
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -27,6 +28,16 @@ object AboutAppearanceStore {
     val topColorKey = intPreferencesKey("about_miuix_background_top")
     val bottomColorKey = intPreferencesKey("about_miuix_background_bottom")
     val glowColorKey = intPreferencesKey("about_miuix_background_glow")
+
+    private val honeycombDetailsKey = booleanPreferencesKey("about_honeycomb_show_developer_details")
+
+    fun observeHoneycombDetails(context: PlatformContext) = AppPreferencesStoreFactory.get(context, "settings_prefs").data
+        .map { it[honeycombDetailsKey] ?: false }
+        .distinctUntilChanged()
+
+    suspend fun setHoneycombDetails(context: PlatformContext, visible: Boolean) {
+        AppPreferencesStoreFactory.get(context, "settings_prefs").edit { it[honeycombDetailsKey] = visible }
+    }
 
     fun observe(context: PlatformContext) = AppPreferencesStoreFactory.get(context, "settings_prefs").data.map { preferences ->
         val defaults = AboutBackgroundSettings()

@@ -225,6 +225,9 @@ internal fun PortraitVideoEnhancementSurface(
         AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> Anime4KDisplayScaleMode.CROP
         else -> Anime4KDisplayScaleMode.FIT
     }
+    com.android.purebilibili.core.ui.foldable.ReportActiveFoldableSurfaceView(
+        active = !preferTexture || session.usePipeline,
+    )
     Box(modifier) {
         key(session, preferTexture) {
             AndroidView(
@@ -232,6 +235,7 @@ internal fun PortraitVideoEnhancementSurface(
                     val view = if (preferTexture) LayoutInflater.from(ctx)
                         .inflate(R.layout.view_player_texture, null, false) as PlayerView else PlayerView(ctx)
                     view.apply {
+                        setEnableComposeSurfaceSyncWorkaround(true)
                         session.nativeFirstFrame = false
                         session.nativeView = this
                         latestViewChanged(this)
@@ -255,8 +259,6 @@ internal fun PortraitVideoEnhancementSurface(
                     schedulePlayerViewViewportRefresh(
                         playerView = view,
                         resizeMode = resizeMode,
-                        expectedWidth = view.width,
-                        expectedHeight = view.height,
                         videoWidth = session.videoSize.width,
                         videoHeight = session.videoSize.height,
                     )

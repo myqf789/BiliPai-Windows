@@ -1,5 +1,6 @@
 package com.android.purebilibili.feature.video.screen
 
+import com.android.purebilibili.feature.video.ui.components.rememberCommentDockBackdrop
 import com.android.purebilibili.feature.video.ui.components.commentThreadNavigationBlur
 import com.android.purebilibili.feature.video.viewmodel.CommentSubjectKey
 import com.android.purebilibili.feature.video.viewmodel.resolveReplyCount
@@ -11,6 +12,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -53,6 +55,7 @@ import com.android.purebilibili.feature.video.share.buildVideoSharePayload
 import com.android.purebilibili.feature.video.danmaku.DanmakuManager
 import com.android.purebilibili.feature.video.state.VideoPlayerState
 import com.android.purebilibili.feature.video.ui.components.BottomInputBar
+import com.android.purebilibili.feature.video.ui.components.commentReplyButtonBottomInset
 import com.android.purebilibili.feature.video.ui.components.resolveBottomInputBarContentBottomPadding
 import com.android.purebilibili.feature.video.ui.components.shouldUseFloatingLiquidBottomInputBar
 import com.android.purebilibili.feature.home.components.BottomBarMatchedReusableLiquidDock
@@ -184,14 +187,6 @@ internal fun VideoDetailPhoneSuccessContentLayer(
                         val floatingLiquidBottomInputBar = shouldUseFloatingLiquidBottomInputBar(
                             androidNativeLiquidGlassEnabled = androidNativeLiquidGlassEnabled
                         )
-                        // Capture scrolling detail content only; BottomInputBar stays outside
-                        // the source so neither blur nor backdrop samples the bar itself.
-                        val bottomInputBarBackdropSource = if (floatingLiquidBottomInputBar) {
-                            com.android.purebilibili.core.ui.blur.rememberChromeBackdropSource()
-                        } else {
-                            null
-                        }
-                        val bottomInputBarBackdrop = bottomInputBarBackdropSource?.backdrop
                         val showExternalPlaylistQueueBarOnCurrentTab =
                             shouldShowExternalPlaylistQueueBarOnContentTab(
                                 queueAvailable = shouldShowExternalPlaylistQueueBar,
@@ -207,11 +202,42 @@ internal fun VideoDetailPhoneSuccessContentLayer(
                             isFavoriteFolderDialogVisible = showFavoriteFolderDialog,
                             isExternalPlaylistQueueBarVisible = showExternalPlaylistQueueBarOnCurrentTab
                         )
+
+                        // 底栏可见度跟随翻页进度:滑动过程中连续淡入淡出,而不是过半时瞬间弹出。
+                        val commentBarProgress = remember(videoContentPagerState) {
+                            derivedStateOf {
+                                resolveVideoDetailCommentBarProgress(
+                                    pagerPosition = videoContentPagerState.currentPage +
+                                        videoContentPagerState.currentPageOffsetFraction,
+                                    commentTabIndex = VIDEO_CONTENT_COMMENT_TAB_INDEX,
+                                )
+                            }
+                        }
+                        val commentBarVisible by remember(commentBarProgress, showFrozenCommentBar) {
+                            derivedStateOf { showFrozenCommentBar || commentBarProgress.value > 0f }
+                        }
+                        val showCommentEntry = if (floatingLiquidBottomInputBar) {
+                            commentBarVisible
+                        } else {
+                            showFrozenCommentBar && !isCommentThreadVisible
+                        }
+                        val commentDockVisibility = remember(showCommentEntry) {
+                            MutableTransitionState(showCommentEntry)
+                        }
+                        val bottomInputBarBackdropSource = if (floatingLiquidBottomInputBar) {
+                            rememberCommentDockBackdrop(
+                                visibilityState = commentDockVisibility,
+                                contentReady = showCommentEntry,
+                                otherConsumerVisible = showExternalPlaylistQueueBarOnCurrentTab,
+                            )
+                        } else null
+                        val bottomInputBarBackdrop = bottomInputBarBackdropSource?.backdrop
                         val showInteractionActions = shouldShowVideoDetailActionButtons()
                         val videoContentBottomPadding = resolveBottomInputBarContentBottomPadding(
                             showBar = showFrozenCommentBar,
                             floatingLiquidGlass = floatingLiquidBottomInputBar,
-                            showActionButtonsFallback = showInteractionActions
+                            showActionButtonsFallback = showInteractionActions,
+                            replyButtonBottomInset = if (floatingLiquidBottomInputBar) 0.dp else commentReplyButtonBottomInset(),
                         )
                         val currentPageIndex = success.info.pages
                             .indexOfFirst { it.cid == success.info.cid }
@@ -401,21 +427,7 @@ internal fun VideoDetailPhoneSuccessContentLayer(
                                 )
                             }
                         }
-
-                        // 底栏可见度跟随翻页进度:滑动过程中连续淡入淡出,而不是过半时瞬间弹出。
-                        val commentBarProgress = remember(videoContentPagerState) {
-                            derivedStateOf {
-                                resolveVideoDetailCommentBarProgress(
-                                    pagerPosition = videoContentPagerState.currentPage +
-                                        videoContentPagerState.currentPageOffsetFraction,
-                                    commentTabIndex = VIDEO_CONTENT_COMMENT_TAB_INDEX,
-                                )
-                            }
-                        }
-                        val commentBarVisible by remember(commentBarProgress, showFrozenCommentBar) {
-                            derivedStateOf { showFrozenCommentBar || commentBarProgress.value > 0f }
-                        }
-                        if (commentBarVisible) {
+                        if (showCommentEntry) {
                             BottomInputBar(
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
@@ -424,6 +436,8 @@ internal fun VideoDetailPhoneSuccessContentLayer(
                                         alpha = progress
                                         translationY = (1f - progress) * 32f
                                     },
+                                floatingLiquidGlass = floatingLiquidBottomInputBar,
+                                glassVisibilityState = commentDockVisibility,
                                 isLiked = engagementState.isLiked,
                                 likeStatusKnown = engagementState.likeStatusKnown,
                                 isFavorited = engagementState.isFavorited,
@@ -452,19 +466,14 @@ internal fun VideoDetailPhoneSuccessContentLayer(
                                     android.util.Log.d("VideoDetailScreen", "Comment input clicked")
                                     playbackActions.openRootCommentComposer()
                                 },
-                                backdrop = if (floatingLiquidBottomInputBar) {
-                                    bottomInputBarBackdrop
-                                } else {
-                                    null
-                                },
-                                hazeState = hazeState,
+                                backdrop = bottomInputBarBackdrop,
                                 isScrollInProgressProvider = {
                                     introListState.isScrollInProgress ||
                                         commentListState.isScrollInProgress ||
                                         videoContentPagerState.isScrollInProgress
                                 },
                                 scrollPositionProvider = {
-                                    val state = if (videoContentPagerState.currentPage == 0) {
+                                    val state = if (floatingLiquidBottomInputBar && videoContentPagerState.currentPage == 0) {
                                         introListState
                                     } else {
                                         commentListState

@@ -24,7 +24,6 @@ import com.android.purebilibili.core.ui.components.AppPreference
 import com.android.purebilibili.core.ui.components.AppSwitchPreference
 import com.android.purebilibili.core.ui.components.AppText
 import com.android.purebilibili.core.ui.components.AppTextButton
-import com.android.purebilibili.core.ui.components.AppTextField
 import com.android.purebilibili.feature.settings.SettingsIconRole
 import com.android.purebilibili.feature.settings.rememberFeatureString
 import com.android.purebilibili.feature.settings.rememberSettingsSemanticIcon
@@ -113,83 +112,6 @@ fun ContentPatternListSection(
 }
 
 @Composable
-fun AiReplyFilterPreference() {
-    val context = LocalPlatformContext.current
-    val snapshot by ContentFilterRules.current.collectAsStateWithLifecycle()
-    val coroutineScope = rememberCoroutineScope()
-    var editing by remember { mutableStateOf(false) }
-    var draft by remember { mutableStateOf("") }
-
-    AppPreference(
-        title = rememberFeatureString("ai_reply_filter_title"),
-        subtitle = if (snapshot.hideAiReplies) {
-            rememberFeatureString("ai_reply_filter_on")
-        } else {
-            rememberFeatureString("ai_reply_filter_off")
-        },
-        icon = rememberSettingsSemanticIcon(SettingsIconRole.AI_COMMENT_FILTER),
-        onClick = {
-            draft = snapshot.aiReplyAllowlistMids.joinToString(", ")
-            editing = true
-        },
-    )
-
-    if (editing) {
-        val parsed = remember(draft) { parseAllowlistMids(draft) }
-        val valid = parsed != null
-        AppAlertDialog(
-            onDismissRequest = { editing = false },
-            title = { AppText(rememberFeatureString("ai_reply_filter_title")) },
-            text = {
-                Column {
-                    AppText(
-                        rememberFeatureString("ai_reply_filter_description"),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    AppSwitchPreference(
-                        title = rememberFeatureString("ai_reply_filter_hide"),
-                        checked = snapshot.hideAiReplies,
-                        onCheckedChange = { checked ->
-                            coroutineScope.launch { ContentFilterRules.setHideAiReplies(context, checked) }
-                        },
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    AppTextField(
-                        value = draft,
-                        onValueChange = { draft = it },
-                        label = { AppText(rememberFeatureString("ai_reply_filter_allowlist")) },
-                        supportingText = {
-                            AppText(
-                                rememberFeatureString(
-                                    if (valid) "ai_reply_filter_allowlist_hint" else "ai_reply_filter_invalid_uid"
-                                )
-                            )
-                        },
-                        isError = !valid,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            },
-            confirmButton = {
-                AppTextButton(
-                    enabled = valid,
-                    onClick = {
-                        parsed?.let { mids ->
-                            coroutineScope.launch { ContentFilterRules.setAiReplyAllowlistMids(context, mids) }
-                        }
-                        editing = false
-                    },
-                ) { AppText(rememberFeatureString("ai_reply_filter_save")) }
-            },
-            dismissButton = {
-                AppTextButton(onClick = { editing = false }) { AppText(rememberFeatureString("cancel")) }
-            },
-        )
-    }
-}
-
-@Composable
 fun RepeatedReplyFilterPreference() {
     val context = LocalPlatformContext.current
     val snapshot by ContentFilterRules.current.collectAsStateWithLifecycle()
@@ -223,16 +145,4 @@ fun BlockedUpsSection() {
             },
         )
     }
-}
-
-private fun parseAllowlistMids(raw: String): Set<Long>? {
-    if (raw.isBlank()) return emptySet()
-    val tokens = raw.split(',', '，', '\n', ' ').map { it.trim() }.filter { it.isNotEmpty() }
-    val out = linkedSetOf<Long>()
-    for (token in tokens) {
-        val mid = token.toLongOrNull() ?: return null
-        if (mid <= 0L) return null
-        out += mid
-    }
-    return out
 }

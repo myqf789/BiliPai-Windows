@@ -45,7 +45,6 @@ class RenderEngine(private val mController: DanmakuController) : ITouchDelegate 
     private val mDrawCachePool = DrawCachePool()
     private var mWidth = 0
     private var mHeight = 0
-    private var mSaveLayerValue = 0
     private val mDrawItems = ArrayList<DrawItem<DanmakuData>>()
     private val mIncomingData = ArrayList<DanmakuData>()
     private val mDrawOrderComparator = compareBy<DrawItem<DanmakuData>>(
@@ -120,7 +119,8 @@ class RenderEngine(private val mController: DanmakuController) : ITouchDelegate 
         return onDrawingDanmakuCount
     }
 
-    fun draw(canvas: Canvas) {
+    fun draw(canvas: Canvas, contentAlpha: Int = 255) {
+        if (contentAlpha == 0) return
         if (mController.config.debug.showBounds) {
             mRenderLayers.forEach {
                 it.drawBounds(canvas)
@@ -134,7 +134,7 @@ class RenderEngine(private val mController: DanmakuController) : ITouchDelegate 
         sortOnlyIfOutOfOrder(mDrawItems, mDrawOrderComparator)
 
         var hasVisibleDanmaku = false
-        var hasMaskPath = false
+        var activeMaskItem: MaskDrawItem? = null
         var layerLeft = mWidth.toFloat()
         var layerTop = mHeight.toFloat()
         var layerRight = 0F
@@ -143,8 +143,9 @@ class RenderEngine(private val mController: DanmakuController) : ITouchDelegate 
             for (i in 0 until mDrawItems.size) {
                 val item = mDrawItems[i]
                 if (item.data?.layerType == LAYER_TYPE_MASK) {
-                    if ((item as? MaskDrawItem)?.drawPath?.isEmpty == false) {
-                        hasMaskPath = true
+                    val maskItem = item as? MaskDrawItem
+                    if (maskItem?.hasMask == true) {
+                        activeMaskItem = maskItem
                     }
                 } else if (item.isVisible) {
                     hasVisibleDanmaku = true
@@ -157,14 +158,20 @@ class RenderEngine(private val mController: DanmakuController) : ITouchDelegate 
                 }
             }
         }
-        val hasActiveMask = hasVisibleDanmaku && hasMaskPath
-        if (hasActiveMask) {
-            val left = layerLeft.coerceIn(0F, mWidth.toFloat())
-            val top = layerTop.coerceIn(0F, mHeight.toFloat())
-            val right = layerRight.coerceIn(left, mWidth.toFloat())
-            val bottom = layerBottom.coerceIn(top, mHeight.toFloat())
-            @Suppress("DEPRECATION")
-            mSaveLayerValue = canvas.saveLayer(left, top, right, bottom, null, Canvas.ALL_SAVE_FLAG)
+        val left = layerLeft.coerceIn(0F, mWidth.toFloat())
+        val top = layerTop.coerceIn(0F, mHeight.toFloat())
+        val right = layerRight.coerceIn(left, mWidth.toFloat())
+        val bottom = layerBottom.coerceIn(top, mHeight.toFloat())
+        val hasActiveMask = hasVisibleDanmaku &&
+            activeMaskItem != null &&
+            right > left &&
+            bottom > top &&
+            activeMaskItem.drawBounds.intersects(left, top, right, bottom)
+        val saveLayerCount = when {
+            hasActiveMask -> canvas.saveLayerAlpha(left, top, right, bottom, contentAlpha)
+            contentAlpha < 255 && mDrawItems.any { it.isVisible } ->
+                canvas.saveLayerAlpha(null, contentAlpha)
+            else -> -1
         }
 
         mDrawItems.forEach {
@@ -175,8 +182,8 @@ class RenderEngine(private val mController: DanmakuController) : ITouchDelegate 
             }
         }
 
-        if (hasActiveMask) {
-            canvas.restoreToCount(mSaveLayerValue)
+        if (saveLayerCount >= 0) {
+            canvas.restoreToCount(saveLayerCount)
         }
         mDrawItems.clear()
     }

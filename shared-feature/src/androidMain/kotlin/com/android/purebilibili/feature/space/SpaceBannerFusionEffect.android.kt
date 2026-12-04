@@ -90,19 +90,16 @@ internal actual fun SpaceBannerFusionEffect(
     val latestEnabled = rememberUpdatedState(enabled)
     val host = remember { arrayOfNulls<ProfileAvatarFusionView>(1) }
     LaunchedEffect(Unit) {
-        snapshotFlow { Triple(latestProgress.value(), latestEnabled.value, latestLowBudget.value) }
-            .collect { host[0]?.prepareFrame() }
+        snapshotFlow {
+            val motionEnabled = latestEnabled.value
+            Triple(if (motionEnabled) latestProgress.value() else 0f, motionEnabled, latestLowBudget.value)
+        }.collect { host[0]?.prepareFrame() }
     }
     AndroidView(
         modifier = modifier
             .onGloballyPositioned { coordinates ->
                 val origin = coordinates.positionInWindow()
                 host[0]?.setViewportOrigin(origin.x, origin.y)
-            }
-            .drawWithContent {
-                latestProgress.value()
-                host[0]?.prepareFrame()
-                drawContent()
             },
         factory = { context ->
             ProfileAvatarFusionView(context, !lowBudget).apply {

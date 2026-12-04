@@ -1,5 +1,6 @@
 package com.android.purebilibili.feature.audio.bgm
 
+import com.android.purebilibili.core.ui.components.rememberContentImageDimFilter
 import com.android.purebilibili.core.ui.AppSurfaceTokens
 
 import com.android.purebilibili.core.ui.AppContentColors
@@ -32,7 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel as composeViewModel
-import coil3.compose.AsyncImage
+import com.android.purebilibili.core.ui.components.PageAwareAsyncImage as AsyncImage
 import com.android.purebilibili.core.store.TokenManager
 import com.android.purebilibili.core.ui.*
 import com.android.purebilibili.core.ui.components.*
@@ -194,6 +195,11 @@ private fun BgmDetailContent(
     val listState = rememberLazyListState()
     val detail = state.detail
     val canComment = detail?.musicComment?.oid?.let { it > 0 } == true && detail?.flowAttr?.noComment != true
+    val nowPlayingAvoidance = if (rememberNowPlayingBarOverlayVisible()) {
+        NowPlayingBarOverlayAvoidancePadding
+    } else {
+        0.dp
+    }
     AppScaffold(
         modifier = modifier,
         topBar = { AppTopBar(
@@ -202,27 +208,31 @@ private fun BgmDetailContent(
             actions = { AppTextButton(onClick = onRetry, enabled = !state.loading && !state.updatingWish) { AppText("刷新") } },
         ) },
         bottomBar = {
-            if (detail != null && !showVideos) AppSurface {
-                Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    if (detail.flowAttr?.noShare != true) AppTextButton(onClick = onShare, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { AppText("分享") }
-                    AppTextButton(onClick = onWish, enabled = !state.updatingWish && !state.loading, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                        AppText("${if (detail.wishListen) "已点赞" else "点赞"} ${FormatUtils.formatStat(detail.wishCount.toLong())}",
-                            color = if (detail.wishListen) AppContentColors.accent() else AppContentColors.primaryText())
+            if (detail != null && !showVideos) {
+                AppSurface {
+                    Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                        ) {
+                            if (detail.flowAttr?.noShare != true) AppTextButton(onClick = onShare, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { AppText("分享") }
+                            AppTextButton(onClick = onWish, enabled = !state.updatingWish && !state.loading, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                                AppText("${if (detail.wishListen) "已点赞" else "点赞"} ${FormatUtils.formatStat(detail.wishCount.toLong())}",
+                                    color = if (detail.wishListen) AppContentColors.accent() else AppContentColors.primaryText())
+                            }
+                        }
+                        Spacer(Modifier.height(nowPlayingAvoidance))
                     }
                 }
+            } else if (nowPlayingAvoidance > 0.dp) {
+                Spacer(Modifier.fillMaxWidth().navigationBarsPadding().height(nowPlayingAvoidance))
             }
         },
         floatingActionButton = {
             if (canComment && !showVideos && !state.loading) {
-                // 听视频小横条悬浮时上浮避让（与首页/动态页 76dp 预留一致），避免挡住入口
-                val nowPlayingBarOverlayVisible by com.android.purebilibili.feature.audio.player
-                    .AudioNowPlayingSession.barOverlayVisible
-                    .collectAsStateWithLifecycle()
                 AppButton(
                     onClick = onCompose,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .padding(bottom = if (nowPlayingBarOverlayVisible) 76.dp else 0.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
                 ) { AppText("写评论") }
             }
         },
@@ -246,12 +256,12 @@ private fun BgmDetailContent(
                 val commentList: @Composable (Modifier, Boolean) -> Unit = { listModifier, includeDetails ->
                     LazyColumn(modifier = listModifier, state = listState, contentPadding = PaddingValues(bottom = 100.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (includeDetails) {
-                            item("music-info") { BgmInfoCard(detail, onVideosClick, onVideoClick, onUserClick, Modifier.fillMaxWidth().padding(12.dp)) }
-                            item("heat-chart") { BgmHeatChart(detail.hotSongHeat?.songHeat.orEmpty(), Modifier.fillMaxWidth().padding(16.dp)) }
+                            item(key = "music-info", contentType = "music_info") { BgmInfoCard(detail, onVideosClick, onVideoClick, onUserClick, Modifier.fillMaxWidth().padding(12.dp)) }
+                            item(key = "heat-chart", contentType = "heat_chart") { BgmHeatChart(detail.hotSongHeat?.songHeat.orEmpty(), Modifier.fillMaxWidth().padding(16.dp)) }
                         }
                         if (commentsEnabled) {
-                            item("comment-sort") { CommentSortHeader(comments.replyCount, comments.sortMode, onSort) }
-                            items(comments.replies, key = { "reply-${it.rpid}" }) { reply ->
+                            item(key = "comment-sort", contentType = "comment_sort") { CommentSortHeader(comments.replyCount, comments.sortMode, onSort) }
+                            items(comments.replies, key = { "reply-${it.rpid}" }, contentType = { "reply_item" }) { reply ->
                                 val menuBindings = resolveReplyMenuBindings(
                                     item = reply,
                                     currentMid = comments.currentMid,
@@ -278,13 +288,13 @@ private fun BgmDetailContent(
                                     onToggleTopClick = menuBindings.onToggleTopClick,
                                 )
                             }
-                            item("comment-status") {
+                            item(key = "comment-status", contentType = "comment_status") {
                                 Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                     when {
                                         comments.isRepliesLoading -> AppCircularProgressIndicator()
                                         comments.repliesError != null -> { AppText(comments.repliesError); AppTextButton(onClick = onLoadMore) { AppText("重试") } }
                                         comments.replies.isEmpty() -> {
-                                            EmptyState(message = "还没有评论，来聊聊这首音乐吧", enableEasterEgg = false)
+                                            EmptyState(message = "还没有评论，来聊聊这首音乐吧")
                                             AppTextButton(onClick = onCompose, modifier = Modifier.heightIn(min = 48.dp)) { AppText("写评论") }
                                         }
                                         !comments.isRepliesEnd -> AppTextButton(onClick = onLoadMore) { AppText("加载更多") }
@@ -326,7 +336,16 @@ private fun BgmInfoCard(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 AppSurface(onClick = { cover = true }, modifier = Modifier.size(80.dp), shape = RoundedCornerShape(12.dp)) {
-                    AsyncImage(FormatUtils.fixImageUrl(detail.mvCover), "音乐封面", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    val sizedCover = remember(detail.mvCover) {
+                        FormatUtils.buildSizedImageUrl(detail.mvCover, width = 240, height = 240)
+                    }
+                    AsyncImage(
+                        model = sizedCover,
+                        contentDescription = "音乐封面",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                        colorFilter = rememberContentImageDimFilter(),
+                    )
                 }
                 Column(Modifier.weight(1f)) {
                     AppTextButton(onClick = {
@@ -343,8 +362,11 @@ private fun BgmInfoCard(
                     detail.artistsList.forEach { artist ->
                         AppTextButton(onClick = { if (artist.mid > 0) onUserClick(artist.mid) else copy(artist.name) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.heightIn(min = 48.dp)) {
                             if (artist.face.isNotBlank()) {
+                                val sizedFace = remember(artist.face) {
+                                    FormatUtils.buildSizedImageUrl(artist.face, width = 96, height = 96)
+                                }
                                 AsyncImage(
-                                    model = FormatUtils.fixImageUrl(artist.face),
+                                    model = sizedFace,
                                     contentDescription = null,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.size(24.dp).clip(CircleShape),
@@ -404,13 +426,20 @@ private fun BgmVideos(detail: BgmDetailData, videos: List<BgmRecommendVideo>, on
                 ((contentWidth + spacing) / (160.dp.roundToPx() + spacing)).coerceAtLeast(1)
             }
             val alignRows = columns > 1 && !LocalFullVideoCardContentVisible.current
+            val videoKeys = remember(videos) {
+                com.android.purebilibili.feature.list.resolveCommonListRenderKeys(videos.map { "${it.bvid}:${it.cid}" })
+            }
+            val alignedRows = remember(alignRows, videos.size, columns) {
+                if (alignRows) {
+                    com.android.purebilibili.feature.home.resolveHomeFeedAlignedRows(videos.size, columns)
+                } else emptyList()
+            }
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
                 contentPadding = PaddingValues(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                val videoKeys = videos.map { "${it.bvid}:${it.cid}" }
                 val renderVideo: @Composable (Int, Modifier) -> Unit = { index, cardModifier ->
                     val video = videos[index]
                     Column(modifier = cardModifier) {
@@ -419,15 +448,17 @@ private fun BgmVideos(detail: BgmDetailData, videos: List<BgmRecommendVideo>, on
                             owner = Owner(mid = video.mid, name = video.upNickName), stat = Stat(view = video.play, danmaku = video.danmu), duration = video.duration),
                             index = index, animationEnabled = false, glassEnabled = false, blurEnabled = false,
                             onClick = { _, _ -> onVideoClick(video.bvid, video.cid, video.cover) })
-                        val labels = (video.labelList.map { it.name } + video.label).filter { it.isNotBlank() }
-                        if (labels.isNotEmpty()) AppText(labels.joinToString(" · "), style = MaterialTheme.typography.labelSmall)
+                        val labels = remember(video.labelList, video.label) {
+                            (video.labelList.map { it.name } + video.label).filter { it.isNotBlank() }.joinToString(" · ")
+                        }
+                        if (labels.isNotEmpty()) AppText(labels, style = MaterialTheme.typography.labelSmall)
                     }
                 }
                 if (!alignRows) {
-                    itemsIndexed(videos, key = { index, _ -> videoKeys[index] }) { index, _ -> renderVideo(index, Modifier) }
+                    itemsIndexed(videos, key = { index, _ -> videoKeys[index] }, contentType = { _, _ -> "bgm_video" }) { index, _ -> renderVideo(index, Modifier) }
                 } else {
-                    com.android.purebilibili.feature.home.resolveHomeFeedAlignedRows(videos.size, columns).forEach { row ->
-                        item(key = "bgm_video_row_${videoKeys[row.first]}", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                    alignedRows.forEach { row ->
+                        item(key = "bgm_video_row_${videoKeys[row.first]}", contentType = "bgm_video_row", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                             com.android.purebilibili.feature.home.HomeAlignedVideoRow(
                                 indices = row,
                                 itemKeys = videoKeys,

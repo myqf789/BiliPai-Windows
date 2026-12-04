@@ -16,6 +16,9 @@ import com.android.purebilibili.core.platform.PlatformToastBridge
 import com.android.purebilibili.core.util.LocalWindowSizeClass
 import androidx.compose.ui.unit.dp
 import com.android.purebilibili.core.ui.AppModalBottomSheet
+import com.android.purebilibili.core.ui.adaptive.adaptiveExternalTextDragSource
+import com.android.purebilibili.core.ui.adaptive.buildUrlDragShareText
+import com.android.purebilibili.core.ui.adaptive.touchLongPressExternalTextDragSource
 import com.android.purebilibili.core.ui.components.*
 import com.android.purebilibili.core.ui.common.copyPlainTextToClipboard
 
@@ -49,7 +52,22 @@ internal fun ContentShareSheet(
         Column(Modifier.fillMaxWidth().heightIn(max = (LocalWindowSizeClass.current.heightDp.value * 0.9f).dp)
             .verticalScroll(scrollState).then(if (anchoredGlass) Modifier else Modifier.navigationBarsPadding())
             .padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            AppText("分享「${source.title}」", maxLines = 2)
+            AppText(
+                text = "分享「${source.title}」",
+                maxLines = 2,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .touchLongPressExternalTextDragSource(
+                        label = payload.title.ifBlank { "BiliPai" },
+                        textProvider = { buildUrlDragShareText(payload.url, payload.title) },
+                        previewTitleProvider = { payload.title },
+                    )
+                    .adaptiveExternalTextDragSource(
+                        label = payload.title.ifBlank { "BiliPai" },
+                        textProvider = { buildUrlDragShareText(payload.url, payload.title) },
+                        previewTitleProvider = { payload.title },
+                    ),
+            )
             if (source.positionMs > 0) Row(
                 modifier = Modifier.fillMaxWidth().toggleable(
                     value = precise,

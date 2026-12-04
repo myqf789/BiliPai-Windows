@@ -28,7 +28,8 @@ data class CastPluginPlaybackState(
     val currentPositionMs: Long = 0L,
     val durationMs: Long = 0L,
     val bufferedPositionMs: Long = 0L,
-    val canSeek: Boolean = true
+    val canSeek: Boolean = true,
+    val sessionId: String? = null,
 )
 
 private val defaultPlaybackState: StateFlow<CastPluginPlaybackState> =
@@ -40,6 +41,8 @@ enum class CastDiscoveryRequirement {
     NONE,
     RAW_LOCAL_NETWORK
 }
+
+enum class CastSessionAction { PLAY, PAUSE, STOP }
 
 interface CastPluginApi : Plugin {
     val routes: StateFlow<List<CastPluginRoute>>
@@ -70,4 +73,6 @@ interface CastPluginApi : Plugin {
         Result.failure(UnsupportedOperationException("暂停控制不支持"))
     suspend fun seek(positionMs: Long): Result<Unit> =
         Result.failure(UnsupportedOperationException("进度控制不支持"))
+    suspend fun controlSession(sessionId: String, action: CastSessionAction): Result<Unit> =
+        Result.failure(UnsupportedOperationException("不支持会话控制"))
 }

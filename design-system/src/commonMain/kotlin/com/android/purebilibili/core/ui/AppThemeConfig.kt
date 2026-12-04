@@ -30,6 +30,7 @@ data class AppThemeConfig(
     val progressiveTopFadeEnabled: Boolean = true,
     val hapticFeedbackEnabled: Boolean = true,
     val hapticSettings: AppHapticSettings = AppHapticSettings(),
+    val hapticTexture: AppHapticTexture = AppHapticTexture.CRISP_TIGHT,
     val globalTextTapCopyEnabled: Boolean = false,
     val uiEntranceAnimationEnabled: Boolean = true,
     val globalDragFeedbackEnabled: Boolean = true,
@@ -104,9 +105,14 @@ fun ProvideAppThemeConfig(
     CompositionLocalProvider(LocalAppThemeConfig provides config) {
         val platformHaptic = LocalHapticFeedback.current
         val delegate = (platformHaptic as? AppPolicyHapticFeedback)?.delegate ?: platformHaptic
+        val dispatcher = rememberPlatformRichHapticDispatcher()
         val latestConfig = rememberUpdatedState(config)
-        val sceneHaptic = remember(delegate) {
-            AppPolicyHapticFeedback(delegate, { latestConfig.value })
+        val sceneHaptic = remember(delegate, dispatcher) {
+            AppPolicyHapticFeedback(
+                delegate = delegate,
+                configProvider = { latestConfig.value },
+                richHapticDispatcher = dispatcher,
+            )
         }
         CompositionLocalProvider(
             LocalHapticFeedback provides sceneHaptic,
