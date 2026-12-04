@@ -109,6 +109,7 @@ compose.desktop {
             "-XX:G1PeriodicGCInterval=30000",
             "-XX:MinHeapFreeRatio=10",
             "-XX:MaxHeapFreeRatio=20",
+            "-Dskiko.renderApi=DIRECT3D",
         )
         nativeDistributions {
             targetFormats(
@@ -117,12 +118,65 @@ compose.desktop {
             )
             packageName = "BiliPai"
             packageVersion = "0.10.6"
+            description = "BiliPai Windows 10 KMP Desktop Client"
+            vendor = "BiliPai"
             modules(
+                "java.desktop",
                 "java.logging",
+                "java.management",
                 "java.naming",
                 "java.sql",
+                "java.xml",
+                "jdk.crypto.ec",
                 "jdk.unsupported",
             )
+            windows {
+                perUserInstall = true
+                dirChooser = true
+            }
         }
     }
+}
+
+val portableStageRootDir = layout.buildDirectory.dir("portable")
+val portableAppStageDir = layout.buildDirectory.dir("portable/BiliPai")
+
+val stagePortableBundle = tasks.register<Sync>("stagePortableBundle") {
+    group = "distribution"
+    description = "Assembles self-contained Win10 x64 portable BiliPai bundle with jlink runtime, libmpv, Anime4K shaders, and portable data/ marker."
+    dependsOn("createDistributable")
+
+    from(layout.buildDirectory.dir("compose/binaries/main/app/BiliPai"))
+    from(layout.projectDirectory.dir("native/win-x64")) {
+        include("libmpv-2.dll", "vulkan-1.dll", "SHA256SUMS.txt")
+    }
+    from(rootProject.layout.projectDirectory.dir("app/src/main/assets/anime4k")) {
+        into("anime4k")
+    }
+    into(portableAppStageDir)
+
+    doLast {
+        val stageRoot = portableAppStageDir.get().asFile
+        val dataRoot = stageRoot.resolve("data")
+        listOf("config", "db", "cache", "cache/image", "downloads", "logs").forEach { sub ->
+            dataRoot.resolve(sub).mkdirs()
+        }
+        dataRoot.resolve(".portable").writeText(
+            "portable=true\napp=BiliPai\nversion=0.10.6\n",
+            Charsets.UTF_8,
+        )
+        dataRoot.resolve("config/portable-paths.properties").writeText(
+            "portable.mode=true\n",
+            Charsets.UTF_8,
+        )
+    }
+}
+
+val packagePortableZip = tasks.register<Zip>("packagePortableZip") {
+    group = "distribution"
+    description = "Packages BiliPai-Win10-x64-portable.zip containing BiliPai.exe, jlink runtime, libmpv-2.dll, vulkan-1.dll, anime4k/*.glsl, and portable data/ marker."
+    dependsOn(stagePortableBundle)
+    from(portableStageRootDir)
+    archiveFileName.set("BiliPai-Win10-x64-portable.zip")
+    destinationDirectory.set(layout.buildDirectory.dir("distributions"))
 }

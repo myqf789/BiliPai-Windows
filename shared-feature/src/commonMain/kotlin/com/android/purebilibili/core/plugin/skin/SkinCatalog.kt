@@ -1,0 +1,124 @@
+package com.android.purebilibili.core.plugin.skin
+
+import com.android.purebilibili.core.platform.PlatformContext
+import com.android.purebilibili.core.platform.appScopeContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+@Serializable
+data class SkinCatalog(
+    val catalogVersion: Int,
+    val sourceRepo: String,
+    val sourceBranch: String,
+    val frozen: Boolean = true,
+    val themes: List<SkinCatalogEntry> = emptyList()
+)
+
+@Serializable
+data class SkinCatalogEntry(
+    val id: String,
+    val name: String,
+    val previewUrl: String,
+    val packageZipUrl: String? = null,
+    val packageUrlCdn: String? = null,
+    val themeMetadataUrl: String? = null,
+    val colorMode: String? = null,
+    val color: String? = null,
+    val colorSecondPage: String? = null,
+    val tailColor: String? = null,
+    val officialExample: Boolean = false,
+    val licenseNote: String? = null,
+    val effectAssets: SkinCatalogEffectAssets = SkinCatalogEffectAssets(),
+    val capabilities: SkinCatalogCapabilities = SkinCatalogCapabilities()
+) {
+    /** 优先用 GitHub raw https 包；回退官方 CDN（已由 normalizeSkinPackageUrl 升级为 https）。 */
+    fun preferredPackageUrl(): String? = packageZipUrl ?: packageUrlCdn
+
+    /** GitHub 目录中的主题元数据；旧版内置索引无需新增字段即可按 zip 同目录推导。 */
+    fun resolvedThemeMetadataUrl(): String? = themeMetadataUrl ?: (packageZipUrl ?: previewUrl)
+        .substringBeforeLast('/', missingDelimiterValue = "")
+        .takeIf { it.isNotBlank() }
+        ?.plus("/%E4%B8%AA%E6%80%A7%E8%A3%85%E6%89%AE.json")
+
+    val displayName: String
+        get() = name.takeUnless { it.contains('\uFFFD') } ?: id
+
+    val isDark: Boolean get() = colorMode?.equals("dark", ignoreCase = true) == true
+}
+
+@Serializable
+data class SkinCatalogEffectAssets(
+    val loadingAnimationUrl: String? = null,
+    val loadingFrameUrl: String? = null,
+    val likeEffectAnimationUrl: String? = null,
+    val likeEffectPreviewUrl: String? = null,
+    val playerProgressIconUrl: String? = null,
+    val playerProgressDraggingIconUrl: String? = null,
+    val playerProgressStaticIconUrl: String? = null,
+) {
+    val isEmpty: Boolean get() = listOf(
+        loadingAnimationUrl,
+        loadingFrameUrl,
+        likeEffectAnimationUrl,
+        likeEffectPreviewUrl,
+        playerProgressIconUrl,
+        playerProgressDraggingIconUrl,
+        playerProgressStaticIconUrl,
+    ).all { it.isNullOrBlank() }
+}
+
+@Serializable
+data class SkinCatalogCapabilities(
+    val bottomBarIcons: Boolean = false,
+    val bottomBarTrim: Boolean = false,
+    val profileBackground: Boolean = false,
+    val profileVideo: Boolean = false,
+    val topAtmosphere: Boolean = false,
+    val topTabBackground: Boolean = false,
+    val sideBackground: Boolean = false,
+    val drawerBottomTrim: Boolean = false,
+    val publishIcon: Boolean = false,
+    val animatedIcons: Boolean = false,
+    val loadingAnimation: Boolean = false,
+    val likeEffect: Boolean = false,
+    val playerProgress: Boolean = false,
+) {
+    fun labels(): List<String> = buildList {
+        if (bottomBarIcons) add("底栏图标")
+        if (bottomBarTrim) add("底栏饰面")
+        if (profileBackground) add("个人页背景")
+        if (profileVideo) add("个人页动效")
+        if (topAtmosphere) add("顶部氛围")
+        if (topTabBackground) add("标签背景")
+        if (sideBackground) add("侧栏背景")
+        if (drawerBottomTrim) add("侧栏底饰")
+        if (publishIcon) add("发布图标")
+        if (animatedIcons) add("底栏动效")
+        if (loadingAnimation) add("加载动画")
+        if (likeEffect) add("点赞效果")
+        if (playerProgress) add("进度条")
+    }
+
+    val isEmpty: Boolean get() =
+        !bottomBarIcons && !bottomBarTrim && !profileBackground && !profileVideo &&
+            !topAtmosphere && !topTabBackground && !sideBackground &&
+            !drawerBottomTrim && !publishIcon && !animatedIcons && !loadingAnimation &&
+            !likeEffect && !playerProgress
+}
+
+expect object SkinCatalogAssetLoader {
+    fun readCatalogJson(context: PlatformContext, fileName: String): String
+}
+
+object SkinCatalogLoader {
+    private const val ASSET_NAME = "rovniced-skin-catalog.json"
+    private val json = Json { ignoreUnknownKeys = true }
+
+    fun load(context: PlatformContext): Result<SkinCatalog> = runCatching {
+        val raw = SkinCatalogAssetLoader.readCatalogJson(context.appScopeContext(), ASSET_NAME)
+        json.decodeFromString(SkinCatalog.serializer(), raw)
+    }
+
+    fun loadOrDefault(context: PlatformContext): SkinCatalog =
+        load(context).getOrDefault(SkinCatalog(catalogVersion = 0, sourceRepo = "", sourceBranch = ""))
+}

@@ -31,22 +31,6 @@ import java.io.FileOutputStream
 import java.util.UUID
 
 private const val DEFAULT_MUXER_SAMPLE_BUFFER_SIZE_BYTES = 1024 * 1024
-private val PARTIAL_CONTENT_RANGE_REGEX = Regex("""bytes (\d+)-(\d+)/(\d+|\*)""")
-
-internal fun isValidPartialContentResponse(
-    responseCode: Int,
-    contentRange: String?,
-    requestedStart: Long,
-    requestedEnd: Long,
-    expectedTotal: Long? = null,
-): Boolean {
-    if (responseCode != 206) return false
-    val match = PARTIAL_CONTENT_RANGE_REGEX.matchEntire(contentRange?.trim().orEmpty()) ?: return false
-    val actualStart = match.groupValues[1].toLongOrNull() ?: return false
-    val actualEnd = match.groupValues[2].toLongOrNull() ?: return false
-    return actualStart == requestedStart && actualEnd == requestedEnd &&
-        (expectedTotal == null || match.groupValues[3].toLongOrNull() == expectedTotal)
-}
 
 internal fun resolveMuxerSampleBufferSize(
     maxInputSizes: List<Int>,

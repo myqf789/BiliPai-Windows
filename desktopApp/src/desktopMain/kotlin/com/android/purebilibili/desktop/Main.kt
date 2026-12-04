@@ -7,7 +7,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
@@ -19,11 +21,18 @@ import com.android.purebilibili.core.network.policy.GithubMirrorSettings
 import com.android.purebilibili.core.platform.AppRuntimeContext
 import com.android.purebilibili.core.platform.PlatformContext
 import com.android.purebilibili.core.store.DEFAULT_PLAYBACK_SPEED_OPTIONS
-import com.android.purebilibili.desktop.player.DesktopPlayerHostScreen
 import com.android.purebilibili.desktop.player.DesktopPlayerSessionController
 import com.android.purebilibili.desktop.player.DesktopPlayerSmokeRunner
+import com.android.purebilibili.desktop.power.DesktopPowerController
+import com.android.purebilibili.desktop.shell.DesktopPiPWindow
+import com.android.purebilibili.desktop.shell.DesktopShellScreen
+import com.android.purebilibili.desktop.shell.Win10NativeWindowSupport
+import com.android.purebilibili.desktop.shell.Win10SnapSide
+import com.android.purebilibili.desktop.tray.DesktopTrayController
 import com.android.purebilibili.plugin.sdk.DesktopPluginPlatformContext
 import com.android.purebilibili.plugin.sdk.PluginPlatformContext
+import java.awt.Dimension
+import java.awt.Frame
 
 fun main(args: Array<String>) {
     val storageConfig = PortableDataPaths.loadOrInitialize()
@@ -53,6 +62,8 @@ fun main(args: Array<String>) {
 
     logger.info(
         "BiliPai Desktop bootstrap: os=${runtimePolicy.osName} ${runtimePolicy.osVersion} (${runtimePolicy.osArch}), " +
+            "build=${runtimePolicy.buildInfo.buildNumber}, " +
+            "darkAttr=${runtimePolicy.darkTitleBarDwmAttribute}, " +
             "micaEnabled=${runtimePolicy.enableWin11MicaBackdrop}, " +
             "dataDir=${storageConfig.rootDir}, " +
             "coilMemLimitMb=${DesktopCoilConfig.DEFAULT_MEMORY_CACHE_MAX_BYTES / (1024 * 1024)}, " +
@@ -72,18 +83,47 @@ fun main(args: Array<String>) {
     }
 
     application {
+        val powerController = remember { DesktopPowerController() }
         val controller = remember {
             DesktopPlayerSessionController.createDefault(
                 headless = false,
                 storageConfig = storageConfig,
             )
         }
-        DisposableEffect(controller) {
-            onDispose { controller.close() }
+        var mainWindowVisible by remember { mutableStateOf(true) }
+        var pipActive by remember { mutableStateOf(false) }
+
+        val windowState = rememberWindowState(width = 1280.dp, height = 780.dp)
+        val trayController = remember(powerController, controller) {
+            DesktopTrayController(
+                powerController = powerController,
+                playerController = controller,
+                onShowMainWindow = {
+                    mainWindowVisible = true
+                    windowState.isMinimized = false
+                },
+                onHideMainWindow = {
+                    mainWindowVisible = false
+                },
+                onTogglePiP = {
+                    pipActive = !pipActive
+                },
+                onExitApp = {
+                    controller.close()
+                    exitApplication()
+                },
+            )
+        }
+
+        DisposableEffect(controller, trayController) {
+            trayController.start()
+            onDispose {
+                trayController.close()
+                controller.close()
+            }
         }
 
         val uiState by controller.uiState.collectAsState()
-        val windowState = rememberWindowState(width = 1280.dp, height = 780.dp)
         LaunchedEffect(uiState.isFullscreen) {
             windowState.placement = if (uiState.isFullscreen) {
                 WindowPlacement.Fullscreen
@@ -94,16 +134,53 @@ fun main(args: Array<String>) {
 
         Window(
             onCloseRequest = {
+                trayController.close()
                 controller.close()
                 exitApplication()
             },
+            visible = mainWindowVisible,
             state = windowState,
-            title = "BiliPai (Windows 10 KMP Desktop Player)",
+            title = "BiliPai (Windows 10 KMP Desktop)",
+            undecorated = true,
+            resizable = true,
         ) {
+            LaunchedEffect(window, runtimePolicy.buildInfo) {
+                window.minimumSize = Dimension(640, 480)
+                Win10NativeWindowSupport.applyDarkTitleBar(
+                    window = window,
+                    dark = true,
+                    buildInfo = runtimePolicy.buildInfo,
+                )
+            }
+
+            LaunchedEffect(mainWindowVisible, window) {
+                if (mainWindowVisible) {
+                    runCatching {
+                        window.toFront()
+                        window.requestFocus()
+                    }
+                }
+            }
+
             MaterialTheme(colorScheme = darkColorScheme()) {
                 Surface {
-                    DesktopPlayerHostScreen(
+                    DesktopShellScreen(
                         controller = controller,
+                        powerController = powerController,
+                        runtimePolicy = runtimePolicy,
+                        storageConfig = storageConfig,
+                        window = window,
+                        windowState = windowState,
+                        pipActive = pipActive,
+                        onTogglePiP = { pipActive = !pipActive },
+                        onMinimizeToTray = { trayController.minimizeToTray() },
+                        onMinimizeWindow = {
+                            windowState.isMinimized = true
+                            runCatching { (window as? Frame)?.extendedState = Frame.ICONIFIED }
+                        },
+                        onToggleMaximize = { Win10NativeWindowSupport.toggleMaximize(windowState) },
+                        onSnapLeft = { Win10NativeWindowSupport.snapWindow(windowState, Win10SnapSide.LEFT) },
+                        onSnapRight = { Win10NativeWindowSupport.snapWindow(windowState, Win10SnapSide.RIGHT) },
                         onRequestFullscreenToggle = { fullscreen ->
                             windowState.placement = if (fullscreen) {
                                 WindowPlacement.Fullscreen
@@ -111,9 +188,29 @@ fun main(args: Array<String>) {
                                 WindowPlacement.Floating
                             }
                         },
+                        onCloseWindow = {
+                            trayController.close()
+                            controller.close()
+                            exitApplication()
+                        },
                     )
                 }
             }
+        }
+
+        if (pipActive) {
+            DesktopPiPWindow(
+                controller = controller,
+                onRestoreToMainWindow = {
+                    pipActive = false
+                    if (!mainWindowVisible) {
+                        trayController.restoreFromTray()
+                    }
+                },
+                onClosePiP = {
+                    pipActive = false
+                },
+            )
         }
     }
 }

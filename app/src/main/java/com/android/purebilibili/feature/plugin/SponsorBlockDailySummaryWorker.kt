@@ -64,7 +64,7 @@ class SponsorBlockDailySummaryWorker(
     }
 }
 
-fun postSponsorBlockTestNotification(
+fun postSponsorBlockTestNotificationWorker(
     context: Context,
     config: SponsorBlockConfig
 ): Boolean {
@@ -114,7 +114,7 @@ private fun buildSponsorBlockPendingIntent(context: Context): PendingIntent {
     )
 }
 
-internal fun scheduleSponsorBlockDailySummary(
+fun scheduleSponsorBlockDailySummaryWorker(
     context: Context,
     enabled: Boolean
 ) {

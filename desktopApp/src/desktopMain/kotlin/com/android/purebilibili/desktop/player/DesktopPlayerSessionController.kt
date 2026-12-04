@@ -10,6 +10,11 @@ import com.android.purebilibili.core.player.PlaybackProgressManager
 import com.android.purebilibili.core.player.PlayerEngineAnime4KController
 import com.android.purebilibili.core.player.PlayerEngineState
 import com.android.purebilibili.core.player.PlayerEngineStatus
+import com.android.purebilibili.core.player.SystemMediaBridge
+import com.android.purebilibili.core.player.SystemMediaCommand
+import com.android.purebilibili.core.player.SystemMediaMetadata
+import com.android.purebilibili.core.player.SystemMediaPlaybackState
+import com.android.purebilibili.core.player.NoOpSystemMediaBridge
 import com.android.purebilibili.core.player.dash.buildLocalDashManifest
 import com.android.purebilibili.core.player.mpv.MpvPlayerEngine
 import com.android.purebilibili.core.subtitle.SubtitleCue
@@ -91,6 +96,8 @@ data class DesktopPlaybackHooks(
     val onBlockDanmaku: (DanmakuItem) -> Unit = {},
     val onRecallDanmaku: (DanmakuItem) -> Unit = {},
     val onToggleFullscreen: (Boolean) -> Unit = {},
+    val onNextTrack: () -> Unit = {},
+    val onPreviousTrack: () -> Unit = {},
 )
 
 data class DesktopPlayerUiState(
@@ -128,6 +135,7 @@ class DesktopPlayerSessionController(
     private val hooks: DesktopPlaybackHooks = DesktopPlaybackHooks(),
     private val progressManager: PlaybackProgressManager = PlaybackProgressManager(),
     danmakuEngineOverride: DesktopLibAssDanmakuEngine? = null,
+    val systemMediaBridge: SystemMediaBridge = NoOpSystemMediaBridge,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) : AutoCloseable {
 
@@ -166,6 +174,18 @@ class DesktopPlayerSessionController(
         runCatching { progressManager.init(PlatformContext.Default) }
         danmakuEngine.setPlaybackPositionProvider(PlatformLongSupplier { engine.state.value.positionMs })
 
+        systemMediaBridge.setCommandHandler { command, positionMs ->
+            when (command) {
+                SystemMediaCommand.PLAY -> play()
+                SystemMediaCommand.PAUSE -> pause()
+                SystemMediaCommand.TOGGLE_PLAY_PAUSE -> togglePlayPause()
+                SystemMediaCommand.NEXT -> hooks.onNextTrack()
+                SystemMediaCommand.PREVIOUS -> hooks.onPreviousTrack()
+                SystemMediaCommand.STOP -> pause()
+                SystemMediaCommand.SEEK_TO -> if (positionMs != null) seekTo(positionMs)
+            }
+        }
+
         scope.launch(Dispatchers.Unconfined) {
             engine.state.collect { engineState ->
                 mutableUiState.update { current ->
@@ -174,6 +194,14 @@ class DesktopPlayerSessionController(
                         listenMode = !engineState.videoEnabled,
                     )
                 }
+                systemMediaBridge.updatePlaybackState(
+                    SystemMediaPlaybackState(
+                        playing = engineState.playing,
+                        positionMs = engineState.positionMs,
+                        durationMs = engineState.durationMs,
+                        rate = engineState.speed,
+                    )
+                )
             }
         }
     }
@@ -207,6 +235,13 @@ class DesktopPlayerSessionController(
         }
         engine.load(source, playWhenReady = playWhenReady)
         danmakuEngine.start(source.startPositionMs)
+        systemMediaBridge.updateMetadata(
+            SystemMediaMetadata(
+                title = title,
+                artist = if (bvid.isNotBlank()) "Bilibili · $bvid" else "Bilibili",
+                durationMs = engine.state.value.durationMs,
+            )
+        )
     }
 
     fun loadPlayUrlData(
@@ -302,6 +337,13 @@ class DesktopPlayerSessionController(
                 playWhenReady = playWhenReady,
             )
             danmakuEngine.start(startPositionMs)
+            systemMediaBridge.updateMetadata(
+                SystemMediaMetadata(
+                    title = title,
+                    artist = if (bvid.isNotBlank()) "Bilibili · $bvid" else "Bilibili",
+                    durationMs = playUrlData.timelength.coerceAtLeast(0L),
+                )
+            )
             return
         }
 
@@ -836,6 +878,7 @@ class DesktopPlayerSessionController(
         closed = true
         saveCurrentProgress()
         scope.cancel()
+        runCatching { systemMediaBridge.close() }
         danmakuEngine.close()
         engine.close()
     }
@@ -920,6 +963,7 @@ class DesktopPlayerSessionController(
             nativeDirOverride: String? = null,
             anime4KOverrideDir: String? = null,
             hooks: DesktopPlaybackHooks = DesktopPlaybackHooks(),
+            systemMediaBridge: SystemMediaBridge = com.android.purebilibili.desktop.media.DesktopSmtcBridge.createOrFallback(headless = headless),
         ): DesktopPlayerSessionController {
             val engine = MpvPlayerEngine(
                 initialWindowHandle = 0L,
@@ -931,6 +975,7 @@ class DesktopPlayerSessionController(
                 storageConfig = storageConfig,
                 anime4KOverrideDir = anime4KOverrideDir,
                 hooks = hooks,
+                systemMediaBridge = systemMediaBridge,
             )
         }
 

@@ -46,7 +46,7 @@ class JsonPluginStatsSummaryWorker(
     }
 }
 
-internal fun scheduleJsonPluginStatsSummary(
+fun scheduleJsonPluginStatsSummaryWorker(
     context: Context,
     enabled: Boolean
 ) {
@@ -66,7 +66,7 @@ internal fun scheduleJsonPluginStatsSummary(
     )
 }
 
-fun postJsonPluginStatsTestNotification(context: Context): Boolean {
+fun postJsonPluginStatsTestNotificationWorker(context: Context): Boolean {
     return postJsonPluginStatsNotification(
         context = context.applicationContext,
         content = buildJsonPluginStatsTestNotification(),

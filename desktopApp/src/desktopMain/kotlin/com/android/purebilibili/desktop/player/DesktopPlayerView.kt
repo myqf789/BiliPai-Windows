@@ -249,7 +249,7 @@ fun DesktopPlayerHostScreen(
 }
 
 @Composable
-private fun Win32MpvVideoCanvas(
+fun Win32MpvVideoCanvas(
     controller: DesktopPlayerSessionController,
     onHoveredDanmakuChanged: (String?) -> Unit,
     onFullscreenRequested: () -> Unit,
@@ -403,7 +403,7 @@ private fun Win32MpvVideoCanvas(
             canvas.removeMouseMotionListener(mouseMotionListener)
             canvas.removeMouseWheelListener(mouseWheelListener)
             canvas.removeKeyListener(keyListener)
-            if (lastHwnd != 0L) {
+            if (lastHwnd != 0L && controller.engine.state.value.attachedWindowHandle == lastHwnd) {
                 controller.attachWindowHandle(0L)
             }
         }

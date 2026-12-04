@@ -44,8 +44,8 @@ class WebDavAutoBackupWorker(
     }
 }
 
-object WebDavAutoBackupScheduler {
-
+object WebDavAutoBackupWorkerSchedulerBridge {
+    @JvmStatic
     fun sync(context: Context, config: WebDavBackupConfig) {
         if (!shouldScheduleWebDavAutoBackup(config)) {
             cancel(context)
@@ -74,6 +74,7 @@ object WebDavAutoBackupScheduler {
         )
     }
 
+    @JvmStatic
     fun cancel(context: Context) {
         WorkManager.getInstance(context).cancelUniqueWork(WebDavAutoBackupWorker.UNIQUE_WORK_NAME)
     }

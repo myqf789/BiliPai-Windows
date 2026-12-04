@@ -1,0 +1,176 @@
+package com.android.purebilibili.desktop.shell
+
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.android.purebilibili.navigation3.BiliPaiNavKey
+
+enum class DesktopNavDestination(
+    val id: String,
+    val label: String,
+    val tooltip: String,
+    val navKey: BiliPaiNavKey,
+) {
+    HOME(
+        id = "home",
+        label = "首页",
+        tooltip = "首页推荐与分区",
+        navKey = BiliPaiNavKey.MainHost,
+    ),
+    DYNAMIC(
+        id = "dynamic",
+        label = "动态",
+        tooltip = "关注动态",
+        navKey = BiliPaiNavKey.Dynamic,
+    ),
+    LISTEN_VIDEO(
+        id = "listen",
+        label = "听视频",
+        tooltip = "低功耗音频模式 (vid=no, vo=null)",
+        navKey = BiliPaiNavKey.ListenVideo,
+    ),
+    LIVE(
+        id = "live",
+        label = "直播",
+        tooltip = "直播列表与关注直播",
+        navKey = BiliPaiNavKey.LiveList,
+    ),
+    DOWNLOADS(
+        id = "downloads",
+        label = "缓存",
+        tooltip = "离线缓存 (data/downloads)",
+        navKey = BiliPaiNavKey.DownloadList,
+    ),
+    LIBRARY(
+        id = "library",
+        label = "我的",
+        tooltip = "收藏 / 历史 / 稍后再看",
+        navKey = BiliPaiNavKey.Favorite,
+    ),
+    MESSAGES(
+        id = "messages",
+        label = "消息",
+        tooltip = "收件箱与私信通知",
+        navKey = BiliPaiNavKey.Inbox,
+    ),
+    PLUGINS(
+        id = "plugins",
+        label = "插件",
+        tooltip = "插件与 JS/皮肤沙盒",
+        navKey = BiliPaiNavKey.PluginsSettings(),
+    ),
+    SETTINGS(
+        id = "settings",
+        label = "设置",
+        tooltip = "桌面性能、存储与外观设置",
+        navKey = BiliPaiNavKey.Settings,
+    ),
+    PLAYER(
+        id = "player",
+        label = "播放",
+        tooltip = "libmpv 零拷贝播放器",
+        navKey = BiliPaiNavKey.VideoDetail(bvid = "desktop-player"),
+    ),
+}
+
+enum class DesktopNarrowPaneTab(val label: String) {
+    VIDEO("视频画面"),
+    COMMENTS_AND_RECS("评论 / 推荐 / 控制"),
+}
+
+enum class DesktopDualPaneSideTab(val label: String) {
+    COMMENTS("评论区"),
+    RECOMMENDATIONS("相关推荐"),
+    CONTROLS("播放控制"),
+}
+
+data class DesktopAdaptiveLayoutSpec(
+    val widthDp: Dp,
+    val isDualPane: Boolean,
+    val railExpanded: Boolean,
+    val sidebarWidthDp: Dp,
+)
+
+object DesktopAdaptiveLayoutPolicy {
+    val DUAL_PANE_BREAKPOINT_DP: Dp = 960.dp
+    val EXPANDED_RAIL_BREAKPOINT_DP: Dp = 1280.dp
+    val COMPACT_RAIL_WIDTH_DP: Dp = 72.dp
+    val SIDEBAR_WIDTH_DP: Dp = 352.dp
+
+    fun isDualPaneWidth(widthDp: Dp): Boolean = widthDp >= DUAL_PANE_BREAKPOINT_DP
+
+    fun resolveLayoutSpec(widthDp: Dp): DesktopAdaptiveLayoutSpec {
+        val dualPane = isDualPaneWidth(widthDp)
+        return DesktopAdaptiveLayoutSpec(
+            widthDp = widthDp,
+            isDualPane = dualPane,
+            railExpanded = widthDp >= EXPANDED_RAIL_BREAKPOINT_DP,
+            sidebarWidthDp = if (dualPane) SIDEBAR_WIDTH_DP else widthDp,
+        )
+    }
+
+    fun destinationForNavKey(key: BiliPaiNavKey): DesktopNavDestination = when (key) {
+        is BiliPaiNavKey.MainHost,
+        is BiliPaiNavKey.Home -> DesktopNavDestination.HOME
+        is BiliPaiNavKey.Dynamic,
+        is BiliPaiNavKey.DynamicDetail,
+        is BiliPaiNavKey.ArticleDetail,
+        is BiliPaiNavKey.ArticleCollection -> DesktopNavDestination.DYNAMIC
+        is BiliPaiNavKey.ListenVideo,
+        is BiliPaiNavKey.AudioMode -> DesktopNavDestination.LISTEN_VIDEO
+        is BiliPaiNavKey.LiveList,
+        is BiliPaiNavKey.Live,
+        is BiliPaiNavKey.LiveSearch,
+        is BiliPaiNavKey.LiveArea,
+        is BiliPaiNavKey.LiveAreaDetail,
+        is BiliPaiNavKey.LiveMatch,
+        is BiliPaiNavKey.MatchInfo,
+        is BiliPaiNavKey.LiveFollowing -> DesktopNavDestination.LIVE
+        is BiliPaiNavKey.DownloadList,
+        is BiliPaiNavKey.OfflineVideoPlayer -> DesktopNavDestination.DOWNLOADS
+        is BiliPaiNavKey.Favorite,
+        is BiliPaiNavKey.FavoritePgc,
+        is BiliPaiNavKey.FavoriteSubscribed,
+        is BiliPaiNavKey.FavoriteSearch,
+        is BiliPaiNavKey.History,
+        is BiliPaiNavKey.HistorySearch,
+        is BiliPaiNavKey.LikedVideos,
+        is BiliPaiNavKey.WatchLater,
+        is BiliPaiNavKey.WatchLaterSearch,
+        is BiliPaiNavKey.Profile,
+        is BiliPaiNavKey.Space -> DesktopNavDestination.LIBRARY
+        is BiliPaiNavKey.Inbox,
+        is BiliPaiNavKey.ReplyMe,
+        is BiliPaiNavKey.AtMe,
+        is BiliPaiNavKey.LikeMe,
+        is BiliPaiNavKey.SystemNotice,
+        is BiliPaiNavKey.Chat -> DesktopNavDestination.MESSAGES
+        is BiliPaiNavKey.PluginsSettings,
+        is BiliPaiNavKey.BuiltinPluginSettings,
+        is BiliPaiNavKey.JsonPluginEditor,
+        is BiliPaiNavKey.PluginSkinCatalog,
+        is BiliPaiNavKey.JsPluginContent -> DesktopNavDestination.PLUGINS
+        is BiliPaiNavKey.Settings,
+        is BiliPaiNavKey.SettingsCategory,
+        is BiliPaiNavKey.SettingsSearch,
+        is BiliPaiNavKey.AppearanceSettings,
+        is BiliPaiNavKey.HomeSettings,
+        is BiliPaiNavKey.IconSettings,
+        is BiliPaiNavKey.AnimationSettings,
+        is BiliPaiNavKey.PlaybackSettings,
+        is BiliPaiNavKey.PermissionSettings,
+        is BiliPaiNavKey.SpacePrivacySettings,
+        is BiliPaiNavKey.LoginActivitySettings,
+        is BiliPaiNavKey.MessageNotificationSettings,
+        is BiliPaiNavKey.CustomPushSettings,
+        is BiliPaiNavKey.BottomBarSettings,
+        is BiliPaiNavKey.WebDavBackup,
+        is BiliPaiNavKey.KeyboardShortcutsSettings,
+        is BiliPaiNavKey.GamepadControlSettings,
+        is BiliPaiNavKey.ProcessMemory,
+        is BiliPaiNavKey.PerformanceHistory -> DesktopNavDestination.SETTINGS
+        is BiliPaiNavKey.VideoDetail,
+        is BiliPaiNavKey.BangumiPlayer,
+        is BiliPaiNavKey.Story -> DesktopNavDestination.PLAYER
+        else -> DesktopNavDestination.HOME
+    }
+}

@@ -1,0 +1,492 @@
+package com.android.purebilibili.feature.settings
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Settings
+import com.android.purebilibili.core.store.SettingsIconGlyphs
+import com.android.purebilibili.core.ui.AppSemanticIconFamily
+import com.android.purebilibili.core.ui.rememberAppSemanticVisualPolicy
+
+enum class SettingsIconRole(
+    val originalName: String,
+    val phosphorName: String = originalName,
+) {
+    INTERFACE_THEME("ms_color_lens_24", "ph_palette_24"),
+    HOME_FEED("ms_home_24", "ph_house_24"),
+    NAVIGATION("ms_dashboard_24", "ph_compass_24"),
+    PARTITION_RAIL_POSITION("ic_settings_partition_rail_position_24"),
+    PLAYBACK_QUALITY("ms_high_quality_24", "ph_high_definition_24"),
+    FULLSCREEN_GESTURE("ms_touch_app_24", "ph_hand_tap_24"),
+    COPY_TEXT("ms_content_copy_24", "ph_copy_24"),
+    INTERACTION_COMMENT("ms_chat_bubble_outline_24", "ph_chat_circle_24"),
+    DATA_BACKUP("ms_backup_24", "ph_archive_24"),
+    PRIVACY_PERMISSION("ms_lock_24", "ph_lock_24"),
+    DIAGNOSTICS("ms_terminal_24", "ph_terminal_window_24"),
+    ABOUT_SUPPORT("ic_settings_help_about_24"),
+    APPEARANCE("ms_palette_24", "ph_paint_brush_broad_24"),
+    ABOUT_CARD_SHAPE("ic_settings_about_card_shape_24"),
+    ANIMATION("ms_animation_24", "ph_film_strip_24"),
+    PLAYBACK("ms_play_circle_24", "ph_play_circle_24"),
+    BOTTOM_BAR("ms_widgets_24", "ph_square_half_bottom_24"),
+    PERMISSION("ms_security_24", "ph_shield_check_24"),
+    SPACE_PRIVACY("ms_visibility_24", "ph_eye_24"),
+    SPACE_PRIVACY_HIDDEN("ph_eye_closed_24"),
+    LOGIN_ACTIVITY("ic_settings_login_activity_24"),
+    MESSAGE_NOTIFICATION("ms_notifications_24", "ph_bell_24"),
+    CUSTOM_PUSH("ms_cloud_done_24", "ph_cloud_check_24"),
+    BLOCKED_LIST("ms_block_24", "ph_prohibit_24"),
+    SETTINGS_SHARE("ms_share_24", "ph_share_network_24"),
+    WEBDAV_BACKUP("ms_cloud_upload_24", "ph_cloud_arrow_up_24"),
+    DOWNLOAD_PATH("ms_folder_24", "ph_folder_24"),
+    IMAGE_SAVE_PATH("ms_photo_24", "ph_image_24"),
+    LIST_IMAGE_QUALITY("ic_settings_list_image_quality_24"),
+    PREVIEW_IMAGE_QUALITY("ic_settings_preview_image_quality_24"),
+    DARK_IMAGE_DIM("ic_settings_dark_image_dim_24"),
+    SCROLL_FEEDBACK("ic_settings_scroll_feedback_24"),
+    PLAYER_CONTROLS_TIMEOUT("ic_settings_player_controls_timeout_24"),
+    REFRESH_LOCATOR_DURATION("ic_settings_refresh_locator_duration_24"),
+    PLAYER_ADJUSTMENT_PERSISTENCE("ic_settings_player_adjustments_24"),
+    PLAYER_ROTATION_SENSITIVITY("ic_settings_rotation_sensitivity_24"),
+    DYNAMIC_VISIBILITY_CHECK("ic_settings_dynamic_visibility_check_24"),
+    RECOMMEND_RETENTION("ic_settings_recommend_retention_24"),
+    CLEAR_CACHE("ms_delete_outline_24", "ph_trash_24"),
+    AUTO_CLEAR_CACHE("ms_auto_delete_24"),
+    CACHE_CAPACITY_LIMIT("ms_storage_fill_24", "ph_hard_drives_24"),
+    PLUGINS("ms_extension_24", "ph_puzzle_piece_24"),
+    NEARBY_HANDOFF("ic_settings_nearby_handoff_24"),
+    EXPORT_LOGS("ms_article_24", "ph_file_text_24"),
+    OPEN_SOURCE_LICENSES("ms_gavel_24", "ph_scales_24"),
+    OPEN_SOURCE_HOME("ms_open_in_new_24", "ph_arrow_square_out_24"),
+    CHECK_UPDATE("ms_system_update_24", "ph_download_24"),
+    UPDATE_CHANNEL("ic_settings_update_channel_24"),
+    UPDATE_MIRROR_ENABLED("ms_cloud_done_24", "ph_cloud_check_24"),
+    UPDATE_MIRROR("ms_cloud_download_24", "ph_cloud_arrow_down_24"),
+    UPDATE_MIRROR_ADDRESS("ms_link_24", "ph_link_24"),
+    VIEW_RELEASE_NOTES("ms_newspaper_24", "ph_newspaper_24"),
+    REPLAY_ONBOARDING("ms_replay_24", "ph_arrow_counter_clockwise_24"),
+    TIPS("ms_lightbulb_24", "ph_lightbulb_24"),
+    KEYBOARD_SHORTCUTS("ms_keyboard_24", "ph_keyboard_24"),
+    GAMEPAD_CONTROL("ms_sports_esports_24"),
+    VIDEO_COMPANION("ic_settings_video_split_24"),
+    OPEN_LINKS("ms_link_24", "ph_link_24"),
+    DONATE("ms_card_giftcard_24", "ph_gift_24"),
+    DISCLAIMER("ms_warning_amber_24", "ph_warning_24"),
+    RELEASE_CHANNEL("ms_rocket_24", "ph_rocket_launch_24"),
+    CRASH_TRACKING("ms_bug_report_24", "ph_bug_24"),
+    ANALYTICS("ms_analytics_24", "ph_chart_line_24"),
+    PROCESS_MEMORY("ic_settings_process_memory_24"),
+    PERFORMANCE_CAPTURE("ms_speed_24", "ph_pulse_24"),
+    PERFORMANCE_MARK("ic_settings_performance_mark_24"),
+    PERFORMANCE_REPORT("ms_share_24", "ph_file_arrow_up_24"),
+    PERFORMANCE_PREVIEW("ms_find_in_page_24", "ph_file_magnifying_glass_24"),
+    PERFORMANCE_HISTORY("ic_settings_performance_history_24"),
+    FEED_API("ms_rss_feed_24", "ph_rss_24"),
+    REFRESH_COUNT("ms_refresh_24", "ph_arrows_clockwise_24"),
+    DYNAMIC_PREVIEW_TEXT("ms_text_snippet_24", "ph_article_24"),
+    DYNAMIC_TAB_VISIBILITY("ms_visibility_24", "ph_eye_24"),
+    DYNAMIC_UP_LIST("ic_settings_dynamic_up_list_24"),
+    EASTER_EGG("ms_auto_awesome_24", "ph_sparkle_24"),
+    AUTO_CHECK_UPDATE("ms_update_24", "ph_clock_countdown_24"),
+    BUILD_SOURCE("ms_tag_24", "ph_tag_24"),
+    BUILD_FINGERPRINT("ms_fingerprint_24", "ph_fingerprint_24"),
+    BUILD_VERIFICATION("ms_verified_user_24", "ph_shield_chevron_24"),
+    ANDROID_LIQUID_GLASS("ms_water_drop_24", "ph_drop_24"),
+    LIQUID_GLASS_SCENES("ms_grid_view_24", "ph_grid_four_24"),
+    DYNAMIC_COLOR("ms_format_color_text_24", "ph_text_a_underline_24"),
+    THEME_COLOR_PICKER("ms_colorize_24", "ph_eyedropper_24"),
+    SEED_PALETTE("ic_settings_palette_swatches_24"),
+    COLOR_STYLE("ms_brush_24", "ph_paint_brush_24"),
+    COLOR_SPEC("ms_auto_fix_high_24", "ph_magic_wand_24"),
+    APP_LANGUAGE("ms_language_24", "ph_translate_24"),
+    FONT_FILE("ms_font_download_24"),
+    SPLASH_WALLPAPER("ms_wallpaper_24", "ph_image_square_24"),
+    RANDOM_WALLPAPER("ms_shuffle_24", "ph_shuffle_24"),
+    DISPLAY_STYLE("ms_view_carousel_24", "ph_slideshow_24"),
+    HOME_COVER_GLASS("ms_opacity_24", "ph_drop_half_24"),
+    VIDEO_DURATION_BADGES("ms_timer_24", "ph_timer_24"),
+    HOME_INFO_GLASS("ms_badge_24", "ph_identification_badge_24"),
+    HOME_WALLPAPER("ms_image_24", "ph_panorama_24"),
+    WALLPAPER_EFFECT("ms_blur_on_24"),
+    SETTINGS_CONTAINER_MORPH("ms_bottom_panel_open_24", "ph_corners_out_24"),
+    HOME_UP_BADGES("ms_workspace_premium_24", "ph_medal_24"),
+    HOME_REFRESH_TIP("ms_history_24", "ph_clock_counter_clockwise_24"),
+    HOME_REFRESH_UNDO("ms_undo_24", "ph_arrow_u_up_left_24"),
+    HOME_CARD_DYNAMIC_TINT("ms_colors_24", "ph_selection_all_24"),
+    NOW_PLAYING_BAR("ms_bottom_panel_open_24", "ph_music_note_simple_24"),
+    AUDIO_MODE_ENTRY("ms_library_music_24", "ph_music_notes_24"),
+    AUDIO_TITLE_AUTO_HIDE("ms_bottom_panel_close_24", "ph_align_bottom_24"),
+    AUDIO_BAR_DELETE_BUTTON("ms_delete_outline_24", "ph_backspace_24"),
+    LOUDNESS_NORMALIZATION("ms_instant_mix_24", "ph_sliders_24"),
+    AUDIO_SPECTRUM("ic_settings_cover_pulse_24"),
+    STARTUP_RESUME("ms_resume_24", "ph_play_pause_24"),
+    NEXT_VIDEO_HINT("ms_preview_24", "ph_eyes_24"),
+    VIDEO_CONTENT_NOTICE("ms_report_24", "ph_flag_24"),
+    DYNAMIC_CONTENT_NOTICE("ic_settings_dynamic_warning_24"),
+    MEMBER_SHOP("ic_settings_member_shop_24"),
+    BLOCK_GOODS_DYNAMIC("ic_settings_block_goods_dynamic_24"),
+    BLOCK_GOODS_REPLY("ic_settings_block_goods_reply_24"),
+    COMMENT_BLOCKED_KEYWORDS("ic_settings_comment_keywords_24", "ph_chat_text_24"),
+    AI_COMMENT_FILTER("ic_settings_ai_comment_filter_24", "ph_robot_24"),
+    REPEATED_COMMENT_FILTER("ms_content_copy_24", "ph_copy_simple_24"),
+    CONTENT_FILTER_HISTORY("ms_fact_check_24", "ph_list_checks_24"),
+    COMMENT_IP_LOCATION("ic_settings_comment_ip_location_24"),
+    COMMENT_GENDER("ms_person_24", "ph_user_24"),
+    COMMENT_EXACT_TIME("ms_calendar_clock_24", "ph_calendar_dots_24"),
+    COMMENT_AVATAR_PUSH("ic_settings_comment_avatar_push_24"),
+    COMMENT_SEARCH_KEYWORDS("ms_search_24", "ph_magnifying_glass_24"),
+    SUB_REPLY_PREVIEW_LIKES("ic_settings_sub_reply_likes_24"),
+    VERTICAL_RECOMMENDATIONS("ms_view_stream_24", "ph_rows_24"),
+    COMPACT_PLAYER_CONTROLS("ms_collapse_content_24", "ph_arrows_in_simple_24"),
+    VIDEO_AMBIENT_LIGHT("ms_lightbulb_circle_24", "ph_lightbulb_filament_24"),
+    DRAG_FEEDBACK("ms_drag_pan_24", "ph_hand_grabbing_24"),
+    LIQUID_INDICATOR_WOBBLE("ic_settings_indicator_wobble_24"),
+    LIQUID_INDICATOR_DYNAMIC_LENGTH("ic_settings_indicator_dynamic_length_24"),
+    SKELETON_BREATHING("ic_settings_skeleton_breathing_24"),
+    PROGRESSIVE_TOP_BLUR("ic_settings_progressive_top_blur_24"),
+    PROGRESSIVE_BLUR_RENDERER("ic_settings_progressive_blur_renderer_24"),
+    PROGRESSIVE_TOP_FADE("ic_settings_progressive_top_fade_24"),
+    KEEP_TOP_SEARCH("ic_settings_top_search_24"),
+    BOTTOM_BAR_SEARCH_INSIDE_DOCK("ms_manage_search_24", "ph_align_bottom_24"),
+    HOME_AVATAR_DRAWER("ic_settings_home_avatar_drawer_24"),
+    HOME_TOP_TAB_SWIPE_DRAWER("ms_swipe_right_24", "ph_hand_swipe_right_24"),
+    LINKED_DOCK_MERGE("ms_merge_24", "ph_arrows_merge_24"),
+    BOTTOM_BAR_SCROLL_COMPACT("ic_settings_bottom_bar_compact_24"),
+    LIST_SCOPED_SEARCH("ms_find_in_page_24", "ph_list_magnifying_glass_24"),
+    NOTIFICATION_DELIVERY_MODE("ms_notification_settings_24", "ph_bell_simple_ringing_24"),
+    HOME_UP_AVATAR("ms_account_circle_24", "ph_user_circle_24"),
+    FULL_VIDEO_CARD_CONTENT("ms_notes_24", "ph_article_24"),
+    ONLINE_COUNT("ms_groups_24", "ph_users_24"),
+    GRID_COLUMNS("ms_grid_view_24", "ph_grid_four_24"),
+    HOME_CARD_WIDTH("ms_width_normal_24", "ph_arrows_out_line_horizontal_24"),
+    CARD_ENTRANCE_ANIMATION("ms_auto_awesome_motion_24", "ph_stack_24"),
+    CARD_TRANSITION_ANIMATION("ms_sync_alt_24", "ph_arrows_left_right_24"),
+    CARD_TRANSITION_METHOD("ic_settings_transition_method_24", "ic_settings_transition_method_24"),
+    CARD_REMOVAL_DISSOLVE("ic_settings_card_removal_dissolve_24", "ic_settings_card_removal_dissolve_24"),
+    LIVE_SURFACE_TRANSITION("ms_movie_24", "ph_film_slate_24"),
+    PREDICTIVE_BACK("ms_arrow_back_24", "ph_arrow_left_24"),
+    PREDICTIVE_BACK_GESTURE("ic_settings_predictive_back_24"),
+    MIUIX_TRANSITION_BLUR("ms_gradient_24"),
+    TOP_DOCK_GLASS("ms_layers_24", "ph_stack_simple_24"),
+    HOME_SEARCH_GLASS("ms_manage_search_24", "ph_list_magnifying_glass_24"),
+    BOTTOM_BAR_GLASS("ms_blur_circular_24"),
+    TOP_BAR_BLUR("ms_view_headline_24"),
+    HEADER_COLLAPSE("ms_keyboard_arrow_up_24", "ph_caret_up_24"),
+    BOTTOM_BAR_BLUR("ms_blur_linear_24"),
+    FLOATING_BOTTOM_BAR("ms_view_agenda_24", "ph_layout_24"),
+    HARDWARE_DECODER("ms_memory_24", "ph_cpu_24"),
+    PLAYBACK_SPEED("ms_speed_24", "ph_gauge_24"),
+    NATIVE_MIUIX_DIALOG("ms_dialogs_24", "ph_app_window_24"),
+    LONG_PRESS_SPEED_HINT("ms_visibility_off_24", "ph_eye_slash_24"),
+    RESUME_PLAYBACK_PROMPT("ms_restore_24", "ph_arrow_u_down_left_24"),
+    CONTINUE_PART_NOTICE("ic_settings_part_resume_24"),
+    STOP_ON_EXIT("ms_stop_circle_24", "ph_stop_circle_24"),
+    BACKGROUND_PLAYBACK("ms_music_note_24", "ph_music_note_24"),
+    PLAYLIST_AUTO_CONTINUE("ms_queue_play_next_24", "ph_queue_24"),
+    AUDIO_FOCUS("ms_headphones_24", "ph_headphones_24"),
+    SLIDE_VOLUME_BRIGHTNESS("ms_swap_vert_24", "ph_arrows_down_up_24"),
+    PIP_DANMAKU("ms_textsms_24", "ph_chat_centered_text_24"),
+    AUDIO_MODE_PIP("ms_picture_in_picture_24", "ph_picture_in_picture_24"),
+    PLAYER_DIAGNOSTICS("ms_query_stats_24", "ph_chart_line_up_24"),
+    QUALITY_WARNING("ms_report_problem_24", "ph_warning_circle_24"),
+    SUBTITLE("ms_subtitles_24", "ph_subtitles_24"),
+    COMMENT_DECORATION("ms_mode_comment_24", "ph_chat_teardrop_24"),
+    AI_SUMMARY("ms_smart_toy_24", "ph_robot_24"),
+    VIDEO_DETAIL_BGM("ms_music_note_24", "ph_music_note_24"),
+    VIDEO_NOTE("ms_edit_note_24", "ph_note_pencil_24"),
+    LIKE_INTERACTION("ms_thumb_up_off_alt_24", "ph_thumbs_up_24"),
+    FAVORITE_TAP_MODE("ms_collections_bookmark_24", "ph_bookmarks_24"),
+    VIDEO_DESCRIPTION("ms_subject_24", "ph_text_align_justify_24"),
+    FULLSCREEN_ORIENTATION("ms_screen_rotation_24", "ph_device_rotate_24"),
+    HORIZONTAL_ADAPTATION("ms_aspect_ratio_24", "ph_frame_corners_24"),
+    LANDSCAPE_BACK_COMMENTS("ic_settings_landscape_back_comments_24"),
+    FULLSCREEN_GESTURE_REVERSE("ms_swipe_vertical_24", "ph_arrows_vertical_24"),
+    IMMERSIVE_STATUS_BAR("ms_fullscreen_24", "ph_corners_out_24"),
+    AUTO_ENTER_FULLSCREEN("ms_open_in_full_24", "ph_arrows_out_24"),
+    AUTO_EXIT_FULLSCREEN("ms_fullscreen_exit_24", "ph_corners_in_24"),
+    FULLSCREEN_LOCK("ms_screen_lock_rotation_24", "ph_lock_key_24"),
+    FULLSCREEN_SCREENSHOT("ms_screenshot_24"),
+    CLEAN_SCREENSHOT("ms_screenshot_monitor_24"),
+    BATTERY_STATUS("ms_battery_full_24", "ph_battery_full_24"),
+    TIME_STATUS("ms_access_time_24", "ph_clock_24"),
+    PLAYER_ACTIONS("ms_more_horiz_24", "ph_dots_three_24"),
+    PLAYER_ACTION_COUNTS("ic_settings_action_counts_24"),
+    PRIVACY_CONTENT_AUTHENTICATION("ms_verified_24", "ph_seal_check_24"),
+    PLAYER_STATS("ms_insert_chart_outlined_24", "ph_chart_bar_24"),
+    PLAYER_DIAGNOSTIC_LOGS("ms_report_gmailerrorred_24", "ph_file_x_24"),
+    QUALITY_WARNING_ONCE("ms_notification_important_24", "ph_bell_ringing_24"),
+    DIRECTED_TRAFFIC("ms_network_locked_24"),
+    AUTO_HIGHEST_QUALITY("ms_settings_suggest_24"),
+    AUTO_PLAY_ON_OPEN("ms_play_arrow_24", "ph_play_24"),
+    STARTUP_PORTRAIT_FEED("ms_vertical_align_top_24", "ph_arrow_line_up_24"),
+    HOME_HERO_AUTOPLAY("ms_smart_display_24", "ph_monitor_play_24"),
+    AUTO_PLAY_NEXT("ms_playlist_play_24", "ph_playlist_24"),
+    VIDEO_NOTE_COLLAPSE("ms_short_text_24", "ph_text_align_right_24"),
+    DANMAKU_TAP("ic_settings_danmaku_tap_24"),
+    INTERACTIVE_COMMANDS("ms_comments_disabled_24", "ph_chat_slash_24"),
+    PORTRAIT_SWIPE_FULLSCREEN("ms_swipe_up_24", "ph_hand_arrow_up_24"),
+    CENTER_SWIPE_FULLSCREEN("ms_swipe_24", "ph_hand_swipe_left_24"),
+    SYSTEM_BRIGHTNESS("ms_brightness_medium_24", "ph_sun_dim_24"),
+    APP_ICON("ms_apps_24", "ph_app_window_24"),
+    HOME_CARD_STATS_COMPACT("ms_stacked_bar_chart_24", "ph_chart_bar_horizontal_24"),
+    HOME_HERO_CAROUSEL("ms_view_day_24", "ph_images_square_24"),
+    HOME_ONLINE_COUNT("ms_groups_24", "ph_users_three_24"),
+    PORTRAIT_STORY_ENTRY("ms_stay_current_portrait_24", "ph_device_mobile_24"),
+    DISPLAY_SCALE("ms_zoom_out_map_24", "ph_arrows_out_cardinal_24"),
+    UI_ENTRANCE_ANIMATION("ms_motion_photos_on_24", "ph_aperture_24"),
+    FULLSCREEN_SWIPE_BACK("ms_swipe_right_24", "ph_hand_swipe_right_24"),
+    FOLLOW_BUTTON("ms_person_add_24", "ph_user_plus_24"),
+    PRIVACY_HISTORY("ms_history_toggle_off_24"),
+    PRIVACY_SEARCH_RECOMMENDATION("ms_search_24", "ph_magnifying_glass_24"),
+    SEARCH_HOT_SECTION("ms_trending_up_24", "ph_trend_up_24"),
+    SEARCH_HISTORY_SECTION("ms_history_24", "ph_clock_afternoon_24"),
+    SEARCH_DISCOVER_SECTION("ms_manage_search_24", "ph_binoculars_24"),
+    PERSONAL_RECAP("ms_query_stats_24", "ph_chart_bar_24"),
+    CUSTOM_MD3_COLOR("ms_format_paint_24", "ph_paint_roller_24"),
+    THEME_LIGHT_BACKGROUND("ms_light_mode_24", "ph_sun_24"),
+    THEME_LIGHT_PRIMARY_TEXT("ms_text_fields_24", "ph_text_t_24"),
+    THEME_LIGHT_SECONDARY_TEXT("ms_format_size_24", "ph_text_align_left_24"),
+    THEME_LIGHT_CONTROL("ms_tune_24", "ph_sliders_24"),
+    THEME_DARK_BACKGROUND("ms_dark_mode_24", "ph_moon_24"),
+    THEME_DARK_PRIMARY_TEXT("ms_text_format_24", "ph_text_h_24"),
+    THEME_DARK_SECONDARY_TEXT("ms_subtitles_off_24", "ph_text_indent_24"),
+    THEME_DARK_CONTROL("ms_control_point_24", "ph_plus_circle_24"),
+    DEVELOPER_CRASH_TRACKING("ms_health_and_safety_24", "ph_first_aid_24"),
+    DEVELOPER_ANALYTICS("ms_data_usage_24", "ph_chart_donut_24"),
+    APP_VERSION("ms_new_releases_24", "ph_seal_24"),
+    BOTTOM_BAR_GLASS_PREVIEW("ms_lens_blur_24"),
+    ADVANCED_COLOR("ms_invert_colors_24", "ph_drop_half_bottom_24"),
+    CAST_BUTTON("ms_cast_24", "ph_screencast_24"),
+    PROGRESS_PEAK_DANMAKU("ms_graphic_eq_24", "ph_waveform_24"),
+    IMAGE_3D_PAGE("ms_3d_rotation_24", "ph_cube_24"),
+    AUDIO_LYRICS_ARC_TILT("ms_3d_rotation_24", "ph_cube_24"),
+    AUDIO_LYRICS_ARC_DIRECTION("ms_swap_horiz_24", "ph_arrows_horizontal_24"),
+    SPLASH_ICON_ANIMATION("ms_filter_frames_24"),
+    NAV_ICON_CROSS_SCALE("ms_compare_arrows_24", "ph_arrows_horizontal_24"),
+    SUB_REPLY_THREADED("ms_lan_24", "ph_tree_structure_24"),
+    SUB_REPLY_LOADED_COUNT("ms_numbers_24", "ph_hash_24"),
+    COMMENT_VISIBILITY_CHECK("ms_fact_check_24", "ph_list_checks_24"),
+    PORTRAIT_AMBIENT_HAZE("ic_settings_portrait_ambient_24"),
+    BACK_TO_TOP("ms_keyboard_double_arrow_up_24", "ph_caret_double_up_24"),
+    HOME_HEADER_COLLAPSE("ms_compress_24", "ph_arrows_in_24"),
+    PGC_TIMELINE("ms_calendar_month_24", "ph_calendar_24"),
+    AUTO_SKIP_OP_ED("ms_skip_next_24", "ph_skip_forward_24"),
+    BLUR_INTENSITY("ms_flare_24"),
+    HAPTIC_FEEDBACK("ms_touch_app_fill_24", "ph_vibrate_24"),
+    REMEMBER_PLAYBACK_SPEED("ms_history_fill_24", "ph_clock_countdown_24"),
+    SPACE_PLAYED_VIDEO_LOCATE("ms_search_24", "ph_file_magnifying_glass_24"),
+    IMAGE_LONG_PRESS_ACTION("ms_photo_library_24", "ph_images_24"),
+    PLAYER_COLLAPSE_PAUSE("ms_pause_24", "ph_pause_24"),
+    BOTTOM_BAR_SEARCH("ms_search_fill_24", "ph_magnifying_glass_plus_24"),
+    DATA_SAVER_COVER_QUALITY("ms_wifi_24", "ph_wifi_high_24"),
+    RESILIENT_VIDEO_BUFFER("ic_settings_resilient_buffer_24"),
+    SEGMENT_LOADING_COMPATIBILITY("ms_cloud_download_24", "ph_cloud_arrow_down_24"),
+    NOTIFICATION_SCOPE_MESSAGE("ms_mail_24", "ph_envelope_simple_24"),
+    NOTIFICATION_SCOPE_REPLY("ms_reply_24", "ph_arrow_bend_up_left_24"),
+    NOTIFICATION_SCOPE_AT_ME("ms_alternate_email_24", "ph_at_24"),
+    NOTIFICATION_SCOPE_LIKE("ms_thumb_up_fill_24", "ph_thumbs_up_24"),
+    NOTIFICATION_SCOPE_SYSTEM("ms_campaign_24", "ph_megaphone_24"),
+    NOTIFICATION_SCOPE_DYNAMIC_UP("ms_person_24", "ph_user_24"),
+    NOTIFICATION_SCOPE_LIVE("ms_live_tv_24", "ph_broadcast_24"),
+    VIDEO_CODEC("ms_video_settings_24", "ph_file_video_24"),
+    FALLBACK_VIDEO_CODEC("ms_video_camera_back_24", "ph_video_camera_24"),
+    AUDIO_LYRICS("ms_lyrics_24", "ph_microphone_stage_24"),
+    WIFI_PLAYBACK_QUALITY("ms_network_wifi_24", "ph_wifi_medium_24"),
+    MOBILE_PLAYBACK_QUALITY("ms_signal_cellular_alt_24", "ph_cell_signal_full_24"),
+    AUDIO_QUALITY("ms_speaker_24", "ph_speaker_high_24"),
+    DATA_SAVER_MODE("ms_data_saver_on_24", "ph_chart_pie_slice_24"),
+    PLAYBACK_COMPLETION("ms_next_plan_24", "ph_arrow_circle_right_24"),
+    SUBTITLE_TRACK("ms_closed_caption_24", "ph_closed_captioning_24"),
+    COMMENT_REPLY_PREVIEW("ms_comment_24", "ph_chats_24"),
+    SEEK_FORWARD("ms_forward_10_24"),
+    SEEK_BACKWARD("ms_replay_10_24"),
+    PORTRAIT_COLLAPSE_MODE("ms_collapse_content_24", "ph_arrows_in_line_vertical_24"),
+    TABLET_COMMENT_PANEL_WIDTH("ms_width_normal_24", "ph_arrows_out_line_horizontal_24"),
+    TABLET_SECONDARY_TAB("ms_view_column_2_24", "ph_columns_24"),
+    LANDSCAPE_HOLD("ms_screen_rotation_alt_24"),
+    PROGRESS_FINE_SCRUBBING("ms_movie_24", "ph_film_strip_24"),
+    PROGRESS_SNAP_CANCEL("ms_compare_arrows_24", "ph_sliders_24"),
+    LONG_PRESS_SPEED_SLIDE("ms_swap_horiz_24", "ph_sliders_24"),
+    DOUBLE_TAP_JUMP_AHEAD("ms_skip_next_24", "ph_skip_forward_24"),
+    FULLSCREEN_SWIPE_UP_MORE("ms_video_library_24", "ph_file_video_24"),
+    END_SCREEN_NEXT_COUNTDOWN("ms_auto_awesome_motion_24", "ph_film_slate_24"),
+    PINCH_ZOOM_SNAP_BADGE("ms_zoom_out_map_24", "ph_arrows_out_24"),
+    TWO_FINGER_CHAPTER_SKIP("ms_auto_awesome_24", "ph_film_slate_24"),
+    PORTRAIT_SWIPE_DOWN_MINIMIZE("ms_picture_in_picture_24", "ph_picture_in_picture_24"),
+    SWIPE_SEEK("ic_settings_swipe_seek_24"),
+    SCREENSHOT_GESTURE("ic_settings_screenshot_gesture_24"),
+    APP_SCREENSHOT("ms_screenshot_region_24", "ph_selection_24"),
+    APP_SCREENSHOT_WATERMARK("ms_workspace_premium_24", "ph_medal_24"),
+    CHAPTER_DISPLAY("ic_settings_chapter_display_24"),
+    BOTTOM_PROGRESS("ic_settings_bottom_progress_24"),
+    EXIT_PLAYER_MODE("ic_settings_exit_player_mode_24"),
+    AMBIENT_STRENGTH("ic_settings_ambient_strength_24"),
+    AMBIENT_POWER_SAVING("ic_settings_ambient_power_saving_24"),
+    EXIT_DIRECTION("ic_settings_exit_direction_24"),
+    UI_STYLE("ms_view_carousel_24", "ph_layout_24"),
+    THEME_SWITCH_TRANSITION("ic_settings_theme_switch_transition_24"),
+    LIST_ITEM_STYLE("ms_view_stream_24", "ph_list_dashes_24"),
+    ICON_STYLE("ms_apps_24", "ph_squares_four_24"),
+    LINE_ICON_COLOR("ic_settings_line_icon_color_24"),
+    CHOICE_MENU_STYLE("ms_dialogs_24", "ph_list_checks_24"),
+    THEME_MODE("ms_light_mode_24", "ph_circle_half_tilt_24"),
+    DARK_THEME_STYLE("ic_settings_dark_theme_style_24"),
+    MD3_COLOR_SOURCE("ms_colorize_24", "ph_swatches_24"),
+    SCREEN_REFRESH_RATE("ms_monitor_24", "ph_desktop_24"),
+    FONT_SIZE("ms_format_size_24", "ph_text_aa_24"),
+    FONT_WEIGHT("ms_text_format_24", "ph_text_b_24"),
+    DISPLAY_SCALE_LARGE("ic_settings_display_scale_large_24"),
+    SPLASH_ANIMATION_STYLE("ic_settings_splash_animation_24"),
+    GRID_SHARE_COLUMNS("ic_settings_grid_share_24"),
+    COMPACT_GRID_COLUMNS("ic_settings_grid_compact_24"),
+    WIDE_PORTRAIT_GRID_COLUMNS("ic_settings_grid_wide_portrait_24"),
+    WIDE_GRID_COLUMNS("ic_settings_grid_wide_24"),
+    PINCH_GRID_COLUMNS("ic_settings_pinch_grid_24"),
+    CARD_COVER_RATIO("ms_aspect_ratio_24", "ph_rectangle_dashed_24"),
+    VIDEO_TAG_SIZE("ms_format_size_24", "ph_tag_chevron_24"),
+    WALLPAPER_SCOPE("ic_settings_wallpaper_scope_24"),
+    LIQUID_CONTROLS_THEME_COLOR("ic_settings_liquid_control_color_24"),
+    SWITCH_THUMB_MODE("ms_toggle_on_24", "ph_toggle_right_24"),
+    HAPTIC_SCENE_SWITCH("ms_vibration_24", "ph_device_mobile_24"),
+    GLASS_BOTTOM_DOCK("ic_settings_glass_bottom_dock_24"),
+    GLASS_GENERAL_COMPONENTS("ms_dashboard_24", "ph_layout_24"),
+    SCHEDULED_DARK_MODE("ic_settings_scheduled_dark_mode_24"),
+    SCHEDULED_DARK_TIME("ms_access_time_24", "ph_moon_stars_24"),
+    MAID_ICON_APPEARANCE("ic_settings_maid_icon_24"),
+    ACCOUNT_LOGIN("ms_account_circle_24", "ph_sign_in_24"),
+    REMEMBER_FILTER_STATE("ms_history_fill_24", "ph_funnel_simple_24"),
+    FSR_SHARPNESS("ms_deblur_24", "ph_crosshair_simple_24"),
+    FILTER_EXEMPT_FOLLOWED("ms_person_check_24", "ph_user_check_24"),
+    FILTER_HOT_VIDEOS("ms_local_fire_department_24", "ph_fire_24"),
+    FILTER_RANKING("ms_leaderboard_24", "ph_ranking_24"),
+    SPONSOR_MARKER("ic_settings_sponsor_marker_24"),
+    TELEMETRY_PRIVACY("ms_shield_24", "ph_shield_24"),
+    COMMENT_CHECK_HISTORY("ic_settings_comment_check_history_24"),
+    SETTINGS_ICON_GLYPHS("ph_shapes_24"),
+}
+
+@Composable
+fun rememberSettingsSemanticIcon(role: SettingsIconRole): ImageVector =
+    rememberSettingsVector(resolveSettingsIconName(role, currentSettingsIconGlyphs()))
+
+internal fun resolveSettingsIconName(
+    role: SettingsIconRole,
+    glyphs: SettingsIconGlyphs = SettingsIconGlyphs.PHOSPHOR,
+): String = glyphs.selectIconName(phosphor = role.phosphorName, original = role.originalName)
+
+@Composable
+@ReadOnlyComposable
+internal fun currentSettingsIconGlyphs(): SettingsIconGlyphs =
+    LocalSettingsThemeConfiguration.current?.settingsIconGlyphs ?: SettingsIconGlyphs.PHOSPHOR
+
+internal fun SettingsIconGlyphs.selectIconName(
+    phosphor: String,
+    original: String,
+): String = if (this == SettingsIconGlyphs.ORIGINAL) original else phosphor
+
+@Composable
+@ReadOnlyComposable
+internal fun settingsIconName(phosphor: String, original: String): String =
+    currentSettingsIconGlyphs().selectIconName(phosphor, original)
+
+@Composable
+internal fun rememberSettingsVector(phosphorName: String, originalName: String): ImageVector =
+    rememberSettingsVector(settingsIconName(phosphorName, originalName))
+
+@Composable
+internal fun rememberSettingsVector(
+    phosphorName: String,
+    original: @Composable () -> ImageVector,
+): ImageVector = if (currentSettingsIconGlyphs() == SettingsIconGlyphs.ORIGINAL) {
+    original()
+} else {
+    rememberSettingsVector(phosphorName)
+}
+
+@Composable
+internal fun rememberOriginalThemeAwareSettingsIcon(
+    materialName: String,
+    miuix: ImageVector,
+): ImageVector = when (rememberAppSemanticVisualPolicy().effectiveIconFamily) {
+    AppSemanticIconFamily.MATERIAL -> rememberSettingsVector(materialName)
+    AppSemanticIconFamily.MIUIX -> miuix
+}
+
+/** 设置界面的 VectorDrawable 入口（跨平台按资源名解析）。 */
+@Composable
+internal fun rememberSettingsVector(
+    drawableName: String,
+): ImageVector = FeatureResourceBridge.rememberDrawableVector(drawableName) ?: Icons.Outlined.Settings
+
+internal fun resolveSettingsSearchTargetIconRole(
+    target: SettingsSearchTarget
+): SettingsIconRole = when (target) {
+    SettingsSearchTarget.INTERFACE_THEME -> SettingsIconRole.INTERFACE_THEME
+    SettingsSearchTarget.HOME_FEED -> SettingsIconRole.HOME_FEED
+    SettingsSearchTarget.NAVIGATION -> SettingsIconRole.NAVIGATION
+    SettingsSearchTarget.PLAYBACK_QUALITY -> SettingsIconRole.PLAYBACK_QUALITY
+    SettingsSearchTarget.FULLSCREEN_GESTURE -> SettingsIconRole.FULLSCREEN_GESTURE
+    SettingsSearchTarget.INTERACTION_COMMENT -> SettingsIconRole.INTERACTION_COMMENT
+    SettingsSearchTarget.DATA_BACKUP -> SettingsIconRole.DATA_BACKUP
+    SettingsSearchTarget.PRIVACY_PERMISSION -> SettingsIconRole.PRIVACY_PERMISSION
+    SettingsSearchTarget.DIAGNOSTICS -> SettingsIconRole.DIAGNOSTICS
+    SettingsSearchTarget.ABOUT_SUPPORT -> SettingsIconRole.ABOUT_SUPPORT
+    SettingsSearchTarget.APPEARANCE -> SettingsIconRole.APPEARANCE
+    SettingsSearchTarget.ANIMATION -> SettingsIconRole.ANIMATION
+    SettingsSearchTarget.PLAYBACK -> SettingsIconRole.PLAYBACK
+    SettingsSearchTarget.BOTTOM_BAR -> SettingsIconRole.BOTTOM_BAR
+    SettingsSearchTarget.PERMISSION -> SettingsIconRole.PERMISSION
+    SettingsSearchTarget.SPACE_PRIVACY -> SettingsIconRole.SPACE_PRIVACY
+    SettingsSearchTarget.LOGIN_ACTIVITY -> SettingsIconRole.LOGIN_ACTIVITY
+    SettingsSearchTarget.MESSAGE_NOTIFICATION -> SettingsIconRole.MESSAGE_NOTIFICATION
+    SettingsSearchTarget.CUSTOM_PUSH -> SettingsIconRole.CUSTOM_PUSH
+    SettingsSearchTarget.BLOCKED_LIST -> SettingsIconRole.BLOCKED_LIST
+    SettingsSearchTarget.SETTINGS_SHARE -> SettingsIconRole.SETTINGS_SHARE
+    SettingsSearchTarget.WEBDAV_BACKUP -> SettingsIconRole.WEBDAV_BACKUP
+    SettingsSearchTarget.DOWNLOAD_PATH -> SettingsIconRole.DOWNLOAD_PATH
+    SettingsSearchTarget.IMAGE_SAVE_PATH -> SettingsIconRole.IMAGE_SAVE_PATH
+    SettingsSearchTarget.CLEAR_CACHE -> SettingsIconRole.CLEAR_CACHE
+    SettingsSearchTarget.PLUGINS -> SettingsIconRole.PLUGINS
+    SettingsSearchTarget.NEARBY_HANDOFF -> SettingsIconRole.NEARBY_HANDOFF
+    SettingsSearchTarget.EXPORT_LOGS -> SettingsIconRole.EXPORT_LOGS
+    SettingsSearchTarget.OPEN_SOURCE_LICENSES -> SettingsIconRole.OPEN_SOURCE_LICENSES
+    SettingsSearchTarget.OPEN_SOURCE_HOME -> SettingsIconRole.OPEN_SOURCE_HOME
+    SettingsSearchTarget.CHECK_UPDATE -> SettingsIconRole.CHECK_UPDATE
+    SettingsSearchTarget.VIEW_RELEASE_NOTES -> SettingsIconRole.VIEW_RELEASE_NOTES
+    SettingsSearchTarget.REPLAY_ONBOARDING -> SettingsIconRole.REPLAY_ONBOARDING
+    SettingsSearchTarget.TIPS -> SettingsIconRole.TIPS
+    SettingsSearchTarget.KEYBOARD_SHORTCUTS -> SettingsIconRole.KEYBOARD_SHORTCUTS
+    SettingsSearchTarget.GAMEPAD_CONTROL -> SettingsIconRole.GAMEPAD_CONTROL
+    SettingsSearchTarget.OPEN_LINKS -> SettingsIconRole.OPEN_LINKS
+    SettingsSearchTarget.DONATE -> SettingsIconRole.DONATE
+    SettingsSearchTarget.TELEGRAM -> SettingsIconRole.OPEN_LINKS
+    SettingsSearchTarget.TWITTER -> SettingsIconRole.OPEN_LINKS
+    SettingsSearchTarget.DISCLAIMER -> SettingsIconRole.DISCLAIMER
+}
+
+internal fun resolveSettingsSemanticIconSizeDp(
+    role: SettingsIconRole,
+    iconFamily: AppSemanticIconFamily,
+): Int {
+    if (iconFamily != AppSemanticIconFamily.MIUIX) return 20
+    return when (role) {
+        SettingsIconRole.HOME_FEED,
+        SettingsIconRole.NAVIGATION,
+        SettingsIconRole.DIAGNOSTICS,
+        SettingsIconRole.ANIMATION,
+        SettingsIconRole.BOTTOM_BAR,
+        SettingsIconRole.DISPLAY_STYLE,
+        SettingsIconRole.GRID_COLUMNS,
+        SettingsIconRole.HOME_HERO_CAROUSEL,
+        SettingsIconRole.APP_ICON -> 19
+
+        SettingsIconRole.PLAYBACK_QUALITY,
+        SettingsIconRole.FOLLOW_BUTTON,
+        SettingsIconRole.BUILD_VERIFICATION,
+        SettingsIconRole.AUTO_EXIT_FULLSCREEN,
+        SettingsIconRole.HEADER_COLLAPSE -> 21
+
+        else -> 20
+    }
+}
