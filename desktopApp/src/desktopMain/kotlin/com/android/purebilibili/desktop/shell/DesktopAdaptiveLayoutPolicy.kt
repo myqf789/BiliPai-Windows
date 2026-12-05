@@ -229,4 +229,118 @@ object DesktopAdaptiveLayoutPolicy {
         is BiliPaiNavKey.Story -> DesktopNavDestination.PLAYER
         else -> DesktopNavDestination.HOME
     }
+
+    fun sidebarItemForNavKey(
+        key: BiliPaiNavKey,
+        visibleItems: List<com.android.purebilibili.feature.home.components.BottomNavItem>,
+    ): com.android.purebilibili.feature.home.components.BottomNavItem {
+        val candidate = when (key) {
+            is BiliPaiNavKey.Dynamic,
+            is BiliPaiNavKey.DynamicDetail,
+            is BiliPaiNavKey.ArticleDetail,
+            is BiliPaiNavKey.ArticleCollection -> com.android.purebilibili.feature.home.components.BottomNavItem.DYNAMIC
+            is BiliPaiNavKey.History,
+            is BiliPaiNavKey.HistorySearch -> com.android.purebilibili.feature.home.components.BottomNavItem.HISTORY
+            is BiliPaiNavKey.ListenVideo,
+            is BiliPaiNavKey.AudioMode,
+            is BiliPaiNavKey.BgmDetail,
+            is BiliPaiNavKey.MusicDetail,
+            is BiliPaiNavKey.NativeMusic -> com.android.purebilibili.feature.home.components.BottomNavItem.LISTEN_VIDEO
+            is BiliPaiNavKey.Favorite,
+            is BiliPaiNavKey.FavoriteSearch -> com.android.purebilibili.feature.home.components.BottomNavItem.FAVORITE
+            is BiliPaiNavKey.FavoriteSubscribed,
+            is BiliPaiNavKey.FavoritePgc -> com.android.purebilibili.feature.home.components.BottomNavItem.FAVORITE_SUBSCRIBED
+            is BiliPaiNavKey.WatchLater,
+            is BiliPaiNavKey.WatchLaterSearch -> com.android.purebilibili.feature.home.components.BottomNavItem.WATCHLATER
+            is BiliPaiNavKey.Subscriptions -> com.android.purebilibili.feature.home.components.BottomNavItem.SUBSCRIPTIONS
+            is BiliPaiNavKey.LiveList,
+            is BiliPaiNavKey.Live,
+            is BiliPaiNavKey.LiveSearch,
+            is BiliPaiNavKey.LiveArea,
+            is BiliPaiNavKey.LiveAreaDetail,
+            is BiliPaiNavKey.LiveMatch,
+            is BiliPaiNavKey.MatchInfo,
+            is BiliPaiNavKey.LiveFollowing -> com.android.purebilibili.feature.home.components.BottomNavItem.LIVE
+            is BiliPaiNavKey.Story -> com.android.purebilibili.feature.home.components.BottomNavItem.STORY
+            is BiliPaiNavKey.PluginsSettings,
+            is BiliPaiNavKey.BuiltinPluginSettings,
+            is BiliPaiNavKey.JsonPluginEditor,
+            is BiliPaiNavKey.PluginSkinCatalog,
+            is BiliPaiNavKey.ContentFilterHistory,
+            is BiliPaiNavKey.JsPluginContent,
+            is BiliPaiNavKey.ExternalMedia -> com.android.purebilibili.feature.home.components.BottomNavItem.PLUGINS
+            is BiliPaiNavKey.Settings,
+            is BiliPaiNavKey.SettingsCategory,
+            is BiliPaiNavKey.SettingsSearch,
+            is BiliPaiNavKey.AppearanceSettings,
+            is BiliPaiNavKey.HomeSettings,
+            is BiliPaiNavKey.IconSettings,
+            is BiliPaiNavKey.AnimationSettings,
+            is BiliPaiNavKey.PlaybackSettings,
+            is BiliPaiNavKey.PermissionSettings,
+            is BiliPaiNavKey.SpacePrivacySettings,
+            is BiliPaiNavKey.LoginActivitySettings,
+            is BiliPaiNavKey.MessageNotificationSettings,
+            is BiliPaiNavKey.CustomPushSettings,
+            is BiliPaiNavKey.BottomBarSettings,
+            is BiliPaiNavKey.SettingsShare,
+            is BiliPaiNavKey.WebDavBackup,
+            is BiliPaiNavKey.TipsSettings,
+            is BiliPaiNavKey.KeyboardShortcutsSettings,
+            is BiliPaiNavKey.GamepadControlSettings,
+            is BiliPaiNavKey.OpenSourceLicenses,
+            is BiliPaiNavKey.Onboarding,
+            is BiliPaiNavKey.ProcessMemory,
+            is BiliPaiNavKey.PerformanceHistory -> com.android.purebilibili.feature.home.components.BottomNavItem.SETTINGS
+            is BiliPaiNavKey.Profile,
+            is BiliPaiNavKey.ProfileAccountEdit,
+            is BiliPaiNavKey.AccountLedger,
+            is BiliPaiNavKey.Following,
+            is BiliPaiNavKey.UpowerRank,
+            is BiliPaiNavKey.MemberGuard,
+            is BiliPaiNavKey.AicuQuery,
+            is BiliPaiNavKey.Login,
+            is BiliPaiNavKey.Space,
+            is BiliPaiNavKey.SpaceWebVideos,
+            is BiliPaiNavKey.DownloadList,
+            is BiliPaiNavKey.OfflineVideoPlayer,
+            is BiliPaiNavKey.Inbox,
+            is BiliPaiNavKey.ReplyMe,
+            is BiliPaiNavKey.AtMe,
+            is BiliPaiNavKey.LikeMe,
+            is BiliPaiNavKey.SystemNotice,
+            is BiliPaiNavKey.Chat,
+            is BiliPaiNavKey.LikedVideos,
+            is BiliPaiNavKey.PersonalRecap,
+            is BiliPaiNavKey.PersonalRecapUps,
+            is BiliPaiNavKey.SeasonSeriesDetail -> com.android.purebilibili.feature.home.components.BottomNavItem.PROFILE
+            else -> com.android.purebilibili.feature.home.components.BottomNavItem.HOME
+        }
+        return when {
+            candidate in visibleItems -> candidate
+            com.android.purebilibili.feature.home.components.BottomNavItem.PROFILE in visibleItems &&
+                candidate == com.android.purebilibili.feature.home.components.BottomNavItem.SETTINGS ->
+                com.android.purebilibili.feature.home.components.BottomNavItem.PROFILE
+            visibleItems.isNotEmpty() -> visibleItems.first()
+            else -> com.android.purebilibili.feature.home.components.BottomNavItem.HOME
+        }
+    }
+
+    fun navKeyForSidebarItem(
+        item: com.android.purebilibili.feature.home.components.BottomNavItem,
+    ): BiliPaiNavKey = when (item) {
+        com.android.purebilibili.feature.home.components.BottomNavItem.HOME -> BiliPaiNavKey.MainHost
+        com.android.purebilibili.feature.home.components.BottomNavItem.DYNAMIC -> BiliPaiNavKey.Dynamic
+        com.android.purebilibili.feature.home.components.BottomNavItem.STORY -> BiliPaiNavKey.Story()
+        com.android.purebilibili.feature.home.components.BottomNavItem.HISTORY -> BiliPaiNavKey.History
+        com.android.purebilibili.feature.home.components.BottomNavItem.LISTEN_VIDEO -> BiliPaiNavKey.ListenVideo
+        com.android.purebilibili.feature.home.components.BottomNavItem.PROFILE -> BiliPaiNavKey.Profile
+        com.android.purebilibili.feature.home.components.BottomNavItem.FAVORITE -> BiliPaiNavKey.Favorite
+        com.android.purebilibili.feature.home.components.BottomNavItem.FAVORITE_SUBSCRIBED -> BiliPaiNavKey.FavoriteSubscribed
+        com.android.purebilibili.feature.home.components.BottomNavItem.SUBSCRIPTIONS -> BiliPaiNavKey.Subscriptions
+        com.android.purebilibili.feature.home.components.BottomNavItem.LIVE -> BiliPaiNavKey.LiveList
+        com.android.purebilibili.feature.home.components.BottomNavItem.WATCHLATER -> BiliPaiNavKey.WatchLater
+        com.android.purebilibili.feature.home.components.BottomNavItem.SETTINGS -> BiliPaiNavKey.Settings
+        com.android.purebilibili.feature.home.components.BottomNavItem.PLUGINS -> BiliPaiNavKey.PluginsSettings()
+    }
 }

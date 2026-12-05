@@ -118,6 +118,20 @@ object Win10Compatibility {
         )
     }
 
+    fun probeWindowsAppsUseLightTheme(
+        osName: String = System.getProperty("os.name", ""),
+    ): Boolean {
+        if (!osName.contains("windows", ignoreCase = true)) return true
+        return runCatching {
+            val value = Advapi32Util.registryGetIntValue(
+                WinReg.HKEY_CURRENT_USER,
+                "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                "AppsUseLightTheme",
+            )
+            value != 0
+        }.getOrDefault(true)
+    }
+
     fun resolveRuntimePolicy(
         osName: String = System.getProperty("os.name", ""),
         osVersion: String = System.getProperty("os.version", ""),
@@ -139,7 +153,7 @@ object Win10Compatibility {
             // Explicitly forbid Win11-only Mica / DWMWA_SYSTEMBACKDROP_TYPE per AGENTS.md.
             enableWin11MicaBackdrop = false,
             powerSavingSolidSurfaceDefault = false,
-            skikoRenderApi = System.getProperty("skiko.renderApi", if (buildInfo.isWindows) "DIRECT3D" else "AUTO"),
+            skikoRenderApi = System.getProperty("skiko.renderApi", if (buildInfo.isWindows) "OPENGL" else "AUTO"),
         )
     }
 }

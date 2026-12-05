@@ -5,19 +5,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
-import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -26,27 +16,24 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowState
-import com.android.purebilibili.core.ui.AppContentColors
+import com.android.purebilibili.core.platform.LocalPlatformContext
+import com.android.purebilibili.core.plugin.skin.LocalUiSkinState
+import com.android.purebilibili.core.store.HomeSettings
+import com.android.purebilibili.core.store.SettingsManager
+import com.android.purebilibili.core.store.TokenManager
 import com.android.purebilibili.core.ui.AppSurfaceTokens
 import com.android.purebilibili.core.ui.AppThemeConfig
 import com.android.purebilibili.core.ui.LocalBottomBarContentPadding
 import com.android.purebilibili.core.ui.LocalBottomBarVisible
+import com.android.purebilibili.core.ui.LocalMainHazeState
 import com.android.purebilibili.core.ui.LocalSetBottomBarVisible
-import com.android.purebilibili.core.ui.rememberAppCollectionIcon
-import com.android.purebilibili.core.ui.rememberAppDownloadIcon
-import com.android.purebilibili.core.ui.rememberAppDynamicIcon
-import com.android.purebilibili.core.ui.rememberAppHeadphonesIcon
-import com.android.purebilibili.core.ui.rememberAppHomeIcon
-import com.android.purebilibili.core.ui.rememberAppInboxIcon
-import com.android.purebilibili.core.ui.rememberAppPlayIcon
-import com.android.purebilibili.core.ui.rememberAppSettingsIcon
-import com.android.purebilibili.core.ui.rememberAppSparklesIcon
-import com.android.purebilibili.core.ui.rememberAppTvIcon
+import com.android.purebilibili.core.ui.blur.hazeSourceCompat
+import com.android.purebilibili.core.ui.performance.ProvideRuntimeVisualGuard
 import com.android.purebilibili.core.util.LocalAppWindowAdaptiveInfo
 import com.android.purebilibili.core.util.LocalWindowSizeClass
 import com.android.purebilibili.desktop.PortableStorageConfig
@@ -54,18 +41,23 @@ import com.android.purebilibili.desktop.Win10RuntimePolicy
 import com.android.purebilibili.desktop.player.DesktopPlayerSessionController
 import com.android.purebilibili.desktop.power.DesktopPowerController
 import com.android.purebilibili.desktop.power.ProvideDesktopPowerSavingLocals
-import com.android.purebilibili.navigation.DesktopBackNavigationPolicy
+import com.android.purebilibili.feature.home.components.FrostedSideBar
+import com.android.purebilibili.feature.home.components.rememberBottomBarUiSkinDecoration
+import com.android.purebilibili.navigation.resolveVisibleBottomBarItems
 import com.android.purebilibili.navigation3.BiliPaiNavBackStackController
 import com.android.purebilibili.navigation3.BiliPaiNavKey
 import com.android.purebilibili.navigation3.DesktopNav3BackDispatcher
 import com.android.purebilibili.navigation3.DesktopNavigationInputHost
 import com.android.purebilibili.navigation3.resolveInitialBiliPaiBackStack
+import kotlinx.coroutines.launch
 import java.awt.Window
 
 @Composable
 fun DesktopShellScreen(
     controller: DesktopPlayerSessionController,
     powerController: DesktopPowerController,
+    appThemeConfig: AppThemeConfig = SettingsManager.DEFAULT_INITIAL_APP_THEME_CONFIG,
+    @Suppress("UNUSED_PARAMETER") homeSettings: HomeSettings = SettingsManager.getInitialHomeSettings(),
     @Suppress("UNUSED_PARAMETER") runtimePolicy: Win10RuntimePolicy,
     @Suppress("UNUSED_PARAMETER") storageConfig: PortableStorageConfig,
     window: Window?,
@@ -81,8 +73,13 @@ fun DesktopShellScreen(
     onCloseWindow: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val platformContext = LocalPlatformContext.current
+    val scope = rememberCoroutineScope()
     val playerState by controller.uiState.collectAsState()
     val powerState by powerController.state.collectAsState()
+    val appNavigationSettings by remember(platformContext) {
+        SettingsManager.getAppNavigationSettings(platformContext)
+    }.collectAsState(initial = remember { SettingsManager.getInitialAppNavigationSettings() })
 
     var navController by remember {
         mutableStateOf(
@@ -98,6 +95,15 @@ fun DesktopShellScreen(
     val activeDestination = remember(currentKey) {
         DesktopAdaptiveLayoutPolicy.destinationForNavKey(currentKey)
     }
+    val visibleSidebarItems = remember(appNavigationSettings.orderedVisibleTabIds) {
+        resolveVisibleBottomBarItems(appNavigationSettings.orderedVisibleTabIds)
+    }
+    val activeSidebarItem = remember(currentKey, visibleSidebarItems) {
+        DesktopAdaptiveLayoutPolicy.sidebarItemForNavKey(currentKey, visibleSidebarItems)
+    }
+    val uiSkinState = LocalUiSkinState.current
+    val bottomBarUiSkinDecoration = rememberBottomBarUiSkinDecoration(uiSkinState)
+    val mainHazeState = LocalMainHazeState.current
 
     // Keep power controller synchronized with video playback state (only active video decode, not listen mode).
     val isVideoActivelyPlaying = playerState.engineState.playing && !playerState.listenMode && !pipActive
@@ -146,175 +152,120 @@ fun DesktopShellScreen(
 
     ProvideDesktopPowerSavingLocals(
         powerState = powerState,
-        baseThemeConfig = AppThemeConfig(
-            headerBlurEnabled = true,
-            bottomBarBlurEnabled = false,
-            progressiveTopBlurEnabled = true,
-            liquidGlassEnabled = false,
-        ),
+        baseThemeConfig = appThemeConfig,
     ) {
         ProvideDesktopViewModelOwner {
             DesktopNavigationInputHost(
-            onBack = navigateBack,
-            isTextInputActive = false,
-            hasOverlayActive = playerState.activeDanmakuMenu != null,
-            modifier = modifier
-                .fillMaxSize()
-                .background(chromeBgColor),
-        ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                if (!playerState.isFullscreen) {
-                    Win10TitleBar(
-                        title = buildString {
-                            append("BiliPai Win10")
-                            if (playerState.title.isNotBlank()) {
-                                append(" — ")
-                                append(playerState.title)
-                            }
-                        },
-                        canNavigateBack = DesktopBackNavigationPolicy.resolveBackAction(
-                            stackSize = navController.backStack.size,
-                            isOnHomeTab = activeDestination == DesktopNavDestination.HOME,
-                        ) != com.android.purebilibili.navigation.AppSystemBackAction.FINISH_ACTIVITY,
-                        onNavigateBack = { navigateBack() },
-                        window = window,
-                        windowState = windowState,
-                        powerState = powerState,
-                        pipActive = pipActive,
-                        onTogglePiP = onTogglePiP,
-                        onMinimizeToTray = onMinimizeToTray,
-                        onMinimizeWindow = onMinimizeWindow,
-                        onToggleMaximize = onToggleMaximize,
-                        onSnapLeft = onSnapLeft,
-                        onSnapRight = onSnapRight,
-                        onCloseWindow = onCloseWindow,
-                    )
-                }
-
-                BoxWithConstraints(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                ) {
-                    val layoutSpec = remember(maxWidth) {
-                        DesktopAdaptiveLayoutPolicy.resolveLayoutSpec(maxWidth)
-                    }
-                    val adaptiveInfo = remember(maxWidth, maxHeight) {
-                        DesktopAdaptiveLayoutPolicy.resolveAdaptiveInfo(maxWidth, maxHeight)
+                onBack = navigateBack,
+                isTextInputActive = false,
+                hasOverlayActive = playerState.activeDanmakuMenu != null,
+                modifier = modifier
+                    .fillMaxSize()
+                    .background(chromeBgColor),
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    if (!playerState.isFullscreen) {
+                        Win10TitleBar(
+                            title = "BiliPai",
+                            window = window,
+                            windowState = windowState,
+                            onMinimizeWindow = onMinimizeWindow,
+                            onToggleMaximize = onToggleMaximize,
+                            onCloseWindow = onCloseWindow,
+                        )
                     }
 
-                    CompositionLocalProvider(
-                        LocalWindowSizeClass provides adaptiveInfo.windowSizeClass,
-                        LocalAppWindowAdaptiveInfo provides adaptiveInfo,
-                        LocalBottomBarVisible provides false,
-                        LocalBottomBarContentPadding provides 0.dp,
-                        LocalSetBottomBarVisible provides { _ -> },
+                    BoxWithConstraints(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
                     ) {
-                        Row(modifier = Modifier.fillMaxSize()) {
-                            if (!playerState.isFullscreen) {
-                                DesktopNavigationRailColumn(
-                                    activeDestination = activeDestination,
-                                    onSelectDestination = { destination ->
-                                        if (destination == DesktopNavDestination.PLAYER && playerState.listenMode) {
-                                            controller.setListenMode(false)
-                                        }
-                                        navigateTo(destination.navKey)
-                                    },
-                                )
-                                VerticalDivider(
-                                    thickness = 0.5.dp,
-                                    color = dividerColor,
-                                )
-                            }
+                        val layoutSpec = remember(maxWidth) {
+                            DesktopAdaptiveLayoutPolicy.resolveLayoutSpec(maxWidth)
+                        }
+                        val adaptiveInfo = remember(maxWidth, maxHeight) {
+                            DesktopAdaptiveLayoutPolicy.resolveAdaptiveInfo(maxWidth, maxHeight)
+                        }
 
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .background(chromeBgColor),
+                        ProvideRuntimeVisualGuard(
+                            widthSizeClass = adaptiveInfo.windowSizeClass.widthSizeClass,
+                        ) {
+                            CompositionLocalProvider(
+                                LocalWindowSizeClass provides adaptiveInfo.windowSizeClass,
+                                LocalAppWindowAdaptiveInfo provides adaptiveInfo,
+                                LocalBottomBarVisible provides false,
+                                LocalBottomBarContentPadding provides 0.dp,
+                                LocalSetBottomBarVisible provides { _ -> },
                             ) {
-                                DesktopFeatureRouteHost(
-                                    currentKey = currentKey,
-                                    controller = controller,
-                                    powerController = powerController,
-                                    layoutSpec = layoutSpec,
-                                    pipActive = pipActive,
-                                    narrowPaneTab = narrowPaneTab,
-                                    onNarrowPaneTabChange = { narrowPaneTab = it },
-                                    dualPaneSideTab = dualPaneSideTab,
-                                    onDualPaneSideTabChange = { dualPaneSideTab = it },
-                                    onRestoreFromPiP = onTogglePiP,
-                                    onRequestFullscreenToggle = onRequestFullscreenToggle,
-                                    onNavigate = navigateTo,
-                                    onReplaceTop = replaceTop,
-                                    onBack = { navigateBack() },
-                                )
+                                Row(modifier = Modifier.fillMaxSize()) {
+                                    if (!playerState.isFullscreen) {
+                                        FrostedSideBar(
+                                            currentItem = activeSidebarItem,
+                                            onItemClick = { item ->
+                                                navigateTo(DesktopAdaptiveLayoutPolicy.navKeyForSidebarItem(item))
+                                            },
+                                            hazeState = mainHazeState,
+                                            visibleItems = visibleSidebarItems,
+                                            itemLabels = appNavigationSettings.bottomBarItemLabels,
+                                            uiSkinDecoration = bottomBarUiSkinDecoration,
+                                            sidebarExpanded = appNavigationSettings.sidebarExpanded,
+                                            onSidebarExpandedChange = { expanded ->
+                                                scope.launch {
+                                                    SettingsManager.setSidebarExpanded(platformContext, expanded)
+                                                }
+                                            },
+                                            onAccountSwitchClick = if (appNavigationSettings.sidebarAccountSwitcherEnabled) {
+                                                {
+                                                    navigateTo(
+                                                        if (TokenManager.midCache != null) BiliPaiNavKey.Profile else BiliPaiNavKey.Login
+                                                    )
+                                                }
+                                            } else {
+                                                null
+                                            },
+                                        )
+                                        VerticalDivider(
+                                            thickness = 0.5.dp,
+                                            color = dividerColor,
+                                        )
+                                    }
+
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .background(chromeBgColor)
+                                            .then(
+                                                if (mainHazeState != null) {
+                                                    Modifier.hazeSourceCompat(mainHazeState)
+                                                } else {
+                                                    Modifier
+                                                }
+                                            ),
+                                    ) {
+                                        DesktopFeatureRouteHost(
+                                            currentKey = currentKey,
+                                            controller = controller,
+                                            powerController = powerController,
+                                            layoutSpec = layoutSpec,
+                                            pipActive = pipActive,
+                                            narrowPaneTab = narrowPaneTab,
+                                            onNarrowPaneTabChange = { narrowPaneTab = it },
+                                            dualPaneSideTab = dualPaneSideTab,
+                                            onDualPaneSideTabChange = { dualPaneSideTab = it },
+                                            onRestoreFromPiP = onTogglePiP,
+                                            onRequestFullscreenToggle = onRequestFullscreenToggle,
+                                            onNavigate = navigateTo,
+                                            onReplaceTop = replaceTop,
+                                            onBack = { navigateBack() },
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
         }
-        }
     }
-}
-
-@Composable
-private fun DesktopNavigationRailColumn(
-    activeDestination: DesktopNavDestination,
-    onSelectDestination: (DesktopNavDestination) -> Unit,
-) {
-    val accent = MaterialTheme.colorScheme.primary
-    val secondary = AppContentColors.secondaryText()
-    NavigationRail(
-        modifier = Modifier
-            .width(DesktopAdaptiveLayoutPolicy.COMPACT_RAIL_WIDTH_DP)
-            .fillMaxHeight(),
-        containerColor = AppSurfaceTokens.cardContainer(),
-        contentColor = AppContentColors.primaryText(),
-    ) {
-        Spacer(Modifier.height(6.dp))
-        DesktopNavDestination.entries.forEach { destination ->
-            val selected = destination == activeDestination
-            NavigationRailItem(
-                selected = selected,
-                onClick = { onSelectDestination(destination) },
-                icon = {
-                    Icon(
-                        imageVector = iconForDestination(destination),
-                        contentDescription = destination.label,
-                        modifier = Modifier.size(20.dp),
-                    )
-                },
-                label = {
-                    Text(
-                        text = destination.label,
-                        maxLines = 1,
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                },
-                colors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = accent,
-                    selectedTextColor = accent,
-                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                    unselectedIconColor = secondary,
-                    unselectedTextColor = secondary,
-                ),
-            )
-        }
-    }
-}
-
-@Composable
-private fun iconForDestination(destination: DesktopNavDestination): ImageVector = when (destination) {
-    DesktopNavDestination.HOME -> rememberAppHomeIcon()
-    DesktopNavDestination.DYNAMIC -> rememberAppDynamicIcon()
-    DesktopNavDestination.LISTEN_VIDEO -> rememberAppHeadphonesIcon()
-    DesktopNavDestination.LIVE -> rememberAppTvIcon()
-    DesktopNavDestination.DOWNLOADS -> rememberAppDownloadIcon()
-    DesktopNavDestination.LIBRARY -> rememberAppCollectionIcon()
-    DesktopNavDestination.MESSAGES -> rememberAppInboxIcon()
-    DesktopNavDestination.PLUGINS -> rememberAppSparklesIcon()
-    DesktopNavDestination.SETTINGS -> rememberAppSettingsIcon()
-    DesktopNavDestination.PLAYER -> rememberAppPlayIcon()
 }

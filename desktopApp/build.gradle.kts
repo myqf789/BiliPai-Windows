@@ -109,7 +109,7 @@ compose.desktop {
             "-XX:G1PeriodicGCInterval=30000",
             "-XX:MinHeapFreeRatio=10",
             "-XX:MaxHeapFreeRatio=20",
-            "-Dskiko.renderApi=DIRECT3D",
+            "-Dskiko.renderApi=OPENGL",
         )
         nativeDistributions {
             targetFormats(

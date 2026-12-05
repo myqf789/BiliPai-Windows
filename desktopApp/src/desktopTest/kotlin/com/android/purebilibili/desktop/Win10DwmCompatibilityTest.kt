@@ -26,7 +26,7 @@ class Win10DwmCompatibilityTest {
         assertFalse(policy.buildInfo.isWin11OrNewer)
         assertEquals(Win10Compatibility.DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1, policy.darkTitleBarDwmAttribute)
         assertFalse(policy.enableWin11MicaBackdrop)
-        assertEquals("DIRECT3D", policy.skikoRenderApi)
+        assertEquals("OPENGL", policy.skikoRenderApi)
     }
 
     @Test

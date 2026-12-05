@@ -125,5 +125,31 @@ class DesktopNavigationAndLayoutTest {
             DesktopNavDestination.PLAYER,
             DesktopAdaptiveLayoutPolicy.destinationForNavKey(BiliPaiNavKey.VideoDetail(bvid = "BV1xx")),
         )
+
+        val defaultTabs = listOf(
+            com.android.purebilibili.feature.home.components.BottomNavItem.HOME,
+            com.android.purebilibili.feature.home.components.BottomNavItem.DYNAMIC,
+            com.android.purebilibili.feature.home.components.BottomNavItem.HISTORY,
+            com.android.purebilibili.feature.home.components.BottomNavItem.LISTEN_VIDEO,
+            com.android.purebilibili.feature.home.components.BottomNavItem.PROFILE,
+        )
+        assertEquals(
+            com.android.purebilibili.feature.home.components.BottomNavItem.HOME,
+            DesktopAdaptiveLayoutPolicy.sidebarItemForNavKey(BiliPaiNavKey.MainHost, defaultTabs),
+        )
+        assertEquals(
+            com.android.purebilibili.feature.home.components.BottomNavItem.HISTORY,
+            DesktopAdaptiveLayoutPolicy.sidebarItemForNavKey(BiliPaiNavKey.History, defaultTabs),
+        )
+        assertEquals(
+            com.android.purebilibili.feature.home.components.BottomNavItem.PROFILE,
+            DesktopAdaptiveLayoutPolicy.sidebarItemForNavKey(BiliPaiNavKey.Settings, defaultTabs),
+        )
+        assertEquals(
+            BiliPaiNavKey.History,
+            DesktopAdaptiveLayoutPolicy.navKeyForSidebarItem(
+                com.android.purebilibili.feature.home.components.BottomNavItem.HISTORY,
+            ),
+        )
     }
 }

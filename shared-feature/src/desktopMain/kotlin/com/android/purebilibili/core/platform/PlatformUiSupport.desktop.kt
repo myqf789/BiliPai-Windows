@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 
-actual fun platformSdkInt(): Int = 0
+actual fun platformSdkInt(): Int = 33
 
 actual fun platformSupportsGraphicsBlurEffect(): Boolean = true
 

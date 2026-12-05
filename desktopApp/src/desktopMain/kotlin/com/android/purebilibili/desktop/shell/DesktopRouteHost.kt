@@ -63,6 +63,7 @@ import com.android.purebilibili.core.ui.AppContentColors
 import com.android.purebilibili.core.ui.AppShapes
 import com.android.purebilibili.core.ui.AppSurfaceTokens
 import com.android.purebilibili.core.ui.ContainerLevel
+import com.android.purebilibili.core.ui.LocalMainHazeState
 import com.android.purebilibili.core.ui.components.AppButton
 import com.android.purebilibili.core.ui.components.AppCard
 import com.android.purebilibili.core.ui.components.AppSurface
@@ -171,6 +172,7 @@ import com.android.purebilibili.feature.settings.PluginCenterDetailScreen
 import com.android.purebilibili.feature.settings.PluginsScreen
 import com.android.purebilibili.feature.settings.ProcessMemoryScreen
 import com.android.purebilibili.feature.settings.SettingsScreen
+import com.android.purebilibili.feature.settings.SettingsViewModel
 import com.android.purebilibili.feature.settings.SpacePrivacySettingsScreen
 import com.android.purebilibili.feature.settings.TipsSettingsScreen
 import com.android.purebilibili.feature.settings.isSettingsSubtreeRoute
@@ -318,6 +320,8 @@ internal fun DesktopFeatureRouteHost(
     val context = LocalPlatformContext.current
     val scope = rememberCoroutineScope()
     val homeViewModel: HomeViewModel = viewModel()
+    val settingsViewModel: SettingsViewModel = viewModel()
+    val mainHazeState = LocalMainHazeState.current
     val homeTopTabSettings by remember(context) {
         SettingsManager.getHomeTopTabSettings(context)
     }.collectAsStateWithLifecycle(initialValue = HomeTopTabSettings())
@@ -415,6 +419,7 @@ internal fun DesktopFeatureRouteHost(
                     onInboxClick = { onNavigate(BiliPaiNavKey.Inbox) },
                     onStoryClick = { onNavigate(BiliPaiNavKey.Story()) },
                     onSpaceClick = { mid -> onNavigate(BiliPaiNavKey.Space(mid = mid)) },
+                    globalHazeState = mainHazeState,
                 )
             }
 
@@ -1372,6 +1377,7 @@ internal fun DesktopFeatureRouteHost(
 
             is BiliPaiNavKey.Settings -> {
                 SettingsScreen(
+                    viewModel = settingsViewModel,
                     onBack = onBack,
                     onOpenSourceLicensesClick = { onNavigate(BiliPaiNavKey.OpenSourceLicenses) },
                     onAppearanceClick = { onNavigate(BiliPaiNavKey.AppearanceSettings) },
@@ -1392,13 +1398,16 @@ internal fun DesktopFeatureRouteHost(
                     onReplayOnboardingClick = { onNavigate(BiliPaiNavKey.Onboarding) },
                     onCategoryClick = { cat -> onNavigate(resolveSettingsCategoryNavKey(cat)) },
                     onSearchOpen = { onNavigate(BiliPaiNavKey.SettingsSearch) },
+                    forceSinglePaneContent = true,
                 )
             }
 
             is BiliPaiNavKey.SettingsCategory -> {
                 SettingsCategoryScreen(
                     category = currentKey.category,
+                    viewModel = settingsViewModel,
                     onBack = onBack,
+                    onSettingsHome = { onReplaceTop(BiliPaiNavKey.Settings) },
                     onOpenSourceLicensesClick = { onNavigate(BiliPaiNavKey.OpenSourceLicenses) },
                     onAppearanceClick = { onNavigate(BiliPaiNavKey.AppearanceSettings) },
                     onHomeClick = { onNavigate(BiliPaiNavKey.HomeSettings) },
@@ -1418,30 +1427,34 @@ internal fun DesktopFeatureRouteHost(
                     onReplayOnboardingClick = { onNavigate(BiliPaiNavKey.Onboarding) },
                     onCategoryClick = { cat -> onNavigate(resolveSettingsCategoryNavKey(cat)) },
                     onSearchOpen = { onNavigate(BiliPaiNavKey.SettingsSearch) },
+                    forceSinglePaneContent = true,
                 )
             }
 
             is BiliPaiNavKey.SettingsSearch -> {
                 SettingsSearchScreen(
+                    viewModel = settingsViewModel,
                     onBack = onBack,
                     onSearchResultClick = { result ->
                         resolveSettingsSearchNavigation(result)?.let(onNavigate)
                     },
                     onCategoryClick = { cat -> onNavigate(resolveSettingsCategoryNavKey(cat)) },
+                    mainHazeState = mainHazeState,
                 )
             }
 
             is BiliPaiNavKey.AppearanceSettings -> {
                 AppearanceSettingsScreen(
+                    viewModel = settingsViewModel,
                     onBack = onBack,
                     onNavigateToIconSettings = { onNavigate(BiliPaiNavKey.IconSettings) },
                 )
             }
 
-            is BiliPaiNavKey.HomeSettings -> HomeSettingsScreen(onBack = onBack)
-            is BiliPaiNavKey.IconSettings -> IconSettingsScreen(onBack = onBack)
-            is BiliPaiNavKey.AnimationSettings -> AnimationSettingsScreen(onBack = onBack)
-            is BiliPaiNavKey.PlaybackSettings -> PlaybackSettingsScreen(onBack = onBack)
+            is BiliPaiNavKey.HomeSettings -> HomeSettingsScreen(viewModel = settingsViewModel, onBack = onBack)
+            is BiliPaiNavKey.IconSettings -> IconSettingsScreen(viewModel = settingsViewModel, onBack = onBack)
+            is BiliPaiNavKey.AnimationSettings -> AnimationSettingsScreen(viewModel = settingsViewModel, onBack = onBack)
+            is BiliPaiNavKey.PlaybackSettings -> PlaybackSettingsScreen(viewModel = settingsViewModel, onBack = onBack)
             is BiliPaiNavKey.PermissionSettings -> PermissionSettingsScreen(onBack = onBack)
             is BiliPaiNavKey.SpacePrivacySettings -> SpacePrivacySettingsScreen(onBack = onBack)
             is BiliPaiNavKey.LoginActivitySettings -> LoginActivitySettingsScreen(onBack = onBack)
@@ -1452,7 +1465,7 @@ internal fun DesktopFeatureRouteHost(
                 )
             }
             is BiliPaiNavKey.CustomPushSettings -> CustomPushSettingsScreen(onBack = onBack)
-            is BiliPaiNavKey.BottomBarSettings -> BottomBarSettingsScreen(onBack = onBack)
+            is BiliPaiNavKey.BottomBarSettings -> BottomBarSettingsScreen(viewModel = settingsViewModel, onBack = onBack)
             is BiliPaiNavKey.SettingsShare -> SettingsShareScreen(onBack = onBack)
             is BiliPaiNavKey.WebDavBackup -> WebDavBackupScreen(onBack = onBack)
             is BiliPaiNavKey.TipsSettings -> TipsSettingsScreen(onBack = onBack, onNavigate = onNavigate)
