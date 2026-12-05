@@ -36,6 +36,7 @@ import com.android.purebilibili.core.ui.AppSurfaceTokens
 import com.android.purebilibili.core.ui.AppThemeConfig
 import com.android.purebilibili.core.ui.LocalBottomBarContentPadding
 import com.android.purebilibili.core.ui.LocalBottomBarVisible
+import com.android.purebilibili.core.ui.LocalSetBottomBarVisible
 import com.android.purebilibili.core.ui.rememberAppCollectionIcon
 import com.android.purebilibili.core.ui.rememberAppDownloadIcon
 import com.android.purebilibili.core.ui.rememberAppDynamicIcon
@@ -152,7 +153,8 @@ fun DesktopShellScreen(
             liquidGlassEnabled = false,
         ),
     ) {
-        DesktopNavigationInputHost(
+        ProvideDesktopViewModelOwner {
+            DesktopNavigationInputHost(
             onBack = navigateBack,
             isTextInputActive = false,
             hasOverlayActive = playerState.activeDanmakuMenu != null,
@@ -206,6 +208,7 @@ fun DesktopShellScreen(
                         LocalAppWindowAdaptiveInfo provides adaptiveInfo,
                         LocalBottomBarVisible provides false,
                         LocalBottomBarContentPadding provides 0.dp,
+                        LocalSetBottomBarVisible provides { _ -> },
                     ) {
                         Row(modifier = Modifier.fillMaxSize()) {
                             if (!playerState.isFullscreen) {
@@ -251,6 +254,7 @@ fun DesktopShellScreen(
                     }
                 }
             }
+        }
         }
     }
 }

@@ -31,6 +31,7 @@ import com.android.purebilibili.desktop.player.DesktopPlayerSmokeRunner
 import com.android.purebilibili.desktop.power.DesktopPowerController
 import com.android.purebilibili.desktop.shell.DesktopPiPWindow
 import com.android.purebilibili.desktop.shell.DesktopShellScreen
+import com.android.purebilibili.desktop.shell.ProvideDesktopViewModelOwner
 import com.android.purebilibili.desktop.shell.Win10NativeWindowSupport
 import com.android.purebilibili.desktop.shell.Win10SnapSide
 import com.android.purebilibili.desktop.tray.DesktopTrayController
@@ -281,7 +282,8 @@ private fun DesktopAppTheme(
     content: @Composable () -> Unit,
 ) {
     CompositionLocalProvider(LocalPlatformContext provides platformContext) {
-        PureBiliBiliTheme(
+        ProvideDesktopViewModelOwner {
+            PureBiliBiliTheme(
             uiStyle = appThemeSettings.uiStyle,
             themeMode = appThemeSettings.themeMode,
             darkTheme = useDarkTheme,
@@ -310,5 +312,6 @@ private fun DesktopAppTheme(
             themeTransitionEnabled = false,
             content = content,
         )
+        }
     }
 }

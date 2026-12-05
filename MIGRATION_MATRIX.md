@@ -228,12 +228,12 @@ flowchart TB
 
 #### Phase 4 Step 4.2 全路由桌面壳层、双包分发与全量验证（`[Verified]`）
 - **`:shared-feature` 业务层全量桌面收敛（提交 `0a178d3e3`）**：完成全部 2,200+ 源文件桌面编译与 `SharedFeatureFoundationTest` 等 6 个套件 `12/12` 单元测试。
-- **全 95 路 `BiliPaiNavKey` 穷举接入（提交 `ccc843221` + 本轮终验提交）**：`DesktopRouteHost.kt` 取消 `else` 兜底（仅 `Unknown` 进入提示面板），包含 `WeeklySeries`、`AccountLedger`、`AicuQuery`、`PersonalRecap`、`PersonalRecapUps`、`PluginSkinCatalog`、`ArticleCollection`、`SpaceWebVideos` 在内的全部业务路由由 Kotlin 编译器强制穷举验证 100% 接入；`DesktopShellScreen.kt` 统一采用 Miuix / `PureBiliBiliTheme` 浅色与深色主题令牌，保留正常桌面视觉质感与自适应双栏/`NavigationRail`/`Win10TitleBar`。
+- **全 95 路 `BiliPaiNavKey` 穷举接入（提交 `ccc843221` 与桌面首屏修复提交）**：`DesktopRouteHost.kt` 取消 `else` 兜底（仅 `Unknown` 进入提示面板），包含 `WeeklySeries`、`AccountLedger`、`AicuQuery`、`PersonalRecap`、`PersonalRecapUps`、`PluginSkinCatalog`、`ArticleCollection`、`SpaceWebVideos` 在内的全部业务路由由 Kotlin 编译器强制穷举验证 100% 接入；`DesktopShellScreen.kt` 统一采用 Miuix / `PureBiliBiliTheme` 浅色与深色主题令牌，补齐 `DesktopReflectiveViewModelFactory`（兼容无参、`SavedStateHandle` 与 Kotlin 默认参数合成构造，单测覆盖 38 个路由 `ViewModel`）及 `LocalSetBottomBarVisible` 根层注入。
 - **双分发产物与 WiX 3.14 打包**：
-  - 便携版 ZIP：`desktopApp/build/distributions/BiliPai-Win10-x64-portable.zip`（`236.78 MB`，内置 `data/.portable`、`jlink` 运行时、`-Xmx512m`、`app/resources/native/win-x64/{libmpv-2.dll, vulkan-1.dll}` 与 `app/resources/anime4k/*.glsl`）。
-  - Windows Installer：`desktopApp/build/compose/binaries/main/msi/BiliPai-0.11.7.msi`（`238.16 MB`，基于便携 `E:\tools\wix314` 构建，并已通过 `msiexec /a` 解包确认包含上述原生 DLL、Anime4K 着色器与 `-Xmx512m` 配置；安装后如默认目录只读，自动回落 `%USERPROFILE%\BiliPai\data`）。
-- **全量 12 模块桌面回归（587/587，0 失败 / 0 跳过）**：
-  - `:network-core` 18 · `:settings-core` 9 · `:plugin-sdk` 3 · `:brand-motion` 6 · `:miuix-navigation` 26 · `:design-system` 8 · `:core-data` 334 · `:core-player` 15 · `:danmaku-engine` 85 · `:ci-lint` 42 · `:shared-feature` 12 · `:desktopApp` 29（另 `:design-tokens` 与 `:material-icons` 编译通过）。
+  - 便携版 ZIP：`desktopApp/build/distributions/BiliPai-Win10-x64-portable.zip`（`236.79 MB`，内置 `data/.portable`、`jlink` 运行时、`-Xmx512m`、`app/resources/native/win-x64/{libmpv-2.dll, vulkan-1.dll}` 与 `app/resources/anime4k/*.glsl`）。
+  - Windows Installer：`desktopApp/build/compose/binaries/main/msi/BiliPai-0.11.7.msi`（`238.17 MB`，基于便携 `E:\tools\wix314` 构建，并已通过 `msiexec /a` 解包确认包含上述原生 DLL、Anime4K 着色器与 `-Xmx512m` 配置；安装后如默认目录只读，自动回落 `%USERPROFILE%\BiliPai\data`）。
+- **全量 12 模块桌面回归（588/588，0 失败 / 0 跳过）**：
+  - `:network-core` 18 · `:settings-core` 9 · `:plugin-sdk` 3 · `:brand-motion` 6 · `:miuix-navigation` 26 · `:design-system` 8 · `:core-data` 334 · `:core-player` 15 · `:danmaku-engine` 85 · `:ci-lint` 42 · `:shared-feature` 12 · `:desktopApp` 30（含 `DesktopViewModelFactoryTest`；另 `:design-tokens` 与 `:material-icons` 编译通过）。
 - **实机运行核验指标（基于打包解压的 `BiliPai.exe`）**：
   - `--headless-check`：`ExitCode=0`，耗时 `2095 ms`（OS=`Windows 10 10.0 (amd64) build 19045`，`darkAttr=20`，`micaEnabled=false`，`coilMemLimitMb=128`）。
   - `--smoke-player`：`ExitCode=0`，耗时 `3041 ms`（`libmpv clientApiVersion=131079`，`shaders=7`，`danmaku=2/2`，`subtitles=1`，`listenMode=no/null->1`，`rssBytes=133046272` [126.88 MiB]，`cpuMs=2578`）。
