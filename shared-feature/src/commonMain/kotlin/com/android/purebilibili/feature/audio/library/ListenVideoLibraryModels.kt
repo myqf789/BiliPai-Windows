@@ -5,7 +5,7 @@ import com.android.purebilibili.data.model.response.FavFolderSource
 import com.android.purebilibili.feature.video.player.PlaylistItem
 
 @Immutable
-internal data class ListenVideoTrack(
+data class ListenVideoTrack(
     val bvid: String,
     val cid: Long,
     val title: String,
@@ -17,7 +17,7 @@ internal data class ListenVideoTrack(
 )
 
 @Immutable
-internal data class ListenVideoPlaylist(
+data class ListenVideoPlaylist(
     val mediaId: Long,
     val title: String,
     val coverUrl: String,
@@ -26,7 +26,7 @@ internal data class ListenVideoPlaylist(
 )
 
 @Immutable
-internal data class ListenVideoAlbum(
+data class ListenVideoAlbum(
     val seasonId: Long,
     val ownerMid: Long,
     val title: String,
@@ -36,7 +36,7 @@ internal data class ListenVideoAlbum(
 )
 
 @Immutable
-internal data class ListenVideoArtist(
+data class ListenVideoArtist(
     val mid: Long,
     val name: String,
     val avatarUrl: String,
@@ -44,12 +44,12 @@ internal data class ListenVideoArtist(
 )
 
 @Immutable
-internal data class ListenVideoPlaybackSelection(
+data class ListenVideoPlaybackSelection(
     val items: List<PlaylistItem>,
     val startIndex: Int
 )
 
-internal enum class ListenVideoSection {
+enum class ListenVideoSection {
     PLAYLISTS,
     ALBUMS,
     ARTISTS

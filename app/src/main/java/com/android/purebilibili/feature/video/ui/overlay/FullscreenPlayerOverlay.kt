@@ -148,9 +148,6 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 private const val VISIBLE_TOP_CONTROLS_GESTURE_EXCLUSION_HEIGHT_DP = 96
 private const val VISIBLE_BOTTOM_CONTROLS_GESTURE_EXCLUSION_HEIGHT_DP = 90
 
-// Keep for backward compatibility, maps to new GestureMode
-enum class FullscreenGestureMode { None, Brightness, Volume, Seek, SwipeToExit }
-
 /** 中间区域竖直滑动退出全屏的触发阈值（占屏高比例）。 */
 private const val FULLSCREEN_SWIPE_EXIT_THRESHOLD_FRACTION = 0.12f
 

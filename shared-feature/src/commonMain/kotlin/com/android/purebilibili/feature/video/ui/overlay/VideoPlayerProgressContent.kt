@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -135,7 +134,6 @@ internal fun ProgressTimeText(
         fontWeight = FontWeight.Medium,
         fontFamily = FontFamily.Default,
         fontFeatureSettings = "tnum",
-        platformStyle = PlatformTextStyle(includeFontPadding = false),
     )
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current

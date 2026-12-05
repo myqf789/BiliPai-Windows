@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import com.android.purebilibili.core.platform.LocalPlatformContext
+import com.android.purebilibili.core.platform.asCoilPlatformContext
 import com.android.purebilibili.core.platform.appScopeContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -159,7 +160,7 @@ private fun EmoteGridItem(
 ) {
     val context = LocalPlatformContext.current
     val emoteRequest = remember(context, emote.url) {
-        ImageRequest.Builder(context)
+        ImageRequest.Builder(context.asCoilPlatformContext())
             .data(emote.url)
             .crossfade(true)
             .build()

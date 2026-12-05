@@ -3,7 +3,7 @@ package com.android.purebilibili.feature.audio.player
 import com.android.purebilibili.feature.video.player.PlayMode
 import com.android.purebilibili.feature.video.player.PlaylistItem
 
-internal fun selectAudioLibraryRequest(
+fun selectAudioLibraryRequest(
     saved: BackgroundAudioSnapshot?,
     queue: List<PlaylistItem>,
     index: Int,

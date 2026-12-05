@@ -4,10 +4,10 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.android.purebilibili.data.model.response.splitLiveMessageEmotes
 
-internal data class LiveRichDraftEdit(val value: TextFieldValue, val clearReply: Boolean)
+data class LiveRichDraftEdit(val value: TextFieldValue, val clearReply: Boolean)
 
 /** 编辑器中的回复前缀只用于展示，不计入正文及发送长度。 */
-internal fun projectLiveRichDraftEdit(
+fun projectLiveRichDraftEdit(
     previous: TextFieldValue,
     edited: TextFieldValue,
     replyPrefix: String,

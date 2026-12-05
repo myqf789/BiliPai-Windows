@@ -253,6 +253,7 @@ internal fun BoxScope.VideoDetailFeedbackOverlayAdapter(
 
     PlaybackHttp3Notice(
         enabled = http3NoticeEnabled && popupMessage == null && !engagementState.tripleCelebrationVisible,
+        http3Observed = com.android.purebilibili.core.player.PlaybackHttpDataSourceFactory.http3Observed,
         modifier = Modifier
             .align(Alignment.BottomEnd)
             .padding(end = safeEndPadding + 16.dp, bottom = feedbackBottomInsetDp.dp),

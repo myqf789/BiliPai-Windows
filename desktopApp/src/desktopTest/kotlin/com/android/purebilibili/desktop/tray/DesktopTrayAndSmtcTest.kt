@@ -63,16 +63,14 @@ class DesktopTrayAndSmtcTest {
         var installed = false
         val notifications = mutableListOf<Pair<String, String>>()
         var lastPlaying: Boolean = false
-        var lastSolidMode: Boolean = false
 
         override fun install(tooltip: String, onAction: (DesktopTrayMenuAction) -> Unit): Boolean {
             installed = true
             return true
         }
 
-        override fun updateState(title: String, playing: Boolean, powerSavingSolidMode: Boolean) {
+        override fun updateState(title: String, playing: Boolean) {
             lastPlaying = playing
-            lastSolidMode = powerSavingSolidMode
         }
 
         override fun displayNotification(title: String, body: String) {
@@ -240,9 +238,6 @@ class DesktopTrayAndSmtcTest {
             assertEquals(1, hiddenCount)
             assertFalse(power.state.value.isForegroundActive)
             assertFalse(session.engine.state.value.videoEnabled)
-
-            tray.handleMenuAction(DesktopTrayMenuAction.TOGGLE_POWER_SAVING)
-            assertTrue(power.state.value.powerSavingSolidMode)
 
             tray.handleMenuAction(DesktopTrayMenuAction.TOGGLE_PIP)
             assertEquals(1, pipToggles)

@@ -4,7 +4,7 @@ import androidx.compose.runtime.Immutable
 
 /** Ported Halcyon `LyricWord`. */
 @Immutable
-internal data class LyricWord(
+data class LyricWord(
     val text: String,
     val startMs: Long,
     val endMs: Long,
@@ -14,7 +14,7 @@ internal data class LyricWord(
  * Ported Halcyon `LyricLine` (primary / background / pronunciation / duet agent).
  */
 @Immutable
-internal data class HalcyonLyricLine(
+data class HalcyonLyricLine(
     val timeMs: Long,
     val text: String,
     val words: List<LyricWord> = emptyList(),
@@ -34,7 +34,7 @@ internal data class HalcyonLyricLine(
 )
 
 /** Ported Halcyon `primaryEndMs` (capped by next line unless duet overlap). */
-internal fun HalcyonLyricLine.primaryEndMs(
+fun HalcyonLyricLine.primaryEndMs(
     nextLine: HalcyonLyricLine? = null,
     nextLineStartMs: Long? = null,
     fallbackDurationMs: Long = 4_000L,
@@ -106,14 +106,14 @@ private fun HalcyonLyricLine.normalizedDuetText(): String =
     }.lowercase().replace(Regex("""\s+"""), "")
 
 /** Ported Halcyon `currentLyricIndexAt` + leading-zero suppression. */
-internal const val LEADING_ZERO_LYRIC_SUPPRESSION_MS = 750L
+const val LEADING_ZERO_LYRIC_SUPPRESSION_MS = 750L
 
-internal data class LyricIndexResult(
+data class LyricIndexResult(
     val index: Int,
     val suppressedLeadingZero: Boolean,
 )
 
-internal fun currentLyricIndexAt(
+fun currentLyricIndexAt(
     positionMs: Long,
     lyrics: List<HalcyonLyricLine>,
     suppressLeadingZero: Boolean,
@@ -150,7 +150,7 @@ internal fun currentLyricIndexAt(
     )
 }
 
-internal fun HalcyonLyricLine.hasVisibleLyricText(): Boolean {
+fun HalcyonLyricLine.hasVisibleLyricText(): Boolean {
     val textFields = listOf(text, translation, pronunciation, backgroundText, backgroundTranslation)
     if (textFields.any { !it.isNullOrBlank() }) return true
     return words.any { it.text.isNotBlank() } ||
@@ -159,7 +159,7 @@ internal fun HalcyonLyricLine.hasVisibleLyricText(): Boolean {
 }
 
 /** Ported Halcyon `PlayerMiniLyrics.MiniLyricLinePresentation`. */
-internal data class MiniLyricLinePresentation(
+data class MiniLyricLinePresentation(
     val showPrimaryText: Boolean = true,
     val showTranslation: Boolean = true,
     val showPronunciation: Boolean = false,
@@ -170,7 +170,7 @@ internal data class MiniLyricLinePresentation(
  * Map BiliPai lines to Halcyon words/lines (spans→words, endMs, ♪ filter).
  * Without word-level spans, CJK lines are split per character (Halcyon TTML path).
  */
-internal fun mapToHalcyonLyrics(
+fun mapToHalcyonLyrics(
     lines: List<com.android.purebilibili.feature.audio.lyrics.LyricLine>,
 ): List<HalcyonLyricLine> {
     val sorted = lines.sortedBy { it.startTimeMs }
@@ -307,7 +307,7 @@ private fun splitPlainLineToWords(
     }
 }
 
-internal fun isDecorativeSecondary(primary: String, secondary: String): Boolean {
+fun isDecorativeSecondary(primary: String, secondary: String): Boolean {
     val s = secondary.trim()
     if (s.isEmpty()) return true
     if (s.any { it == '♪' || it == '♫' }) return true
@@ -320,5 +320,5 @@ internal fun isDecorativeSecondary(primary: String, secondary: String): Boolean 
 }
 
 /** Ported Halcyon page focus anchor (PlayerLyricAlignment). */
-internal fun resolveLyricPageFocusOffsetRatio(upperAlignmentRatio: Float): Float =
+fun resolveLyricPageFocusOffsetRatio(upperAlignmentRatio: Float): Float =
     upperAlignmentRatio.coerceIn(0f, 1f)

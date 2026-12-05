@@ -29,10 +29,10 @@ import com.android.purebilibili.core.ui.components.AppLazyColumn as LazyColumn
 import com.android.purebilibili.core.ui.components.AppListItem
 import com.android.purebilibili.core.ui.components.AppText
 import com.android.purebilibili.core.ui.components.AppTextButton
-import com.android.purebilibili.core.util.LogCollector
 import com.android.purebilibili.plugin.sdk.CastDiscoveryRequirement
 import com.android.purebilibili.plugin.sdk.CastPluginApi
 import com.android.purebilibili.plugin.sdk.CastPluginRoute
+import com.android.purebilibili.plugin.sdk.PluginPlatformContext
 import kotlinx.coroutines.flow.combine
 
 private data class PluginRouteEntry(
@@ -46,7 +46,13 @@ internal expect fun rememberLocalNetworkPermissionRequester(
     onResult: () -> Unit,
 ): () -> Unit
 
+internal expect fun PlatformContext.toPluginPlatformContext(): PluginPlatformContext
+
+internal expect fun PluginPlatformContext.toPlatformContext(): PlatformContext
+
 internal expect fun openPlatformAppNetworkSettings(context: PlatformContext)
+
+internal expect fun exportCastDiagnosticLog(context: PlatformContext)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,7 +82,8 @@ fun DeviceListDialog(
         permissionRequested = true
         rawLocalNetworkAccessGranted = hasRawLocalNetworkAccess(context)
         if (rawLocalNetworkAccessGranted) {
-            rawLocalNetworkPlugins.forEach { it.startRouteDiscovery(context) }
+            val pluginContext = context.toPluginPlatformContext()
+            rawLocalNetworkPlugins.forEach { it.startRouteDiscovery(pluginContext) }
         } else {
             rawLocalNetworkPlugins.forEach { it.onDiscoveryAccessRevoked() }
         }
@@ -124,12 +131,13 @@ fun DeviceListDialog(
     }
 
     DisposableEffect(castPlugins, rawLocalNetworkAccessGranted) {
+        val pluginContext = context.toPluginPlatformContext()
         castPlugins
             .filter { plugin ->
                 plugin.discoveryRequirement != CastDiscoveryRequirement.RAW_LOCAL_NETWORK ||
                     rawLocalNetworkAccessGranted
             }
-            .forEach { it.startRouteDiscovery(context) }
+            .forEach { it.startRouteDiscovery(pluginContext) }
         onDispose {
             castPlugins.forEach { it.stopRouteDiscovery() }
         }
@@ -146,12 +154,13 @@ fun DeviceListDialog(
                     enabled = !isDiscovering,
                     onClick = {
                         if (!isDiscovering) {
+                            val pluginContext = context.toPluginPlatformContext()
                             castPlugins
                                 .filter { plugin ->
                                     plugin.discoveryRequirement != CastDiscoveryRequirement.RAW_LOCAL_NETWORK ||
                                         rawLocalNetworkAccessGranted
                                 }
-                                .forEach { it.refreshRouteDiscovery(context) }
+                                .forEach { it.refreshRouteDiscovery(pluginContext) }
                         }
                     }
                 ) {
@@ -199,7 +208,8 @@ fun DeviceListDialog(
                             val permissions = localNetworkRuntimePermissions()
                             if (permissions.isEmpty()) {
                                 rawLocalNetworkAccessGranted = true
-                                rawLocalNetworkPlugins.forEach { it.startRouteDiscovery(context) }
+                                val pluginContext = context.toPluginPlatformContext()
+                                rawLocalNetworkPlugins.forEach { it.startRouteDiscovery(pluginContext) }
                             } else {
                                 requestPermission()
                             }
@@ -285,7 +295,7 @@ fun DeviceListDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 AppTextButton(
-                    onClick = { LogCollector.exportAndShare(context) }
+                    onClick = { exportCastDiagnosticLog(context) }
                 ) {
                     AppText("导出日志")
                 }

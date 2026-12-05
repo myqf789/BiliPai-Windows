@@ -7,7 +7,6 @@ import com.android.purebilibili.core.ui.wallpaper.splashWallpaperContentScale
 import com.android.purebilibili.core.ui.AppContentColors
 
 import coil3.request.crossfade
-import coil3.request.allowHardware
 
 import com.android.purebilibili.core.ui.components.AppSegmentOption
 import com.android.purebilibili.core.ui.components.AppThemeAdaptiveTabRow
@@ -49,7 +48,7 @@ import com.android.purebilibili.core.ui.components.AppTextButton
 import com.android.purebilibili.core.ui.components.AppCircularProgressIndicator
 import com.android.purebilibili.core.ui.AppShapes
 import com.android.purebilibili.core.ui.ContainerLevel
-import com.android.purebilibili.core.util.Logger
+import com.android.purebilibili.core.platform.PlatformLog
 import com.android.purebilibili.core.util.LocalWindowSizeClass
 import com.android.purebilibili.core.util.WindowWidthSizeClass
 
@@ -65,14 +64,14 @@ fun WallpaperAdjustmentSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalPlatformContext.current
+    val coilContext = coil3.compose.LocalPlatformContext.current
     val windowSize = LocalWindowInfo.current.containerSize
     val isTabletWindow = LocalWindowSizeClass.current.widthSizeClass != WindowWidthSizeClass.Compact
     var previewLoaded by remember(imageUri) { mutableStateOf(false) }
     var previewFailed by remember(imageUri) { mutableStateOf(false) }
-    val previewRequest = remember(context, imageUri) {
-        ImageRequest.Builder(context)
+    val previewRequest = remember(coilContext, imageUri) {
+        ImageRequest.Builder(coilContext)
             .data(imageUri)
-            .allowHardware(false)
             .crossfade(true)
             .build()
     }
@@ -195,7 +194,7 @@ fun WallpaperAdjustmentSheet(
                                 onError = {
                                     previewLoaded = false
                                     previewFailed = true
-                                    Logger.w("WallpaperAdjustment", "Wallpaper preview failed", it.result.throwable)
+                                    PlatformLog.w("WallpaperAdjustment", "Wallpaper preview failed", it.result.throwable)
                                 },
                                 contentDescription = null,
                                 alignment = androidx.compose.ui.BiasAlignment(0f, currentBias),
@@ -436,7 +435,7 @@ fun ProfileWallpaperAdjustmentSheet(
                     ) {
                         com.android.purebilibili.core.ui.wallpaper.WallpaperMedia(
                             uri = imageUri,
-                            imageModel = ImageRequest.Builder(LocalPlatformContext.current)
+                            imageModel = ImageRequest.Builder(coil3.compose.LocalPlatformContext.current)
                                 .data(imageUri)
                                 .crossfade(true)
                                 .build(),

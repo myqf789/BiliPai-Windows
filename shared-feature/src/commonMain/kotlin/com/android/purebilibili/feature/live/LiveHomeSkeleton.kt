@@ -25,11 +25,11 @@ import com.android.purebilibili.core.ui.skeleton.ContentSkeletonBlock
 import com.android.purebilibili.core.ui.skeleton.ContentVideoGridItemSkeleton
 import kotlin.math.ceil
 
-internal data class LiveSkeletonLayout(val cardCount: Int)
+data class LiveSkeletonLayout(val cardCount: Int)
 
 /** 与真实列表共用实际可用宽度、列数与封面比例，铺满手机、大屏和窄分屏视口。 */
 @Composable
-internal fun rememberLiveSkeletonLayout(
+fun rememberLiveSkeletonLayout(
     width: Dp,
     height: Dp,
     metrics: LiveBiliPaiHomeMetrics,
@@ -50,7 +50,7 @@ internal fun rememberLiveSkeletonLayout(
     }
 }
 
-internal fun LazyGridScope.liveHomeHeaderSkeletonItems(
+fun LazyGridScope.liveHomeHeaderSkeletonItems(
     showFollowSection: Boolean,
     metrics: LiveBiliPaiHomeMetrics,
     color: () -> Color,
@@ -74,7 +74,7 @@ internal fun LazyGridScope.liveHomeHeaderSkeletonItems(
     }
 }
 
-internal fun LazyGridScope.liveRoomSkeletonItems(
+fun LazyGridScope.liveRoomSkeletonItems(
     count: Int,
     metrics: LiveBiliPaiHomeMetrics,
     color: () -> Color,
@@ -88,7 +88,7 @@ internal fun LazyGridScope.liveRoomSkeletonItems(
 }
 
 /** 与头像实物行共用尺寸；推荐已展示时仍为未知的关注内容保留位置。 */
-internal fun LazyGridScope.liveFollowAvatarsSkeletonItem(
+fun LazyGridScope.liveFollowAvatarsSkeletonItem(
     metrics: LiveBiliPaiHomeMetrics,
     color: () -> Color,
 ) {

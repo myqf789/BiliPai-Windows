@@ -20,7 +20,7 @@ actual object BiliPaiTransferKeyStore {
         cached?.let { return it }
         synchronized(lock) {
             cached?.let { return it }
-            val file = File(AppPaths.configDir, KEY_FILE)
+            val file = File(AppPaths.configFile(context, KEY_FILE))
             val loaded = if (file.isFile) {
                 runCatching {
                     val lines = file.readLines()

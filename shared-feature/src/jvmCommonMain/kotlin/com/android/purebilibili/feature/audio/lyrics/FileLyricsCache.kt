@@ -12,7 +12,7 @@ private const val MEMORY_LYRICS_CACHE_MAX_ENTRIES = 16
 private val PORTABLE_LYRIC_CACHE_NAME_REGEX = Regex("[^A-Za-z0-9._-]")
 private val LEGACY_LYRIC_CACHE_NAME_REGEX = Regex("[^A-Za-z0-9._:-]")
 
-internal class FileLyricsCache(
+class FileLyricsCache(
     private val directory: File,
     private val json: Json = Json { ignoreUnknownKeys = true }
 ) : LyricsCache {
@@ -57,7 +57,7 @@ internal class FileLyricsCache(
  * The first name is portable. The second preserves access to caches created before
  * colon was excluded for Windows compatibility.
  */
-internal fun lyricCacheFileNamesForKey(key: String): List<String> {
+fun lyricCacheFileNamesForKey(key: String): List<String> {
     val portableName = key.replace(PORTABLE_LYRIC_CACHE_NAME_REGEX, "_") + ".json"
     val legacyName = key.replace(LEGACY_LYRIC_CACHE_NAME_REGEX, "_") + ".json"
     return listOf(portableName, legacyName).distinct()

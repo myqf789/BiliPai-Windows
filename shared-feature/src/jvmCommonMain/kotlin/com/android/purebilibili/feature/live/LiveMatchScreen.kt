@@ -279,7 +279,7 @@ private val LIVE_MATCH_TIME_FORMATTER: DateTimeFormatter =
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun LiveMatchCard(
+fun LiveMatchCard(
     contest: LiveMatchContest,
     modifier: Modifier = Modifier,
     onLiveClick: (Long, String, String) -> Unit,

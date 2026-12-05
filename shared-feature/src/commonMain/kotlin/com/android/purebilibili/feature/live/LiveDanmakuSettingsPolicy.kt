@@ -3,14 +3,14 @@ package com.android.purebilibili.feature.live
 import com.android.purebilibili.core.store.DanmakuSettings
 import kotlin.math.roundToInt
 
-internal enum class LiveDanmakuStyleOption {
+enum class LiveDanmakuStyleOption {
     NormalFontScale, FullscreenFontScale, Opacity, Speed,
     FontWeight, StrokeWidth, LineHeight, ScrollDuration, StaticDuration,
     SuperChatWidth, SuperChatOpacity, SuperChatScale,
 }
 
 /** 字号随全屏状态选择，其他样式保留窗口方向对应的存量设置。 */
-internal fun resolveLiveDanmakuSettings(
+fun resolveLiveDanmakuSettings(
     isLandscape: Boolean,
     isFullscreen: Boolean,
     normal: DanmakuSettings,
@@ -22,7 +22,7 @@ internal fun resolveLiveDanmakuSettings(
 }
 
 /** 拖动仅覆盖样式字段，保留开关、过滤规则及另一种观看状态的字号。 */
-internal fun applyLiveDanmakuStylePreview(
+fun applyLiveDanmakuStylePreview(
     saved: DanmakuSettings,
     isFullscreen: Boolean,
     preview: Map<LiveDanmakuStyleOption, Float>,
@@ -37,7 +37,7 @@ internal fun applyLiveDanmakuStylePreview(
     staticDurationSeconds = preview[LiveDanmakuStyleOption.StaticDuration] ?: saved.staticDurationSeconds,
 )
 
-internal fun savedLiveDanmakuStyleValue(
+fun savedLiveDanmakuStyleValue(
     option: LiveDanmakuStyleOption,
     normal: DanmakuSettings,
     fullscreen: DanmakuSettings,

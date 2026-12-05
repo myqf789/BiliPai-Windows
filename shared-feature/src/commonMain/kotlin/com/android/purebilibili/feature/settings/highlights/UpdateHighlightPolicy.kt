@@ -7,7 +7,7 @@ import com.materialkolor.PaletteStyle
 
 internal const val MAX_RELEASE_HIGHLIGHTS = 9
 
-internal enum class UpdateHighlightAction {
+enum class UpdateHighlightAction {
     PREVIEW_CMF,
     OPEN_DONATE,
     OPEN_PLUGINS_SETTINGS,
@@ -27,7 +27,7 @@ internal enum class UpdateHighlightAction {
     OPEN_SETTINGS,
 }
 
-internal enum class UpdateHighlightIcon {
+enum class UpdateHighlightIcon {
     SPEED,
     CONTENT_CUT,
     CAST,
@@ -52,7 +52,7 @@ internal enum class UpdateHighlightIcon {
     TOGGLE_SWITCH,
 }
 
-internal data class UpdateHighlight(
+data class UpdateHighlight(
     val id: String,
     val introducedVersionCode: Int,
     val title: String,
@@ -70,7 +70,7 @@ internal data class UpdateHighlight(
  * `latestReleaseHighlights(versionCode)` always resolves only the highest `introducedVersionCode <= versionCode`,
  * so every new version automatically replaces the previous release's preview cards.
  */
-internal val updateHighlightCatalog = listOf(
+val updateHighlightCatalog = listOf(
     UpdateHighlight(
         id = "cmf_spec_2026",
         introducedVersionCode = 487,
@@ -976,7 +976,7 @@ internal fun resolveReleaseEditionLabel(displayVersionName: String): String? = w
     else -> null
 }
 
-internal fun isHomeRouteForAutomaticHighlights(
+fun isHomeRouteForAutomaticHighlights(
     isMainHostTop: Boolean,
     isHomeBottomTab: Boolean,
     currentRoute: String?,

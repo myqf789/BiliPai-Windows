@@ -1,15 +1,39 @@
 package com.android.purebilibili.feature.login
 
+import com.android.purebilibili.core.platform.AppPaths
+import com.android.purebilibili.core.platform.KeyValueStoreFactory
 import com.android.purebilibili.core.platform.PlatformContext
-import com.android.purebilibili.core.store.AppPreferencesStoreFactory
+import com.android.purebilibili.core.plugin.json.JsonPluginManager
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.xml.sax.InputSource
+import java.io.File
 import java.io.StringReader
 import javax.xml.parsers.DocumentBuilderFactory
 
 internal actual fun serializeJsonRulePrefsXml(context: PlatformContext): String? {
-    val store = AppPreferencesStoreFactory.create(context, "json_plugins")
-    val entries = store.allKeys().filter { it.startsWith("enabled_") }
-        .associateWith { store.getBoolean(it, false) }
+    val entries = linkedMapOf<String, Boolean>()
+    val kvFile = File(AppPaths.configFile(context, "json_plugins.kv.json"))
+    if (kvFile.isFile) {
+        runCatching {
+            val root = Json.parseToJsonElement(kvFile.readText(Charsets.UTF_8)).jsonObject
+            val booleans = root["booleans"]?.jsonObject.orEmpty()
+            for ((key, value) in booleans) {
+                if (key.startsWith("enabled_")) {
+                    value.jsonPrimitive.booleanOrNull?.let { entries[key] = it }
+                }
+            }
+        }
+    }
+    val store = KeyValueStoreFactory.open(context, "json_plugins")
+    for (loaded in JsonPluginManager.plugins.value) {
+        val key = "enabled_${loaded.plugin.id}"
+        if (store.contains(key)) {
+            entries[key] = store.getBoolean(key, loaded.enabled)
+        }
+    }
     if (entries.isEmpty()) return null
     val sb = StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<map>\n")
     entries.toSortedMap().forEach { (k, v) ->

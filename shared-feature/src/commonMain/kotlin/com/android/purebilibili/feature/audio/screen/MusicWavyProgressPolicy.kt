@@ -2,23 +2,23 @@ package com.android.purebilibili.feature.audio.screen
 
 import com.android.purebilibili.core.theme.AppUiStyle
 
-internal const val MUSIC_WAVY_AMPLITUDE_DP = 6
-internal const val MUSIC_WAVY_WAVELENGTH_DP = 22
-internal const val MUSIC_WAVY_STROKE_DP = 3
-internal const val MUSIC_WAVY_THUMB_DP = 12
+const val MUSIC_WAVY_AMPLITUDE_DP = 6
+const val MUSIC_WAVY_WAVELENGTH_DP = 22
+const val MUSIC_WAVY_STROKE_DP = 3
+const val MUSIC_WAVY_THUMB_DP = 12
 
-internal fun shouldAnimateMusicWavyProgress(
+fun shouldAnimateMusicWavyProgress(
     isPlaying: Boolean,
     isDragging: Boolean,
     reduceMotion: Boolean
 ): Boolean = isPlaying && !isDragging && !reduceMotion
 
-internal fun shouldUseNativeThemeMusicProgress(
+fun shouldUseNativeThemeMusicProgress(
     glassEnabled: Boolean,
     uiStyle: AppUiStyle
 ): Boolean = !glassEnabled || uiStyle == AppUiStyle.MIUIX
 
-internal fun shouldUseMusicWavyProgress(
+fun shouldUseMusicWavyProgress(
     glassEnabled: Boolean,
     uiStyle: AppUiStyle,
     isPlaying: Boolean,
@@ -31,7 +31,7 @@ internal fun shouldUseMusicWavyProgress(
         reduceMotion = reduceMotion
     )
 
-internal fun resolveMusicProgressFraction(
+fun resolveMusicProgressFraction(
     value: Float,
     rangeStart: Float,
     rangeEnd: Float
@@ -41,7 +41,7 @@ internal fun resolveMusicProgressFraction(
     return ((value - rangeStart) / span).coerceIn(0f, 1f)
 }
 
-internal fun resolveMusicProgressValue(
+fun resolveMusicProgressValue(
     fraction: Float,
     rangeStart: Float,
     rangeEnd: Float

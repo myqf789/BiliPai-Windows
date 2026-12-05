@@ -24,7 +24,7 @@ import kotlinx.coroutines.isActive
 import kotlin.math.exp
 
 /** Slow energy following prevents speech and drum transients from flashing the whole screen. */
-internal fun resolveMusicAtmosphereEnergy(current: Float, target: Float, elapsedMs: Float): Float {
+fun resolveMusicAtmosphereEnergy(current: Float, target: Float, elapsedMs: Float): Float {
     val from = current.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
     val to = target.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
     val timeConstant = if (to > from) 400f else 900f
@@ -35,7 +35,7 @@ internal fun resolveMusicAtmosphereEnergy(current: Float, target: Float, elapsed
 
 /** 仅在页面可见并播放时读取声音，背景光晕与封面取色保持一致。 */
 @Composable
-internal fun MusicAtmosphereHost(
+fun MusicAtmosphereHost(
     enabled: Boolean,
     isPlaying: Boolean,
     reduceMotion: Boolean,
@@ -57,9 +57,9 @@ internal fun MusicAtmosphereHost(
             energy = 0f
             return@LaunchedEffect
         }
-        var previousNanos = System.nanoTime()
+        var previousNanos = com.android.purebilibili.core.platform.PlatformPerfTrace.monotonicNanos()
         while (isActive) {
-            val now = System.nanoTime()
+            val now = com.android.purebilibili.core.platform.PlatformPerfTrace.monotonicNanos()
             val elapsedMs = ((now - previousNanos) / 1_000_000f).coerceIn(0f, 100f)
             previousNanos = now
             val snapshot = AudioWaveformSource.snapshot()

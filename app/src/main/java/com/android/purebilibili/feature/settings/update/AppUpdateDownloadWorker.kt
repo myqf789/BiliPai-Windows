@@ -74,8 +74,8 @@ internal class AppUpdateDownloadWorker(
         }
         val declaredSize = inputData.getLong(KEY_ASSET_SIZE, 0L).coerceAtLeast(0L)
         val releaseVersion = inputData.getString(KEY_RELEASE_VERSION).orEmpty().trim()
-        val updateDir = resolveAppUpdateCacheDir(applicationContext.cacheDir).apply { mkdirs() }
-        val outputFile = File(updateDir, sanitizeAppUpdateFileName(assetName))
+        val updateDir = File(applicationContext.cacheDir, "app_update").apply { mkdirs() }
+        val outputFile = File(updateDir, assetName.replace(Regex("[^A-Za-z0-9._-]"), "_"))
         val officialPartFile = File(updateDir, "$id.part")
         val mirrorPartFile = File(updateDir, "$id.mirror.part")
         val workContext = currentCoroutineContext()
@@ -294,10 +294,13 @@ internal class AppUpdateDownloadWorker(
     }
 }
 
-internal object AppUpdateDownloadCoordinator {
+object AppUpdateDownloadWorkerBridge {
+    @JvmStatic
     fun enqueue(
         context: Context,
-        asset: AppUpdateAsset,
+        assetName: String,
+        assetUrl: String,
+        assetSize: Long,
         releaseVersion: String,
         expectedSha256: String?,
         mirrorUrl: String? = null,
@@ -311,10 +314,10 @@ internal object AppUpdateDownloadCoordinator {
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.SECONDS)
             .setInputData(
                 Data.Builder()
-                    .putString(KEY_ASSET_NAME, asset.name)
-                    .putString(KEY_ASSET_URL, asset.downloadUrl)
+                    .putString(KEY_ASSET_NAME, assetName)
+                    .putString(KEY_ASSET_URL, assetUrl)
                     .putString(KEY_MIRROR_URL, mirrorUrl)
-                    .putLong(KEY_ASSET_SIZE, asset.sizeBytes)
+                    .putLong(KEY_ASSET_SIZE, assetSize)
                     .putString(KEY_EXPECTED_SHA256, expectedSha256.orEmpty())
                     .putString(KEY_RELEASE_VERSION, releaseVersion)
                     .build()
@@ -329,10 +332,12 @@ internal object AppUpdateDownloadCoordinator {
         )
     }
 
+    @JvmStatic
     fun cancel(context: Context) {
         WorkManager.getInstance(context.applicationContext).cancelUniqueWork(APP_UPDATE_WORK_NAME)
     }
 
+    @JvmStatic
     fun observeState(
         context: Context,
         releaseVersion: String,
@@ -370,6 +375,3 @@ private fun WorkInfo.toAppUpdateDownloadState(checksumProvided: Boolean): AppUpd
         usedGitHubFallback = data.getBoolean(KEY_GITHUB_FALLBACK, false),
     )
 }
-
-internal fun sanitizeAppUpdateFileName(name: String): String =
-    name.replace(Regex("[^A-Za-z0-9._-]"), "_")

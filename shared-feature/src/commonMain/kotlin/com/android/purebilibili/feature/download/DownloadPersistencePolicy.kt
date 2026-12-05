@@ -1,6 +1,6 @@
 package com.android.purebilibili.feature.download
 
-internal fun normalizeRestoredDownloadTask(task: DownloadTask): DownloadTask {
+fun normalizeRestoredDownloadTask(task: DownloadTask): DownloadTask {
     val normalizedStatusTask = when (task.status) {
         DownloadStatus.QUEUED,
         DownloadStatus.PENDING,
@@ -11,7 +11,7 @@ internal fun normalizeRestoredDownloadTask(task: DownloadTask): DownloadTask {
     return sanitizeDownloadTask(normalizedStatusTask)
 }
 
-internal fun shouldPersistDownloadTaskUpdate(
+fun shouldPersistDownloadTaskUpdate(
     previous: DownloadTask,
     updated: DownloadTask
 ): Boolean {

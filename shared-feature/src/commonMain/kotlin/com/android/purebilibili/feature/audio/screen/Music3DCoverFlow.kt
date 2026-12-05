@@ -77,7 +77,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
 import com.android.purebilibili.core.ui.components.PageAwareAsyncImage as AsyncImage
-import com.android.purebilibili.core.util.FormatUtils
+import com.android.purebilibili.feature.audio.audioBuildSizedImageUrl
 import com.android.purebilibili.core.ui.components.AppIcon
 import com.android.purebilibili.core.ui.components.AppIconButton
 import com.android.purebilibili.core.ui.components.AppSurface
@@ -93,21 +93,21 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-internal fun musicCoverDragTarget(source: Int, count: Int, offset: Float, spacing: Float, rightToLeft: Boolean): Int {
+fun musicCoverDragTarget(source: Int, count: Int, offset: Float, spacing: Float, rightToLeft: Boolean): Int {
     if (source !in 0 until count || spacing <= 0f) return source
     val direction = if (rightToLeft) -1 else 1
     val steps = (abs(offset) / spacing).roundToInt() * if (offset < 0f) -1 else 1
     return (source + steps * direction).coerceIn(0, count - 1)
 }
 
-internal fun musicCoverPreviewShift(page: Int, source: Int, target: Int): Float = when {
+fun musicCoverPreviewShift(page: Int, source: Int, target: Int): Float = when {
     source < 0 || target < 0 -> 0f
     target > source && page in (source + 1)..target -> -1f
     target < source && page in target until source -> 1f
     else -> 0f
 }
 
-internal fun musicCoverTapTarget(center: Int, x: Float, left: Float, width: Float, rightToLeft: Boolean): Int {
+fun musicCoverTapTarget(center: Int, x: Float, left: Float, width: Float, rightToLeft: Boolean): Int {
     val step = when {
         x < left -> -1
         x > left + width -> 1
@@ -129,7 +129,7 @@ internal fun musicCoverTapTarget(center: Int, x: Float, left: Float, width: Floa
  * 4. 悬浮胶囊控制条 (Pill Bar)：底栏药丸型毛玻璃一体化控制栏 (歌名 - 歌手、点赞、上一曲、播放/暂停、下一曲)。
  */
 @Composable
-internal fun Music3DCoverFlow(
+fun Music3DCoverFlow(
     queue: List<MusicQueueItemUi>,
     currentIndex: Int,
     isPlaying: Boolean,
@@ -417,7 +417,7 @@ internal fun Music3DCoverFlow(
                                         }
                                 ) {
                                     val sizedCoverUrl = remember(item.coverUrl) {
-                                        FormatUtils.buildSizedImageUrl(item.coverUrl, width = 512, height = 512)
+                                        audioBuildSizedImageUrl(item.coverUrl, widthPx = 512, heightPx = 512)
                                     }
                                     val surfaceBrightColor = MaterialTheme.colorScheme.surfaceBright
                                     val outlineVariantColor = MaterialTheme.colorScheme.outlineVariant

@@ -1,6 +1,6 @@
 package com.android.purebilibili.feature.download
 
-internal data class ResumableDownloadPlan(
+data class ResumableDownloadPlan(
     val append: Boolean,
     val rangeStartBytes: Long,
     val initialDownloadedBytes: Long,
@@ -8,7 +8,7 @@ internal data class ResumableDownloadPlan(
     val alreadyComplete: Boolean
 )
 
-internal fun resolveResumableDownloadPlan(
+fun resolveResumableDownloadPlan(
     existingBytes: Long,
     totalBytes: Long,
     acceptsRanges: Boolean

@@ -8,7 +8,7 @@ import androidx.compose.ui.layout.SubcomposeLayout
 
 /** 顶部固定区域与列表分层；留白参与列表滚动，视口仍覆盖顶部，供模糊采样。 */
 @Composable
-internal fun SettingsPinnedChromeLayout(
+fun SettingsPinnedChromeLayout(
     modifier: Modifier = Modifier,
     chrome: @Composable () -> Unit,
     content: @Composable (PaddingValues) -> Unit,

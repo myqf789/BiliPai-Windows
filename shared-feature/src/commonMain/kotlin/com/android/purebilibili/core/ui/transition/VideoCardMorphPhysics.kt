@@ -7,7 +7,7 @@ import androidx.compose.animation.core.VectorConverter
 import com.android.purebilibili.core.ui.motion.AppMotionTokens
 import kotlin.math.abs
 
-internal data class VideoCardMorphSpringSet(
+data class VideoCardMorphSpringSet(
     val openPosition: SpringSpec<Float>,
     val openSize: SpringSpec<Float>,
     val openCorner: SpringSpec<Float>,

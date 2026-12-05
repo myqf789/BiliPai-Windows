@@ -61,6 +61,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        com.android.purebilibili.feature.video.state.ensureVideoAppPlayerBridgeInitialized()
         ensureNotificationChannel()
         bindNotificationOwner(MiniPlayerManager.getInstance(applicationContext))
     }

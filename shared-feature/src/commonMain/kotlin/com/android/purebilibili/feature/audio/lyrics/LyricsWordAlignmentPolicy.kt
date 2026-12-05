@@ -16,7 +16,7 @@ import kotlin.math.abs
  * 4. 音乐歌词行没有词级 span、而字幕侧有词级时间戳时，
  *    按字符比例把该行的字幕词时间分配给歌词文本，实现逐字高亮。
  */
-internal object LyricsWordAlignmentPolicy {
+object LyricsWordAlignmentPolicy {
 
     private const val LINE_MATCH_TOLERANCE_MS = 3_000L
 

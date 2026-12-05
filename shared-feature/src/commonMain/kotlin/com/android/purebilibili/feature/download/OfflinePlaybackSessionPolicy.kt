@@ -1,12 +1,12 @@
 package com.android.purebilibili.feature.download
 
-internal data class OfflinePlaybackSessionMetadata(
+data class OfflinePlaybackSessionMetadata(
     val title: String,
     val artist: String,
     val coverUrl: String
 )
 
-internal data class OfflineMiniPlayerPayload(
+data class OfflineMiniPlayerPayload(
     val bvid: String,
     val cid: Long,
     val title: String,
@@ -14,14 +14,14 @@ internal data class OfflineMiniPlayerPayload(
     val coverUrl: String
 )
 
-internal fun shouldRegisterOfflinePlaybackSession(
+fun shouldRegisterOfflinePlaybackSession(
     fileExists: Boolean,
     filePath: String?
 ): Boolean {
     return fileExists && !filePath.isNullOrBlank()
 }
 
-internal fun resolveOfflinePlaybackSessionMetadata(
+fun resolveOfflinePlaybackSessionMetadata(
     task: DownloadTask
 ): OfflinePlaybackSessionMetadata {
     return OfflinePlaybackSessionMetadata(
@@ -31,7 +31,7 @@ internal fun resolveOfflinePlaybackSessionMetadata(
     )
 }
 
-internal fun resolveOfflineMiniPlayerPayload(
+fun resolveOfflineMiniPlayerPayload(
     task: DownloadTask
 ): OfflineMiniPlayerPayload {
     val metadata = resolveOfflinePlaybackSessionMetadata(task)

@@ -1,14 +1,14 @@
 package com.android.purebilibili.feature.download
 
-internal fun resolveDownloadTaskProgress(task: DownloadTask): Float {
+fun resolveDownloadTaskProgress(task: DownloadTask): Float {
     return sanitizeDownloadTask(task).progress
 }
 
-internal fun resolveDownloadTaskProgressPercent(task: DownloadTask): Int {
+fun resolveDownloadTaskProgressPercent(task: DownloadTask): Int {
     return (resolveDownloadTaskProgress(task) * 100f).toInt()
 }
 
-internal fun sanitizeDownloadTask(task: DownloadTask): DownloadTask {
+fun sanitizeDownloadTask(task: DownloadTask): DownloadTask {
     val sanitizedVideoProgress = sanitizeDownloadProgressValue(task.videoProgress)
     val sanitizedAudioProgress = sanitizeDownloadProgressValue(task.audioProgress)
     val sanitizedOverallProgress = when {

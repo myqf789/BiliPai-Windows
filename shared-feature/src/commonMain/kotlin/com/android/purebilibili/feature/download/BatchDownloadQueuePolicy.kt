@@ -1,12 +1,12 @@
 package com.android.purebilibili.feature.download
 
-internal data class BatchDownloadQueueResult(
+data class BatchDownloadQueueResult(
     val addedCount: Int,
     val skippedExistingCount: Int,
     val failedCount: Int
 )
 
-internal fun summarizeBatchDownloadQueueResult(
+fun summarizeBatchDownloadQueueResult(
     result: BatchDownloadQueueResult
 ): String {
     val segments = buildList {

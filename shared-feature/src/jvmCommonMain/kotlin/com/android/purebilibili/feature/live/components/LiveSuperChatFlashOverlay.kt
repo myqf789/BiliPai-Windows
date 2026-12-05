@@ -47,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.purebilibili.core.platform.PlatformTime
 import com.android.purebilibili.core.ui.AppSpacingTokens
 import com.android.purebilibili.core.ui.components.AppIcon
 import com.android.purebilibili.core.ui.components.AppSurface
@@ -85,7 +86,7 @@ fun LiveSuperChatFlashOverlay(
 
     LaunchedEffect(flashFlow) {
         flashFlow.collect { item ->
-            val now = System.currentTimeMillis() / 1_000L
+            val now = PlatformTime.currentTimeMillis() / 1_000L
             flashEndTime = resolveLiveSuperChatFlashEndTime(item.superChatEndTime, now)
             remainingSec = remainingLiveSuperChatSeconds(flashEndTime, now)
             current = item
@@ -139,7 +140,7 @@ fun LiveSuperChatFlashOverlay(
 }
 
 @Composable
-internal fun LiveSuperChatPreview(
+fun LiveSuperChatPreview(
     maxWidthDp: Int,
     opacity: Float,
     cardScale: Float,

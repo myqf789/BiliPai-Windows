@@ -1,11 +1,10 @@
 package com.android.purebilibili.feature.video.ui.section
 
+import com.android.purebilibili.core.util.BilibiliNavigationTarget
+import com.android.purebilibili.core.util.BilibiliNavigationTargetParser
 import com.android.purebilibili.core.util.FormatUtils
-import com.android.purebilibili.data.model.response.AiSummaryData
-import com.android.purebilibili.data.model.response.ViewInfo
 import com.android.purebilibili.data.model.response.VideoStaff
-import java.util.Locale
-import java.util.TimeZone
+import com.android.purebilibili.data.model.response.ViewInfo
 
 private val CURRENT_AFFAIRS_PARTITION_KEYWORDS = listOf(
     "资讯",
@@ -13,7 +12,7 @@ private val CURRENT_AFFAIRS_PARTITION_KEYWORDS = listOf(
     "环球",
     "社会",
     "新闻",
-    "时政"
+    "时政",
 )
 
 private val CURRENT_AFFAIRS_TITLE_KEYWORDS = listOf(
@@ -36,25 +35,12 @@ private val CURRENT_AFFAIRS_TITLE_KEYWORDS = listOf(
     "两会",
     "俄乌",
     "巴以",
-    "选举"
+    "选举",
 )
-
-internal fun shouldShowAiSummaryEntry(
-    aiSummary: AiSummaryData?,
-    isAiSummaryEntryEnabled: Boolean
-): Boolean {
-    return isAiSummaryEntryEnabled && hasAiSummaryContent(aiSummary)
-}
-
-internal fun hasAiSummaryContent(aiSummary: AiSummaryData?): Boolean {
-    val modelResult = aiSummary?.modelResult ?: return false
-    if (aiSummary.code != 0) return false
-    return modelResult.summary.isNotBlank() || modelResult.outline.isNotEmpty()
-}
 
 internal fun shouldShowVideoNoteEntry(
     isVideoLoaded: Boolean,
-    aid: Long
+    aid: Long,
 ): Boolean {
     return isVideoLoaded && aid > 0L
 }
@@ -72,17 +58,17 @@ internal fun shouldUseCompactUpInfoLayout(widthDp: Int): Boolean {
 /** 详情页统计数量在前；未知值隐藏，真实的零值保留。 */
 internal fun resolveVideoDetailOwnerStatsLabels(
     followerCount: Int?,
-    videoCount: Int?
+    videoCount: Int?,
 ): List<String> {
     return listOfNotNull(
         followerCount?.takeIf { it >= 0 }?.let { "${FormatUtils.formatStat(it.toLong())}粉丝" },
-        videoCount?.takeIf { it >= 0 }?.let { "${FormatUtils.formatStat(it.toLong())}视频" }
+        videoCount?.takeIf { it >= 0 }?.let { "${FormatUtils.formatStat(it.toLong())}视频" },
     )
 }
 
 internal fun resolveVideoDetailOnlineCountText(
     showOnlineCount: Boolean,
-    onlineCount: String
+    onlineCount: String,
 ): String {
     return if (showOnlineCount) onlineCount.trim() else ""
 }
@@ -118,88 +104,12 @@ internal fun shouldStackSponsorLabelAboveTitle(label: String): Boolean {
 
 internal fun shouldEmphasizePrecisePublishTime(
     partitionName: String,
-    title: String
+    title: String,
 ): Boolean {
     return CURRENT_AFFAIRS_PARTITION_KEYWORDS.any { keyword ->
         partitionName.contains(keyword, ignoreCase = true)
     } || CURRENT_AFFAIRS_TITLE_KEYWORDS.any { keyword ->
         title.contains(keyword, ignoreCase = true)
-    }
-}
-
-internal fun resolvePublishTimeRowText(
-    pubdate: Long,
-    partitionName: String,
-    title: String,
-    nowMs: Long = System.currentTimeMillis(),
-    locale: Locale = Locale.getDefault(),
-    timeZone: TimeZone = TimeZone.getDefault()
-): String {
-    if (pubdate <= 0L) return ""
-
-    val relativeText = FormatUtils.formatPublishTime(
-        timestampSeconds = pubdate,
-        nowMs = nowMs
-    )
-    if (relativeText.isBlank()) return ""
-
-    return if (shouldEmphasizePrecisePublishTime(partitionName = partitionName, title = title)) {
-        val preciseText = FormatUtils.formatPrecisePublishTime(
-            timestampSeconds = pubdate,
-            locale = locale,
-            timeZone = timeZone
-        )
-        // 相对值是日期形态（如 10-09 / 2026-10-09）时与精确时间重复，
-        // 仅保留精确时间；真正的相对描述（3小时前/昨天 等）才双段拼接。
-        val relativeIsDateForm = Regex("^\\d{4}-\\d{1,2}-\\d{1,2}$").containsMatchIn(relativeText) ||
-            Regex("^\\d{1,2}-\\d{1,2}$").containsMatchIn(relativeText)
-        if (relativeIsDateForm) {
-            "发布时间 $preciseText"
-        } else {
-            "发布时间 $relativeText  ·  $preciseText"
-        }
-    } else {
-        // PiliPlus 直接展示格式化时间，不加“发布于”前缀
-        relativeText
-    }
-}
-
-internal fun resolveCompactPublishTimeRowText(
-    pubdate: Long,
-    nowMs: Long = System.currentTimeMillis()
-): String {
-    if (pubdate <= 0L) return ""
-    val relativeText = FormatUtils.formatPublishTime(
-        timestampSeconds = pubdate,
-        nowMs = nowMs
-    )
-    return relativeText.takeIf { it.isNotBlank() }?.let { "发布于 $it" }.orEmpty()
-}
-
-internal fun resolveDynamicPublishTimeRowText(
-    publishTs: Long,
-    title: String,
-    nowMs: Long = System.currentTimeMillis(),
-    locale: Locale = Locale.getDefault(),
-    timeZone: TimeZone = TimeZone.getDefault()
-): String {
-    if (publishTs <= 0L) return ""
-
-    val relativeText = FormatUtils.formatPublishTime(
-        timestampSeconds = publishTs,
-        nowMs = nowMs
-    )
-    if (relativeText.isBlank()) return ""
-
-    return if (shouldEmphasizePrecisePublishTime(partitionName = "", title = title)) {
-        val preciseText = FormatUtils.formatPrecisePublishTime(
-            timestampSeconds = publishTs,
-            locale = locale,
-            timeZone = timeZone
-        )
-        "动态发布 $relativeText  ·  $preciseText"
-    } else {
-        "动态发布 $relativeText"
     }
 }
 
@@ -213,7 +123,7 @@ internal fun resolveVideoHonorChipText(
     type: Int,
     honorName: String,
     descContent: String?,
-    weeklyRecommendNum: Int
+    weeklyRecommendNum: Int,
 ): String? {
     honorName.trim().takeIf { it.isNotEmpty() }?.let { raw ->
         return HONOR_NUMBER_SPACING_REGEX.replace(raw, "第$1$2")
@@ -239,14 +149,14 @@ internal fun resolveVideoHonorJumpUrl(
     type: Int,
     honorUrl: String,
     weeklyRecommendNum: Int,
-    honorText: String = ""
+    honorText: String = "",
 ): String? {
     return when (type) {
         1 -> "bilibili://popular/all"
         2 -> {
             val number = weeklyRecommendNum.takeIf { it > 0 }
-                ?: (com.android.purebilibili.core.util.BilibiliNavigationTargetParser.parse(honorUrl)
-                    as? com.android.purebilibili.core.util.BilibiliNavigationTarget.PopularFeed)?.weeklyNumber
+                ?: (BilibiliNavigationTargetParser.parse(honorUrl)
+                    as? BilibiliNavigationTarget.PopularFeed)?.weeklyNumber
                 ?: Regex("第\\s*(\\d+)\\s*期").find(honorText)
                     ?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > 0 }
             "bilibili://popular/weekly" + (number?.let { "?number=$it" } ?: "")

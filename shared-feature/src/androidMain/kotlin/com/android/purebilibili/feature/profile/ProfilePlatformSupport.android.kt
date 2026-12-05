@@ -1,6 +1,11 @@
 package com.android.purebilibili.feature.profile
 
+import android.app.Activity
 import android.content.ContentValues
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowInsetsControllerCompat
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
@@ -242,4 +247,50 @@ internal actual fun ProfileSkinVideoSurface(
         onRelease = { it.player = null },
         modifier = modifier,
     )
+}
+
+@Composable
+internal actual fun ProfileImmersiveSystemBarsEffect(
+    context: PlatformContext,
+    shouldControlSystemBars: Boolean,
+    lightStatusBars: Boolean,
+) {
+    val view = LocalView.current
+    DisposableEffect(context, view, shouldControlSystemBars, lightStatusBars) {
+        val window = (context as? Activity)?.window
+        val insetsController = if (window != null) {
+            WindowInsetsControllerCompat(window, view)
+        } else null
+        val originalStatusBarColor = window?.let {
+            com.android.purebilibili.core.ui.getWindowStatusBarColor(it)
+        } ?: android.graphics.Color.TRANSPARENT
+        val originalNavBarColor = window?.let {
+            com.android.purebilibili.core.ui.getWindowNavigationBarColor(it)
+        } ?: android.graphics.Color.TRANSPARENT
+        val originalLightStatusBars = insetsController?.isAppearanceLightStatusBars ?: true
+        val originalLightNavigationBars = insetsController?.isAppearanceLightNavigationBars ?: true
+
+        if (shouldControlSystemBars && window != null) {
+            com.android.purebilibili.core.ui.AppWindowSystemUiController.ensureEdgeToEdge(window)
+            com.android.purebilibili.core.ui.setWindowStatusBarColor(window, Color.Transparent.toArgb())
+            com.android.purebilibili.core.ui.setWindowNavigationBarColor(window, Color.Transparent.toArgb())
+            insetsController?.isAppearanceLightStatusBars = lightStatusBars
+            insetsController?.isAppearanceLightNavigationBars = lightStatusBars
+        }
+
+        onDispose {
+            if (shouldControlSystemBars && window != null && insetsController != null) {
+                com.android.purebilibili.core.ui.setWindowStatusBarColor(window, originalStatusBarColor)
+                com.android.purebilibili.core.ui.setWindowNavigationBarColor(window, originalNavBarColor)
+                insetsController.isAppearanceLightStatusBars = originalLightStatusBars
+                insetsController.isAppearanceLightNavigationBars = originalLightNavigationBars
+            }
+        }
+    }
+}
+
+internal actual fun isValidProfileImageFile(file: File): Boolean {
+    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.absolutePath, options)
+    return options.outWidth > 0 && options.outHeight > 0
 }

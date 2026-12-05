@@ -25,7 +25,7 @@ internal fun resolveAutoCheckUpdateSubtitle(autoCheckEnabled: Boolean): String {
     }
 }
 
-internal fun shouldRunAppEntryAutoCheck(
+fun shouldRunAppEntryAutoCheck(
     autoCheckEnabled: Boolean,
     gateAllowsCheck: Boolean
 ): Boolean = autoCheckEnabled && gateAllowsCheck

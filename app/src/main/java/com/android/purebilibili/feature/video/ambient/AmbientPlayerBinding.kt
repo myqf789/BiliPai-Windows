@@ -13,9 +13,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.platform.LocalContext
 import com.android.purebilibili.core.ui.LocalVideoDetailNavigationTransitionScope
 
-internal val LocalAmbientPresentation = staticCompositionLocalOf<AmbientPresentation?> { null }
-internal val LocalAmbientController = staticCompositionLocalOf<AmbientFrameController?> { null }
-
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 internal fun BindPlayerAmbient(

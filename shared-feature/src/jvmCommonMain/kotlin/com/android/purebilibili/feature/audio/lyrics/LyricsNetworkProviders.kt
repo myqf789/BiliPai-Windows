@@ -24,7 +24,7 @@ import okhttp3.Response
 
 private val lyricsJson = Json { ignoreUnknownKeys = true }
 
-internal class NeteaseLyricsProvider(
+class NeteaseLyricsProvider(
     private val client: OkHttpClient
 ) : LyricsProvider {
     override val source = LyricSource.NETEASE
@@ -45,7 +45,7 @@ internal class NeteaseLyricsProvider(
     }
 }
 
-internal class QqMusicLyricsProvider(
+class QqMusicLyricsProvider(
     private val client: OkHttpClient
 ) : LyricsProvider {
     override val source = LyricSource.QQ_MUSIC
@@ -77,7 +77,7 @@ internal class QqMusicLyricsProvider(
     }
 }
 
-internal class KugouLyricsProvider(
+class KugouLyricsProvider(
     private val client: OkHttpClient
 ) : LyricsProvider {
     override val source = LyricSource.KUGOU
@@ -114,7 +114,7 @@ internal class KugouLyricsProvider(
     }
 }
 
-internal fun parseNeteaseCandidates(body: String): List<LyricCandidate> {
+fun parseNeteaseCandidates(body: String): List<LyricCandidate> {
     val songs = lyricsJson.parseToJsonElement(body).jsonObject["result"]
         ?.jsonObject?.get("songs")?.jsonArray.orEmpty()
     return songs.mapNotNull { element ->
@@ -128,7 +128,7 @@ internal fun parseNeteaseCandidates(body: String): List<LyricCandidate> {
     }
 }
 
-internal fun parseNeteaseLyrics(body: String): RawLyrics {
+fun parseNeteaseLyrics(body: String): RawLyrics {
     val root = lyricsJson.parseToJsonElement(body).jsonObject
     val yrc = nestedLyric(root, "yrc")
     val primary = if (!yrc.isNullOrBlank()) convertYrcToSpl(yrc) else nestedLyric(root, "lrc").orEmpty()
@@ -139,7 +139,7 @@ internal fun parseNeteaseLyrics(body: String): RawLyrics {
     return RawLyrics(primary, translation, romanization)
 }
 
-internal fun parseQqCandidates(body: String): List<LyricCandidate> {
+fun parseQqCandidates(body: String): List<LyricCandidate> {
     val songNode = lyricsJson.parseToJsonElement(body).jsonObject["data"]?.jsonObject
         ?.get("song")?.jsonObject
     val songs = songNode?.get("list")?.jsonArray
@@ -159,7 +159,7 @@ internal fun parseQqCandidates(body: String): List<LyricCandidate> {
     }
 }
 
-internal fun parseQqLyrics(body: String): RawLyrics {
+fun parseQqLyrics(body: String): RawLyrics {
     val root = lyricsJson.parseToJsonElement(body).jsonObject
     return RawLyrics(
         primary = root["lyric"]?.jsonPrimitive?.contentOrNull.orEmpty().decodeHtmlEntities(),
@@ -167,7 +167,7 @@ internal fun parseQqLyrics(body: String): RawLyrics {
     )
 }
 
-internal fun parseKugouCandidates(body: String): List<LyricCandidate> {
+fun parseKugouCandidates(body: String): List<LyricCandidate> {
     val root = lyricsJson.parseToJsonElement(body).jsonObject
     if (root["status"]?.jsonPrimitive?.intOrNull != 1) return emptyList()
     val data = root["data"]?.jsonObject
@@ -193,7 +193,7 @@ private fun JsonObject.longValue(vararg keys: String): Long? = keys.firstNotNull
     this[key]?.jsonPrimitive?.longOrNull
 }
 
-internal fun parseKugouDownloadedLyrics(body: String): RawLyrics {
+fun parseKugouDownloadedLyrics(body: String): RawLyrics {
     val encoded = lyricsJson.parseToJsonElement(body).jsonObject["content"]
         ?.jsonPrimitive?.contentOrNull.orEmpty()
     val decoded = runCatching {

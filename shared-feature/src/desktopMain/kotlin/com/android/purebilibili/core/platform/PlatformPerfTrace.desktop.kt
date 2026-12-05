@@ -13,4 +13,6 @@ actual class PlatformAtomicLong actual constructor(initial: Long) {
     private val delegate = java.util.concurrent.atomic.AtomicLong(initial)
     actual fun incrementAndGet(): Long = delegate.incrementAndGet()
     actual fun get(): Long = delegate.get()
+    actual fun set(value: Long) = delegate.set(value)
+    actual fun compareAndSet(expect: Long, update: Long): Boolean = delegate.compareAndSet(expect, update)
 }

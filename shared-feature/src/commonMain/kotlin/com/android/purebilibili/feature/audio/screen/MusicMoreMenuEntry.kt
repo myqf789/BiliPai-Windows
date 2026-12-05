@@ -2,7 +2,7 @@ package com.android.purebilibili.feature.audio.screen
 
 import com.android.purebilibili.feature.video.ui.components.PlayerMenuEntry
 
-internal enum class MusicMoreMenuEntry(
+enum class MusicMoreMenuEntry(
     override val id: String,
     override val title: String,
     val layoutPreference: MusicPlayerLayoutPreference? = null,

@@ -27,7 +27,7 @@ import kotlin.math.roundToInt
  * 听视频助眠环境音混音控件，内嵌于听视频定时面板中。
  */
 @Composable
-internal fun AmbientNoiseMixerSection(
+fun AmbientNoiseMixerSection(
     modifier: Modifier = Modifier,
 ) {
     val state by AmbientNoiseMixer.state.collectAsStateWithLifecycle()

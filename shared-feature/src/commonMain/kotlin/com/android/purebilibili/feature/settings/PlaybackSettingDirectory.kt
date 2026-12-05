@@ -24,10 +24,10 @@ internal data class PlaybackSettingItem(
 internal val settingsItemDirectory: List<PlaybackSettingItem>
     get() = playbackSettingDirectory + additionalSettingsDirectory
 
-internal fun settingItemTitle(settingId: String): String =
+fun settingItemTitle(settingId: String): String =
     settingsItemDirectory.first { it.settingId == settingId }.title
 
-internal fun settingItemTitle(settingId: String, context: PlatformContext): String = when (settingId) {
+fun settingItemTitle(settingId: String, context: PlatformContext): String = when (settingId) {
     AI_REPLY_FILTER_SETTING_ID -> featureString("ai_reply_filter_title")
     SUB_REPLY_STYLE_SETTING_ID -> featureString("sub_reply_style_title")
     "navigation.phone_dock_placement" -> featureString("navigation_dock_placement_title")

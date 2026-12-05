@@ -48,6 +48,8 @@ import com.android.purebilibili.core.plugin.js.BiliPaiJsPluginInstallStore
 import com.android.purebilibili.core.plugin.js.BiliPaiJsRuntime
 import com.android.purebilibili.core.plugin.js.ExternalMediaLaunchStore
 import com.android.purebilibili.core.plugin.js.InstalledBiliPaiJsPlugin
+import com.android.purebilibili.danmaku.engine.DanmakuItem
+import com.android.purebilibili.danmaku.engine.DesktopLibAssDanmakuEngine
 import com.android.purebilibili.core.ui.AppContentColors
 import com.android.purebilibili.core.ui.AppScaffold
 import com.android.purebilibili.core.ui.AppTopBar
@@ -76,7 +78,9 @@ actual fun ExternalMediaPlayerScreen(
 
     var engine by remember { mutableStateOf<MpvPlayerEngine?>(null) }
     var danmakuEnabled by remember(request?.launchId) { mutableStateOf(true) }
-    var danmakuCount by remember(request?.launchId) { mutableIntStateOf(0) }
+    var danmakuItems by remember(request?.launchId) { mutableStateOf<List<DanmakuItem>>(emptyList()) }
+    var danmakuAssPath by remember(request?.launchId) { mutableStateOf<String?>(null) }
+    val danmakuCount = danmakuItems.size
     val focusRequester = remember { FocusRequester() }
 
     val jsStore = remember(context) { BiliPaiJsPluginInstallStore.createDefault(context) }
@@ -101,15 +105,37 @@ actual fun ExternalMediaPlayerScreen(
         val title = request?.title.orEmpty()
         if (title.isBlank()) return@LaunchedEffect
         jsRuntime.loadDanmuComments(installed = plugin, title = title).onSuccess { comments ->
-            danmakuCount = comments.size
+            danmakuItems = mapJsDanmuCommentsToItems(comments)
         }.onFailure {
-            danmakuCount = 0
+            danmakuItems = emptyList()
+        }
+    }
+
+    val danmakuEngine = remember(request?.launchId) {
+        val safeLaunchId = (request?.launchId ?: "default").replace(Regex("[^A-Za-z0-9_-]"), "_")
+        DesktopLibAssDanmakuEngine(
+            assFileName = "external_media_$safeLaunchId.ass",
+            onAssTrackUpdated = { path, _ ->
+                danmakuAssPath = path.toString()
+            },
+        )
+    }
+
+    LaunchedEffect(danmakuEngine, danmakuItems) {
+        withContext(Dispatchers.IO) {
+            if (danmakuItems.isEmpty()) {
+                danmakuEngine.clear()
+            } else {
+                danmakuEngine.clear()
+                danmakuEngine.append(danmakuItems)
+            }
         }
     }
 
     DisposableEffect(Unit) {
         onDispose {
-            engine?.release()
+            danmakuEngine.close()
+            engine?.close()
             engine = null
         }
     }
@@ -121,14 +147,34 @@ actual fun ExternalMediaPlayerScreen(
         val mpv = engine ?: return@LaunchedEffect
         val current = stream ?: return@LaunchedEffect
         val headers = DefaultPlaybackHeaders.bilibili() + current.headers
-        mpv.setSource(
+        mpv.load(
             PlaybackMediaSource.Single(
                 url = current.url,
                 headers = headers,
                 mimeType = current.contentType,
             ),
-            autoPlay = true,
+            playWhenReady = true,
         )
+    }
+
+    LaunchedEffect(engine, danmakuAssPath, playerState?.status) {
+        val mpv = engine ?: return@LaunchedEffect
+        val path = danmakuAssPath?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        val status = playerState?.status ?: return@LaunchedEffect
+        if (status == PlayerEngineStatus.READY ||
+            status == PlayerEngineStatus.BUFFERING ||
+            playerState.playing
+        ) {
+            mpv.setDanmakuAssTrack(path)
+            mpv.setExternalSubtitleVisible(danmakuEnabled)
+        }
+    }
+
+    LaunchedEffect(engine, danmakuEnabled, danmakuAssPath) {
+        val mpv = engine ?: return@LaunchedEffect
+        if (!danmakuAssPath.isNullOrBlank()) {
+            mpv.setExternalSubtitleVisible(danmakuEnabled)
+        }
     }
 
     AppScaffold(
@@ -173,7 +219,7 @@ actual fun ExternalMediaPlayerScreen(
                     val st = mpv.state.value
                     when (event.key) {
                         Key.Spacebar -> {
-                            if (st.isPlaying) mpv.pause() else mpv.play()
+                            if (st.playing) mpv.pause() else mpv.play()
                             true
                         }
                         Key.DirectionLeft -> {
@@ -226,12 +272,12 @@ actual fun ExternalMediaPlayerScreen(
                 ) {
                     AppIconButton(
                         onClick = {
-                            if (playerState.isPlaying) engine?.pause() else engine?.play()
+                            if (playerState.playing) engine?.pause() else engine?.play()
                         },
                     ) {
                         AppIcon(
-                            imageVector = if (playerState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = if (playerState.isPlaying) "暂停" else "播放",
+                            imageVector = if (playerState.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = if (playerState.playing) "暂停" else "播放",
                             tint = Color.White,
                         )
                     }

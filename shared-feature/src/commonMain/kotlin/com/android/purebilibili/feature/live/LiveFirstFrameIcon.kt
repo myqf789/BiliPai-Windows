@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
 /** 首帧模式使用 F 字标记，与普通封面图片图标区分。 */
-internal val LiveFirstFrameIcon: ImageVector = ImageVector.Builder(
+val LiveFirstFrameIcon: ImageVector = ImageVector.Builder(
     name = "LiveFirstFrame",
     defaultWidth = 24.dp,
     defaultHeight = 24.dp,

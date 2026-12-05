@@ -11087,8 +11087,8 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
             val crashEnabled = com.android.purebilibili.feature.agreement.shouldEnableStartupTelemetry(
                 agreementAccepted, telemetry.crashTrackingEnabled,
             )
-            com.android.purebilibili.core.util.CrashReporter.setEnabled(crashEnabled)
-            com.android.purebilibili.core.util.AnalyticsHelper.setEnabled(
+            com.android.purebilibili.feature.settings.setPlatformCrashReportingEnabled(crashEnabled)
+            com.android.purebilibili.core.bridge.AnalyticsTelemetryHooks.setEnabled(
                 com.android.purebilibili.feature.agreement.shouldEnableStartupTelemetry(
                     agreementAccepted, telemetry.analyticsEnabled,
                 ),

@@ -23,7 +23,7 @@ import kotlin.math.PI
 
 /** Apple Music-style instrumental marker, reduced slightly for compact lyric surfaces. */
 @Composable
-internal fun AppleMusicInterlude(
+fun AppleMusicInterlude(
     interlude: AppleMusicInterlude,
     positionMs: Long,
     contentColor: Color,
@@ -111,12 +111,12 @@ private const val INTERLUDE_DOT_RADIUS_DP = 3.5f
 private const val INTERLUDE_DOT_ALPHA = 0.85f
 private const val INTERLUDE_BREATH_INSET_DP = 4
 
-internal data class AppleMusicInterludeGroupState(
+data class AppleMusicInterludeGroupState(
     val scale: Float,
     val alpha: Float
 )
 
-internal fun resolveAppleMusicInterludeGroupState(
+fun resolveAppleMusicInterludeGroupState(
     interlude: AppleMusicInterlude,
     positionMs: Long
 ): AppleMusicInterludeGroupState {
@@ -150,7 +150,7 @@ internal fun resolveAppleMusicInterludeGroupState(
  * consecutive dot windows. Model that from playback time so seeking/pausing remains exact while
  * the dots retire one by one instead of all disappearing together at the next lyric.
  */
-internal fun resolveAppleMusicInterludeDotAlpha(
+fun resolveAppleMusicInterludeDotAlpha(
     interlude: AppleMusicInterlude,
     positionMs: Long,
     dotIndex: Int
@@ -170,10 +170,10 @@ internal fun resolveAppleMusicInterludeDotAlpha(
     return 1f - ((elapsedMs - startMs) / (endMs - startMs).coerceAtLeast(1f))
 }
 
-internal fun resolveAppleMusicInterludeDotTimelineIndex(visualIndex: Int): Int =
+fun resolveAppleMusicInterludeDotTimelineIndex(visualIndex: Int): Int =
     (INTERLUDE_DOT_COUNT - 1 - visualIndex.coerceIn(0, INTERLUDE_DOT_COUNT - 1))
 
-internal data class AppleMusicInterlude(
+data class AppleMusicInterlude(
     val startMs: Long,
     val endMs: Long,
     val nextLineIndex: Int
@@ -181,7 +181,7 @@ internal data class AppleMusicInterlude(
     fun isActiveAt(positionMs: Long): Boolean = positionMs in startMs until endMs
 }
 
-internal fun List<HalcyonLyricLine>.interludes(): List<AppleMusicInterlude> {
+fun List<HalcyonLyricLine>.interludes(): List<AppleMusicInterlude> {
     if (isEmpty()) return emptyList()
     val lines = this
     return buildList {

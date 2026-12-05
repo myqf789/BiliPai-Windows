@@ -51,6 +51,9 @@ actual fun Modifier.platformBlurEffect(radiusPx: Float): Modifier =
     }
 
 @Composable
+actual fun rememberPlatformWindowToken(): Any? = Unit
+
+@Composable
 actual fun PlatformPredictiveBackProgressHandler(
     enabled: Boolean,
     onBack: suspend (progressFlow: Flow<Float>) -> Unit,
@@ -65,3 +68,5 @@ actual fun PlatformPredictiveBackProgressHandler(
         },
     )
 }
+
+actual fun isPlatformDebugLoggable(tag: String): Boolean = false

@@ -35,7 +35,7 @@ import com.android.purebilibili.feature.video.ui.components.resolveDanmakuToolba
 
 /** 直播消息工具条不提供单条点赞；举报继续使用直播消息携带的签名信息。 */
 @Composable
-internal fun LiveDanmakuActionToolbar(
+fun LiveDanmakuActionToolbar(
     item: LiveDanmakuItem,
     anchor: DanmakuTapAnchor,
     onDismiss: () -> Unit,

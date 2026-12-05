@@ -7,6 +7,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import com.android.purebilibili.core.platform.PlatformContext
+import com.android.purebilibili.core.util.LogCollector
+import com.android.purebilibili.plugin.sdk.PluginPlatformContext
+
+internal actual fun PlatformContext.toPluginPlatformContext(): PluginPlatformContext = this
+
+internal actual fun PluginPlatformContext.toPlatformContext(): PlatformContext = this
 
 @Composable
 internal actual fun rememberLocalNetworkPermissionRequester(
@@ -36,4 +42,8 @@ internal actual fun openPlatformAppNetworkSettings(context: PlatformContext) {
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
     }
+}
+
+internal actual fun exportCastDiagnosticLog(context: PlatformContext) {
+    LogCollector.exportAndShare(context)
 }

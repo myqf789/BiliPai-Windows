@@ -1,5 +1,6 @@
 package com.android.purebilibili.core.plugin
 
+import com.android.purebilibili.core.platform.PlatformTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,7 +24,7 @@ object PluginEffectHintBus {
 
     fun tryEmit(
         hint: PluginEffectHint?,
-        nowMs: Long = System.currentTimeMillis(),
+        nowMs: Long = PlatformTime.currentTimeMillis(),
         cooldownMs: Long = PLUGIN_EFFECT_HINT_VISIBLE_MS
     ) {
         if (hint == null) return

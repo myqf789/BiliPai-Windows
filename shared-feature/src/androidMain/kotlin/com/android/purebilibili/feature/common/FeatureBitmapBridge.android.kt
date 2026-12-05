@@ -20,6 +20,8 @@ import coil3.size.Scale
 import com.android.purebilibili.core.platform.PlatformContext
 import java.io.ByteArrayOutputStream
 
+actual fun PlatformContext.toCoilPlatformContext(): coil3.PlatformContext = this
+
 actual fun coilImageToArgbBuffer(image: Image): RasterPixelBuffer? {
     val bmp = (image as? BitmapImage)?.bitmap ?: return null
     if (bmp.isRecycled || bmp.width <= 0 || bmp.height <= 0) return null

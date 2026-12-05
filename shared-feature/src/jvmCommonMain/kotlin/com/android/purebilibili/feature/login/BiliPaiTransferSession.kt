@@ -184,7 +184,7 @@ class BiliPaiTransferSession(private val context: PlatformContext) {
 }
 
 private object BiliPaiTransferCodecRequestFactory {
-    fun create(context: Context, now: Long): BiliPaiTransferRequest =
+    fun create(context: PlatformContext, now: Long): BiliPaiTransferRequest =
         BiliPaiTransferRequest(
             transferId = UUID.randomUUID().toString(),
             receiverDeviceId = BiliPaiTransferKeyStore.getOrCreate(context).public.fingerprint(),

@@ -11,10 +11,10 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import com.android.purebilibili.core.store.TokenManager
 
-internal const val FOLLOW_PRELOAD_PAGE_SIZE = 30
-internal const val FOLLOW_PRELOAD_MAX_PAGES = 30
+const val FOLLOW_PRELOAD_PAGE_SIZE = 30
+const val FOLLOW_PRELOAD_MAX_PAGES = 30
 
-internal data class FollowPreloadResult(
+data class FollowPreloadResult(
     val total: Int,
     val requestSucceeded: Boolean,
     val targetFollowStatus: Int? = null
@@ -23,39 +23,39 @@ internal data class FollowPreloadResult(
 // 两个页面的后台校验共享限流，避免同时发起分页扫描。
 private val followVerificationPermit = Semaphore(1)
 
-internal data class BangumiFollowSession(val mid: Long?, val session: String?)
+data class BangumiFollowSession(val mid: Long?, val session: String?)
 
-internal fun currentBangumiFollowSession() = BangumiFollowSession(
+fun currentBangumiFollowSession() = BangumiFollowSession(
     TokenManager.midCache, TokenManager.sessDataCache
 )
 
-internal const val BANGUMI_FOLLOW_STATUS_UNFOLLOW = -1
-internal const val BANGUMI_FOLLOW_STATUS_WANT = 1
-internal const val BANGUMI_FOLLOW_STATUS_WATCHING = 2
-internal const val BANGUMI_FOLLOW_STATUS_WATCHED = 3
+const val BANGUMI_FOLLOW_STATUS_UNFOLLOW = -1
+const val BANGUMI_FOLLOW_STATUS_WANT = 1
+const val BANGUMI_FOLLOW_STATUS_WATCHING = 2
+const val BANGUMI_FOLLOW_STATUS_WATCHED = 3
 
-internal data class BangumiFollowStatusOption(
+data class BangumiFollowStatusOption(
     val status: Int,
     val label: String
 )
 
-internal data class BangumiResolvedFollowStatus(
+data class BangumiResolvedFollowStatus(
     val isFollowing: Boolean,
     val followStatus: Int
 )
 
-internal val BANGUMI_FOLLOW_STATUS_OPTIONS = listOf(
+val BANGUMI_FOLLOW_STATUS_OPTIONS = listOf(
     BangumiFollowStatusOption(BANGUMI_FOLLOW_STATUS_WANT, "想看"),
     BangumiFollowStatusOption(BANGUMI_FOLLOW_STATUS_WATCHING, "在看"),
     BangumiFollowStatusOption(BANGUMI_FOLLOW_STATUS_WATCHED, "看过")
 )
 
-internal fun isBangumiFollowed(userStatus: UserStatus?): Boolean {
+fun isBangumiFollowed(userStatus: UserStatus?): Boolean {
     if (userStatus == null) return false
     return userStatus.follow == 1 || userStatus.followStatus > 0
 }
 
-internal fun resolveBangumiFollowStatusLabel(
+fun resolveBangumiFollowStatusLabel(
     userStatus: UserStatus?,
     defaultFollowLabel: String = "追番"
 ): String {
@@ -68,7 +68,7 @@ internal fun resolveBangumiFollowStatusLabel(
     }
 }
 
-internal fun resolveBangumiMergedFollowStatus(
+fun resolveBangumiMergedFollowStatus(
     seasonId: Long,
     apiUserStatus: UserStatus?,
     cachedFollow: Map<Long, Boolean>,
@@ -108,7 +108,7 @@ internal fun resolveBangumiMergedFollowStatus(
     )
 }
 
-internal fun resolveFollowPreloadPageCount(
+fun resolveFollowPreloadPageCount(
     total: Int,
     pageSize: Int,
     maxPages: Int
@@ -118,7 +118,7 @@ internal fun resolveFollowPreloadPageCount(
     return pages.coerceAtMost(maxPages)
 }
 
-internal suspend fun preloadFollowedSeasonsForType(
+suspend fun preloadFollowedSeasonsForType(
     type: Int,
     followedSeasonIds: MutableSet<Long>,
     pageSize: Int = FOLLOW_PRELOAD_PAGE_SIZE,

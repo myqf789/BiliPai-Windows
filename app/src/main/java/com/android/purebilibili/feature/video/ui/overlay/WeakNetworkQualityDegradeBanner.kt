@@ -33,11 +33,6 @@ import com.android.purebilibili.core.store.SettingsManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-internal const val WEAK_NETWORK_MIN_EFFECTIVE_STALL_MS = 1_200L
-internal const val WEAK_NETWORK_SINGLE_STALL_MS = 7_500L
-internal const val WEAK_NETWORK_REBUFFER_WINDOW_MS = 45_000L
-internal const val WEAK_NETWORK_REBUFFER_COUNT_THRESHOLD = 3
-internal const val WEAK_NETWORK_REBUFFER_MIN_TOTAL_DURATION_MS = 4_500L
 internal const val WEAK_NETWORK_STALL_COALESCE_GAP_MS = 1_500L
 internal const val WEAK_NETWORK_SEEK_GRACE_MS = 1_800L
 internal const val WEAK_NETWORK_RECONFIGURE_GRACE_MS = 1_500L

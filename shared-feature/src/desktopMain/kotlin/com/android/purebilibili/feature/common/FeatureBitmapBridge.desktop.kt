@@ -19,6 +19,8 @@ import org.jetbrains.skia.SamplingMode
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
 
+actual fun PlatformContext.toCoilPlatformContext(): coil3.PlatformContext = coil3.PlatformContext.INSTANCE
+
 actual fun coilImageToArgbBuffer(image: Image): RasterPixelBuffer? {
     val skiaBmp = (image as? BitmapImage)?.bitmap ?: return null
     val width = skiaBmp.width
@@ -57,7 +59,7 @@ actual fun argbBufferToImageBitmap(buffer: RasterPixelBuffer): ImageBitmap {
         bgra,
         buffer.width * 4,
     )
-    return bmp.asComposeImageBitmap()
+    return org.jetbrains.skia.Image.makeFromBitmap(bmp).toComposeImageBitmap()
 }
 
 actual fun decodeImageBytesToArgbBuffer(bytes: ByteArray, maxDimension: Int): RasterPixelBuffer? {
@@ -126,7 +128,7 @@ actual suspend fun loadCoilSampleArgbBuffer(
     sampleWidth: Int,
     sampleHeight: Int,
 ): RasterPixelBuffer? {
-    val builder = ImageRequest.Builder(context)
+    val builder = ImageRequest.Builder(context.toCoilPlatformContext())
         .data(url)
         .size(sampleWidth, sampleHeight)
         .scale(Scale.FIT)

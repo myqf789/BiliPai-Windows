@@ -216,108 +216,40 @@ private val iosIndicatorSpecular = EdgeStroke(
     peak = EdgePeak.Dual,
 )
 
-/**
- * 底部导航项枚举。图标由当前主题的导航图标策略统一解析。
- */
-enum class BottomNavItem(
-    val label: String,
-    @StringRes val labelRes: Int,
-    @StringRes val contentDescriptionRes: Int,
-    val legacyAliases: List<String> = emptyList(),
-    val route: String // [新增] 路由地址
-) {
-    HOME(
-        "推荐",
-        R.string.bottom_nav_home,
-        R.string.bottom_nav_home,
-        emptyList(),
-        ScreenRoutes.Home.route
-    ),
-    DYNAMIC(
-        "动态",
-        R.string.bottom_nav_dynamic,
-        R.string.bottom_nav_dynamic,
-        emptyList(),
-        ScreenRoutes.Dynamic.route
-    ),
-    STORY(
-        "刷视频",
-        R.string.bottom_nav_story,
-        R.string.bottom_nav_story,
-        emptyList(),
-        ScreenRoutes.Story.baseRoute
-    ),
-    HISTORY(
-        "历史",
-        R.string.bottom_nav_history,
-        R.string.bottom_nav_history_desc,
-        listOf("历史记录"),
-        ScreenRoutes.History.route
-    ),
-    LISTEN_VIDEO(
-        "听视频",
-        R.string.bottom_nav_listen_video,
-        R.string.bottom_nav_listen_video_desc,
-        listOf("音乐"),
-        ScreenRoutes.ListenVideo.route
-    ),
-    PROFILE(
-        "我的",
-        R.string.bottom_nav_profile,
-        R.string.bottom_nav_profile_desc,
-        listOf("个人中心"),
-        ScreenRoutes.Profile.route
-    ),
-    FAVORITE(
-        "收藏",
-        R.string.bottom_nav_favorite,
-        R.string.bottom_nav_favorite_desc,
-        listOf("收藏夹"),
-        ScreenRoutes.Favorite.route
-    ),
-    FAVORITE_SUBSCRIBED(
-        "合集订阅",
-        R.string.bottom_nav_favorite_subscribed,
-        R.string.bottom_nav_favorite_subscribed_desc,
-        listOf("订阅合集", "订阅收藏夹"),
-        ScreenRoutes.FavoriteSubscribed.route
-    ),
-    SUBSCRIPTIONS(
-        "订阅",
-        R.string.bottom_nav_subscriptions,
-        R.string.bottom_nav_subscriptions_desc,
-        listOf("订阅源", "RSS"),
-        ScreenRoutes.Subscriptions.route
-    ),
-    LIVE(
-        "直播",
-        R.string.bottom_nav_live,
-        R.string.bottom_nav_live,
-        emptyList(),
-        ScreenRoutes.LiveList.route
-    ),
-    WATCHLATER(
-        "稍后看",
-        R.string.bottom_nav_watch_later,
-        R.string.bottom_nav_watch_later_desc,
-        listOf("稍后再看"),
-        ScreenRoutes.WatchLater.route
-    ),
-    SETTINGS(
-        "设置",
-        R.string.bottom_nav_settings,
-        R.string.bottom_nav_settings,
-        emptyList(),
-        ScreenRoutes.Settings.route
-    ),
-    PLUGINS(
-        "插件",
-        R.string.plugins_center_title,
-        R.string.plugins_center_title,
-        listOf("插件中心"),
-        ScreenRoutes.PluginsSettings.createRoute()
-    )
-}
+/** Android string resources for shared [BottomNavItem] entries. */
+internal val BottomNavItem.labelRes: Int
+    @StringRes get() = when (this) {
+        BottomNavItem.HOME -> R.string.bottom_nav_home
+        BottomNavItem.DYNAMIC -> R.string.bottom_nav_dynamic
+        BottomNavItem.STORY -> R.string.bottom_nav_story
+        BottomNavItem.HISTORY -> R.string.bottom_nav_history
+        BottomNavItem.LISTEN_VIDEO -> R.string.bottom_nav_listen_video
+        BottomNavItem.PROFILE -> R.string.bottom_nav_profile
+        BottomNavItem.FAVORITE -> R.string.bottom_nav_favorite
+        BottomNavItem.FAVORITE_SUBSCRIBED -> R.string.bottom_nav_favorite_subscribed
+        BottomNavItem.SUBSCRIPTIONS -> R.string.bottom_nav_subscriptions
+        BottomNavItem.LIVE -> R.string.bottom_nav_live
+        BottomNavItem.WATCHLATER -> R.string.bottom_nav_watch_later
+        BottomNavItem.SETTINGS -> R.string.bottom_nav_settings
+        BottomNavItem.PLUGINS -> R.string.plugins_center_title
+    }
+
+internal val BottomNavItem.contentDescriptionRes: Int
+    @StringRes get() = when (this) {
+        BottomNavItem.HOME -> R.string.bottom_nav_home
+        BottomNavItem.DYNAMIC -> R.string.bottom_nav_dynamic
+        BottomNavItem.STORY -> R.string.bottom_nav_story
+        BottomNavItem.HISTORY -> R.string.bottom_nav_history_desc
+        BottomNavItem.LISTEN_VIDEO -> R.string.bottom_nav_listen_video_desc
+        BottomNavItem.PROFILE -> R.string.bottom_nav_profile_desc
+        BottomNavItem.FAVORITE -> R.string.bottom_nav_favorite_desc
+        BottomNavItem.FAVORITE_SUBSCRIBED -> R.string.bottom_nav_favorite_subscribed_desc
+        BottomNavItem.SUBSCRIPTIONS -> R.string.bottom_nav_subscriptions_desc
+        BottomNavItem.LIVE -> R.string.bottom_nav_live
+        BottomNavItem.WATCHLATER -> R.string.bottom_nav_watch_later_desc
+        BottomNavItem.SETTINGS -> R.string.bottom_nav_settings
+        BottomNavItem.PLUGINS -> R.string.plugins_center_title
+    }
 
 @Composable
 internal fun resolveBottomNavItemLabel(
@@ -328,20 +260,6 @@ internal fun resolveBottomNavItemLabel(
 @Composable
 internal fun resolveBottomNavItemContentDescription(item: BottomNavItem): String =
     stringResource(item.contentDescriptionRes)
-
-internal fun resolveBottomNavItemLookupKeys(item: BottomNavItem): Set<String> {
-    return linkedSetOf(
-        item.name,
-        item.name.lowercase(),
-        item.name.uppercase(),
-        item.route,
-        item.route.lowercase(),
-        item.route.uppercase(),
-        item.label,
-        item.label.lowercase(),
-        *item.legacyAliases.toTypedArray()
-    )
-}
 
 internal data class BottomBarLayoutPolicy(
     val horizontalPadding: Dp,
@@ -954,11 +872,7 @@ internal fun resolveAndroidNativeFloatingBottomBarContainerColor(
     return resolvedColor.copy(alpha = maxOf(resolvedColor.alpha, protectiveColor.alpha))
 }
 
-internal fun resolveAndroidNativeBottomBarGlassEnabled(
-    liquidGlassEnabled: Boolean,
-    blurEnabled: Boolean,
-    sdkInt: Int = Build.VERSION.SDK_INT
-): Boolean = liquidGlassEnabled && shouldAllowHomeChromeLiquidGlass(sdkInt)
+// resolveAndroidNativeBottomBarGlassEnabled is defined in :shared-feature's GlassDockMotion.kt.
 
 internal fun resolveBottomBarIndicatorEffectsEnabled(
     liquidGlassEnabled: Boolean,

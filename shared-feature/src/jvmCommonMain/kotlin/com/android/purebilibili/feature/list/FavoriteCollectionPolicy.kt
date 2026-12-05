@@ -225,7 +225,7 @@ internal fun shouldRetryFavoriteFolderRequest(throwable: Throwable): Boolean {
     }
 }
 
-internal fun resolveFavoriteErrorMessage(throwable: Throwable): String {
+fun resolveFavoriteErrorMessage(throwable: Throwable): String {
     if (isFavoriteRiskControlError(throwable)) {
         return "请求被风控，请稍后重试"
     }
@@ -233,7 +233,7 @@ internal fun resolveFavoriteErrorMessage(throwable: Throwable): String {
         ?: "加载收藏夹失败，请稍后重试"
 }
 
-internal fun isFavoriteRiskControlError(throwable: Throwable): Boolean {
+fun isFavoriteRiskControlError(throwable: Throwable): Boolean {
     val requestError = throwable as? FavoriteRequestException
     if (requestError?.apiCode in setOf(-412, 412, -429, 429)) return true
     if (requestError?.httpCode in setOf(412, 429)) return true

@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.sp
  * Rendering goes through the ported karaoke `TimedLyricText` so fill/lift match the lyric page.
  */
 @Composable
-internal fun PlayerMiniLyrics(
+fun PlayerMiniLyrics(
     lines: List<HalcyonLyricLine>,
     activeIndex: Int,
     positionMs: Long,

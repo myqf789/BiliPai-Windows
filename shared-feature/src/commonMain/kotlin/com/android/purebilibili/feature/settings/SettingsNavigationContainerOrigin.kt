@@ -17,7 +17,7 @@ import com.android.purebilibili.navigation3.settingsSharedContainerBounds
 
 /** 仅登记实际点击的设置行，开关、编辑器和弹窗保持原有操作。 */
 @Composable
-internal fun SettingsNavigationContainerOrigin(
+fun SettingsNavigationContainerOrigin(
     target: BiliPaiNavKey?,
     onClick: () -> Unit,
     first: Boolean = true,
@@ -78,7 +78,7 @@ internal fun SettingsNavigationContainerOrigin(
 }
 
 /** 页面入口使用明确的目的地；外链、文件选择、清理等原地操作保持原行为。 */
-internal fun resolveSettingsContainerTarget(target: SettingsSearchTarget): BiliPaiNavKey? =
+fun resolveSettingsContainerTarget(target: SettingsSearchTarget): BiliPaiNavKey? =
     when (resolveSettingsSceneDetailFocus(target)?.target ?: target) {
         SettingsSearchTarget.APPEARANCE -> BiliPaiNavKey.AppearanceSettings
         SettingsSearchTarget.HOME_FEED -> BiliPaiNavKey.HomeSettings

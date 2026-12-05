@@ -361,7 +361,10 @@ internal class PortraitVideoEngagementStore(
     }
     private val factory = object : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T = modelFactory() as T
+        override fun <T : ViewModel> create(
+            modelClass: kotlin.reflect.KClass<T>,
+            extras: androidx.lifecycle.viewmodel.CreationExtras,
+        ): T = modelFactory() as T
     }
     private val entries = linkedMapOf<PortraitEngagementKey, Entry>()
     private val snapshots = java.util.LinkedHashMap<PortraitEngagementKey, Cached>(16, 0.75f, true)
@@ -393,7 +396,7 @@ internal class PortraitVideoEngagementStore(
         }
         val cached = snapshots[key]
         val models = ViewModelStore()
-        val model = ViewModelProvider(models, factory).get(VideoEngagementViewModel::class.java)
+        val model = ViewModelProvider.create(models, factory)[VideoEngagementViewModel::class]
         val session = PortraitVideoEngagementSession(
             model, subject, info, seed, scope, loader,
             cachedSnapshot = cached?.snapshot, forceRelationshipRefresh = cached?.uncertain == true,

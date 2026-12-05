@@ -134,6 +134,7 @@ fun rememberDesktopNav3BackHandler(
  * Binds Desktop `Esc` / `Alt+Left` and mouse `XButton1` (`PointerButton.Back` / AWT button 4)
  * to backstack pop across the hosted Compose subtree.
  */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun DesktopNavigationInputHost(
     onBack: () -> Boolean,

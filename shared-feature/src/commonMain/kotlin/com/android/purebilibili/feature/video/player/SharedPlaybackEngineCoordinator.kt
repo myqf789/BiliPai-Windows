@@ -71,7 +71,7 @@ class SharedPlaybackEngineCoordinator(
     }
 
     override fun close() {
-        runCatching { danmakuEngine?.release() }
+        runCatching { danmakuEngine?.close() }
         runCatching { engine.close() }
     }
 }

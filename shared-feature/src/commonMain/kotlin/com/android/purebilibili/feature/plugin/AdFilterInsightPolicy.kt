@@ -1,5 +1,6 @@
 package com.android.purebilibili.feature.plugin
 
+import com.android.purebilibili.core.platform.PlatformTime
 import com.android.purebilibili.core.plugin.BuiltinPluginIds
 
 import com.android.purebilibili.core.platform.PlatformContext
@@ -74,7 +75,7 @@ internal fun buildAdFilterRecord(
     item: VideoItem,
     reasonType: AdFilterReasonType,
     matchedText: String,
-    timestampMs: Long = System.currentTimeMillis()
+    timestampMs: Long = PlatformTime.currentTimeMillis()
 ): AdFilterRecord {
     return AdFilterRecord(
         reasonType = reasonType,

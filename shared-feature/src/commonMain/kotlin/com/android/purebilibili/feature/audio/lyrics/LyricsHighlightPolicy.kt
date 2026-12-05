@@ -1,10 +1,10 @@
 package com.android.purebilibili.feature.audio.lyrics
 
-internal const val LYRIC_INACTIVE_ALPHA = 0.38f
-internal const val LYRIC_ACTIVE_ALPHA = 1f
+const val LYRIC_INACTIVE_ALPHA = 0.38f
+const val LYRIC_ACTIVE_ALPHA = 1f
 
 /** 0..1 progress of a word/phrase span at [positionMs]. */
-internal fun resolveSpanHighlightProgress(
+fun resolveSpanHighlightProgress(
     span: LyricSpan,
     positionMs: Long,
 ): Float {
@@ -16,7 +16,7 @@ internal fun resolveSpanHighlightProgress(
 }
 
 /** Line-level sweep when the source has no word timings. */
-internal fun resolveLineSweepProgress(
+fun resolveLineSweepProgress(
     line: LyricLine,
     positionMs: Long,
 ): Float {
@@ -31,7 +31,7 @@ internal fun resolveLineSweepProgress(
  * Interpolates per-character alpha for karaoke-style fill.
  * [progress] is 0..1 across the whole run of [charCount] characters.
  */
-internal fun resolveCharHighlightAlpha(
+fun resolveCharHighlightAlpha(
     charIndex: Int,
     charCount: Int,
     progress: Float,

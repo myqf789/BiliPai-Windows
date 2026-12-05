@@ -1,6 +1,6 @@
 package com.android.purebilibili.feature.download
 
-internal fun resolvePreferredDownloadQuality(
+fun resolvePreferredDownloadQuality(
     availableQualities: List<Int>,
     preferredQuality: Int?,
     currentQuality: Int,

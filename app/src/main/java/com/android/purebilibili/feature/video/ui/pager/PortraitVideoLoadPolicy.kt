@@ -34,16 +34,9 @@ import kotlin.math.min
  * Fallback when no user preference is available (e.g. unit tests / cold path).
  * Live portrait playback should pass the detail-page playable default quality instead.
  */
-internal const val PORTRAIT_PLAYBACK_TARGET_QUALITY = 64
 internal const val PORTRAIT_SWIPE_PREFETCH_OFFSET_THRESHOLD = 0.25f
 internal const val PORTRAIT_VIDEO_HEAD_PREFETCH_BYTES = 1536L * 1024L
 internal const val PORTRAIT_AUDIO_HEAD_PREFETCH_BYTES = 256L * 1024L
-
-internal data class PortraitPagePlaybackIdentity(
-    val bvid: String,
-    val aid: Long,
-    val cid: Long
-)
 
 internal data class PortraitPlaybackStreamUrls(
     val videoUrl: String,
@@ -143,37 +136,6 @@ internal fun resolvePortraitDisplayedQualityId(
         ?: available.minOrNull()
         ?: returnedQuality.takeIf { it > 0 }
         ?: PORTRAIT_PLAYBACK_TARGET_QUALITY
-}
-
-internal fun shouldUsePortraitParallelPlaybackBootstrap(
-    bvid: String,
-    requestedCid: Long
-): Boolean = bvid.trim().startsWith("BV", ignoreCase = true) && requestedCid > 0L
-
-internal fun resolvePortraitPagePlaybackIdentity(item: Any): PortraitPagePlaybackIdentity? {
-    return when (item) {
-        is ViewInfo -> {
-            val bvid = item.bvid.trim()
-            if (bvid.isEmpty()) null
-            else PortraitPagePlaybackIdentity(
-                bvid = bvid,
-                aid = item.aid,
-                cid = item.cid
-            )
-        }
-
-        is RelatedVideo -> {
-            val bvid = item.bvid.trim()
-            if (bvid.isEmpty()) null
-            else PortraitPagePlaybackIdentity(
-                bvid = bvid,
-                aid = item.aid,
-                cid = item.cid
-            )
-        }
-
-        else -> null
-    }
 }
 
 internal fun resolvePortraitPageOwnerMid(item: Any): Long {

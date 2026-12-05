@@ -103,7 +103,7 @@ internal fun shouldForceProfileLoadForAccountSessionRefresh(
         accountSessionRefreshGeneration > handledAccountSessionRefreshGeneration
 }
 
-class ProfileViewModel(application: Application) : AndroidViewModel(application) {
+class ProfileViewModel(@Suppress("UNUSED_PARAMETER") application: Any? = null) : ViewModel() {
     private val _uiState = MutableStateFlow<ProfileUiState>(ProfileUiState.Loading)
     val uiState = _uiState.asStateFlow()
     private val _events = Channel<String>(Channel.BUFFERED)
@@ -240,7 +240,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
 
     fun refreshSavedAccounts() {
         val generation = accountSnapshotGeneration.incrementAndGet()
-        val context = appContext
+        val context = AppRuntimeContext.require()
         viewModelScope.launch(Dispatchers.IO) {
             val accounts = AccountSessionStore.getAccounts(context)
             val activeAccountMid = AccountSessionStore.getActiveAccountMid(context)
@@ -259,7 +259,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun setPlaybackAccount(mid: Long?, onSuccess: () -> Unit, onFailure: (String) -> Unit) {
-        val context = appContext
+        val context = AppRuntimeContext.require()
         viewModelScope.launch(Dispatchers.IO) {
             val updated = AccountSessionStore.setPlaybackAccountMid(context, mid)
             withContext(Dispatchers.Main.immediate) {
@@ -278,7 +278,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         mid: Long?, onSuccess: () -> Unit, onFailure: (String) -> Unit,
     ) {
         viewModelScope.launch(Dispatchers.IO) {
-            val updated = AccountSessionStore.setPurposeAccountMid(appContext, purpose, mid)
+            val updated = AccountSessionStore.setPurposeAccountMid(AppRuntimeContext.require(), purpose, mid)
             withContext(Dispatchers.Main.immediate) {
                 if (updated) {
                     refreshSavedAccounts()
@@ -417,10 +417,10 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
     ) {
         if (!isCurrentProfileLoad(generation)) return
         if (expectedIdentity.mid != data.mid) {
-            TokenManager.saveMid(appContext, data.mid, expectedIdentity)
+            TokenManager.saveMid(AppRuntimeContext.require(), data.mid, expectedIdentity)
             return
         }
-        if (AccountSessionStore.upsertCurrentAccount(appContext, data, expectedIdentity) != null) {
+        if (AccountSessionStore.upsertCurrentAccount(AppRuntimeContext.require(), data, expectedIdentity) != null) {
             refreshSavedAccounts()
         }
     }
@@ -696,7 +696,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
             if (!isCurrentProfileLoad(generation) ||
                 !accountRequests.isCurrent(requestedIdentity)
             ) return@launch
-            val app = appContext
+            val app = AppRuntimeContext.require()
             // 在 TokenManager.sessionMutationMutex 内原子核验预期身份后再清理，
             // 避免挂起读取播放账号或并发切换至新账号 B 时误清 B 的凭据与活跃账号标记。
             val cleared = TokenManager.clear(
@@ -760,7 +760,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
 
     private suspend fun readProfileBackgroundUri(): String {
         return try {
-            SettingsManager.getProfileBgUri(appContext).first().orEmpty()
+            SettingsManager.getProfileBgUri(AppRuntimeContext.require()).first().orEmpty()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -894,7 +894,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
 
     fun updateAccountAvatar(uri: String) {
         performAccountEdit("头像已提交，资料刷新可能需要一些时间") { identity ->
-            ProfileAccountRepository.uploadAvatar(appContext, identity, uri)
+            ProfileAccountRepository.uploadAvatar(AppRuntimeContext.require(), identity, uri)
         }
     }
 
@@ -941,8 +941,8 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
     ) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val context = appContext
-                val wallpaper = importWallpaperMedia(context, uri, File(AppPaths.filesDir, "profile_wallpaper"))
+                val context = AppRuntimeContext.require()
+                val wallpaper = importWallpaperMedia(context, uri, File(AppPaths.filesDir(context, "profile_wallpaper")))
                 SettingsManager.setProfileBgTransform(context, false, mobileTransform)
                 SettingsManager.setProfileBgTransform(context, true, tabletTransform)
                 SettingsManager.setProfileBgUri(context, wallpaper.toURI().toString())
@@ -968,7 +968,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
 
     fun logout() {
         viewModelScope.launch {
-            val context = appContext
+            val context = AppRuntimeContext.require()
             val identity = TokenManager.accountIdentity.value
             profileLoadGeneration += 1L
             isProfileLoadInFlight = false
@@ -1000,13 +1000,13 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
             if (!cleared || TokenManager.accountIdentity.value != clearedIdentity) return@launch
             refreshSavedAccounts()
             _uiState.value = ProfileUiState.LoggedOut(topPhoto = customBgUri)
-            com.android.purebilibili.core.util.AnalyticsHelper.syncUserContext(
-                mid = null,
-                isVip = false,
-                privacyModeEnabled = SettingsManager.isPrivacyModeEnabledSync(context)
+            com.android.purebilibili.core.bridge.AnalyticsTelemetryHooks.syncUserContext(
+                null,
+                false,
+                SettingsManager.isPrivacyModeEnabledSync(context)
             )
             //  记录登出事件
-            com.android.purebilibili.core.util.AnalyticsHelper.logLogout()
+            com.android.purebilibili.core.bridge.AnalyticsTelemetryHooks.logLogout()
         }
     }
 
@@ -1021,7 +1021,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
                 return@launch
             }
 
-            val switched = AccountSessionStore.activateAccount(appContext, mid)
+            val switched = AccountSessionStore.activateAccount(AppRuntimeContext.require(), mid)
             if (!switched) {
                 onFailure("切换账号失败")
                 return@launch
@@ -1042,7 +1042,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
             return
         }
 
-        val removed = AccountSessionStore.removeAccount(appContext, mid)
+        val removed = AccountSessionStore.removeAccount(AppRuntimeContext.require(), mid)
         if (removed) {
             refreshSavedAccounts()
             onSuccess()
@@ -1145,17 +1145,17 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
      * 保存壁纸 (下载并设置为背景)
      */
     // [New] Alignment State
-    fun getProfileBgAlignment(isTablet: Boolean) = SettingsManager.getProfileBgAlignment(appContext, isTablet)
-    fun getProfileBgTransform(isTablet: Boolean) = SettingsManager.getProfileBgTransform(appContext, isTablet)
-    fun getProfileBgUri() = SettingsManager.getProfileBgUri(appContext)
+    fun getProfileBgAlignment(isTablet: Boolean) = SettingsManager.getProfileBgAlignment(AppRuntimeContext.require(), isTablet)
+    fun getProfileBgTransform(isTablet: Boolean) = SettingsManager.getProfileBgTransform(AppRuntimeContext.require(), isTablet)
+    fun getProfileBgUri() = SettingsManager.getProfileBgUri(AppRuntimeContext.require())
 
     fun clearCustomBackground() {
         viewModelScope.launch {
-            val context = appContext
+            val context = AppRuntimeContext.require()
             SettingsManager.setProfileBgUri(context, null)
             SettingsManager.resetProfileBgTransform(context)
             runCatching {
-                File(AppPaths.filesDir, "images/profile_bg.jpg").delete()
+                File(AppPaths.filesDir(context, "images"), "profile_bg.jpg").delete()
             }
             _uiState.update { state ->
                 when (state) {
@@ -1182,7 +1182,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
             _wallpaperSaveState.value = WallpaperSaveState.Loading
             try {
                 // 保存对齐设置
-                val context = appContext
+                val context = AppRuntimeContext.require()
                 SettingsManager.setProfileBgTransform(context, false, mobileTransform)
                 SettingsManager.setProfileBgTransform(context, true, tabletTransform)
                 
@@ -1198,7 +1198,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
                 val response = NetworkModule.okHttpClient.newCall(request).execute()
                 
                 if (response.isSuccessful) {
-                    val imagesDir = File(AppPaths.filesDir, "images")
+                    val imagesDir = File(AppPaths.filesDir(context, "images"))
                     if (!imagesDir.exists()) imagesDir.mkdirs()
                     val destFile = File(imagesDir, "profile_bg.jpg")
                     
@@ -1244,9 +1244,9 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         _splashSaveState.update { if (it is WallpaperSaveState.Error) WallpaperSaveState.Idle else it }
     }
 
-    fun getSplashAlignment(isTablet: Boolean) = SettingsManager.getSplashAlignment(appContext, isTablet)
+    fun getSplashAlignment(isTablet: Boolean) = SettingsManager.getSplashAlignment(AppRuntimeContext.require(), isTablet)
 
-    fun getSplashScale(isTablet: Boolean) = SettingsManager.getSplashScale(appContext, isTablet)
+    fun getSplashScale(isTablet: Boolean) = SettingsManager.getSplashScale(AppRuntimeContext.require(), isTablet)
 
     fun setAsSplashWallpaper(
         url: String,
@@ -1260,7 +1260,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch(Dispatchers.IO) {
             _splashSaveState.value = WallpaperSaveState.Loading
             try {
-                val context = appContext
+                val context = AppRuntimeContext.require()
                 var finalUrl = url
                 if (finalUrl.startsWith("//")) {
                     finalUrl = "https:$finalUrl"
@@ -1276,7 +1276,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
                     val bytes = response.body.bytes()
                     
                     // 1. Save to internal splash directory
-                    val splashDir = File(AppPaths.filesDir, "splash")
+                    val splashDir = File(AppPaths.filesDir(context, "splash"))
                     if (!splashDir.exists()) splashDir.mkdirs()
                     val destFile = File(splashDir, "splash_bg_${System.currentTimeMillis()}.jpg")
 
@@ -1330,8 +1330,8 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch(Dispatchers.IO) {
             _splashSaveState.value = WallpaperSaveState.Loading
             try {
-                val context = appContext
-                val wallpaper = importWallpaperImage(context, uri, File(AppPaths.filesDir, "splash"))
+                val context = AppRuntimeContext.require()
+                val wallpaper = importWallpaperImage(context, uri, File(AppPaths.filesDir(context, "splash")))
                 SettingsManager.setSplashWallpaperUri(context, wallpaper.toURI().toString())
                 SettingsManager.setSplashEnabled(context, true)
                 SettingsManager.setSplashRandomEnabled(context, false)
@@ -1370,21 +1370,19 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
             var pendingFile: File? = null
             var committed = false
             try {
-                val context = appContext
+                val context = AppRuntimeContext.require()
                 val finalUrl = normalizeSplashWallpaperUrl(url)
                 val request = okhttp3.Request.Builder().url(finalUrl).build()
                 val bytes = NetworkModule.okHttpClient.newCall(request).execute().use { response ->
                     check(response.isSuccessful) { "下载失败: ${response.code}" }
                     response.body.bytes()
                 }
-                val directory = File(AppPaths.filesDir, "home_wallpaper")
+                val directory = File(AppPaths.filesDir(context, "home_wallpaper"))
                 check(directory.isDirectory || directory.mkdirs()) { "无法创建壁纸目录" }
                 val file = File.createTempFile("home_bg_", ".jpg", directory)
                 pendingFile = file
                 file.outputStream().use { it.write(bytes) }
-                val options = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                android.graphics.BitmapFactory.decodeFile(file.absolutePath, options)
-                check(options.outWidth > 0 && options.outHeight > 0) { "壁纸图片无效" }
+                check(isValidProfileImageFile(file)) { "壁纸图片无效" }
                 if (saveToGallery) saveProfileWallpaperBytesToGallery(context, bytes, "bili_home_${System.currentTimeMillis()}.jpg")
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 withContext(kotlinx.coroutines.NonCancellable) {
@@ -1422,12 +1420,12 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
             var pendingFile: File? = null
             var committed = false
             try {
-                val context = appContext
+                val context = AppRuntimeContext.require()
                 val isBundled = uri == ALPINE_PAGE_WALLPAPER_URI
                 val savedUri = if (isBundled) {
                     uri
                 } else {
-                    val file = importWallpaperMedia(context, uri, File(AppPaths.filesDir, "home_wallpaper"))
+                    val file = importWallpaperMedia(context, uri, File(AppPaths.filesDir(context, "home_wallpaper")))
                     pendingFile = file
                     file.toURI().toString()
                 }
@@ -1470,14 +1468,15 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
             var wallpaper: File? = null
             var saved = false
             try {
-                val context = appContext
+                val context = AppRuntimeContext.require()
                 val source = if (isUserSelectedSplashWallpaperUri(url)) {
                     url
                 } else {
                     val request = okhttp3.Request.Builder()
                         .url(normalizeSplashWallpaperUrl(url))
                         .build()
-                    val temporaryFile = File.createTempFile("article_wallpaper_", ".img", AppPaths.cacheDir)
+                    val cacheDir = File(AppPaths.cacheDir(context, "article_wallpaper")).apply { mkdirs() }
+                    val temporaryFile = File.createTempFile("article_wallpaper_", ".img", cacheDir)
                     downloadedFile = temporaryFile
                     NetworkModule.okHttpClient.newCall(request).execute().use { response ->
                         check(response.isSuccessful) { "下载失败: ${response.code}" }
@@ -1487,7 +1486,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
                     }
                     temporaryFile.toURI().toString()
                 }
-                val imported = importWallpaperImage(context, source, File(AppPaths.filesDir, "subscription_article_wallpaper"))
+                val imported = importWallpaperImage(context, source, File(AppPaths.filesDir(context, "subscription_article_wallpaper")))
                 wallpaper = imported
                 SettingsManager.setSubscriptionArticleWallpaperUri(context, imported.toURI().toString())
                 saved = true
@@ -1517,7 +1516,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
 
 
     // [New] Easter Egg: Triple Jump Setting
-    val tripleJumpEnabled = SettingsManager.getTripleJumpEnabled(appContext).stateIn(
+    val tripleJumpEnabled = SettingsManager.getTripleJumpEnabled(AppRuntimeContext.require()).stateIn(
         scope = viewModelScope,
         started = kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000),
         initialValue = false
@@ -1525,7 +1524,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
 
     fun setTripleJumpEnabled(enabled: Boolean) {
         viewModelScope.launch {
-            SettingsManager.setTripleJumpEnabled(appContext, enabled)
+            SettingsManager.setTripleJumpEnabled(AppRuntimeContext.require(), enabled)
         }
     }
 }

@@ -30,7 +30,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 @androidx.compose.runtime.Immutable
-internal data class ListenVideoUiState(
+data class ListenVideoUiState(
     val generation: Long = 0L,
     val isLoggedIn: Boolean = true,
     val isLoading: Boolean = false,
@@ -49,7 +49,7 @@ internal data class ListenVideoUiState(
     val error: String? = null
 )
 
-internal class ListenVideoViewModel(
+class ListenVideoViewModel(
     private val dataSource: ListenVideoLibraryDataSource = BilibiliListenVideoLibraryDataSource(),
     private val currentMid: () -> Long = { TokenManager.midCache ?: 0L }
 ) : ViewModel() {

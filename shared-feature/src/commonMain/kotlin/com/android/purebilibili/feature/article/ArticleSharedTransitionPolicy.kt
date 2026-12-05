@@ -27,7 +27,7 @@ internal fun resolveArticleSharedTransitionKey(
     }
 }
 
-internal fun shouldUseArticleNoOpRouteTransition(
+fun shouldUseArticleNoOpRouteTransition(
     cardTransitionEnabled: Boolean,
     sharedTransitionReady: Boolean
 ): Boolean {

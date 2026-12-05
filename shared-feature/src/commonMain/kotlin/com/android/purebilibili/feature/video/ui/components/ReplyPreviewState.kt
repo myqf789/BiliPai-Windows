@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.android.purebilibili.core.platform.monotonicElapsedMs
 import com.android.purebilibili.core.platform.LocalPlatformContext
 import com.android.purebilibili.core.platform.appScopeContext
 import androidx.compose.ui.Modifier

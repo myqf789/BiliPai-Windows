@@ -24,7 +24,7 @@ import com.android.purebilibili.core.ui.components.AppTextButton
 import com.android.purebilibili.feature.audio.viewmodel.ListenVideoCollectionViewModel
 
 @Composable
-internal fun ListenVideoCollectionPlayer(
+fun ListenVideoCollectionPlayer(
     mediaId: Long,
     seasonId: Long,
     title: String,

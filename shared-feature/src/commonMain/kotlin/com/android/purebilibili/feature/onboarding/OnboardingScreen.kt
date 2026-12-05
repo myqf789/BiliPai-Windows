@@ -104,8 +104,8 @@ fun OnboardingScreen(
                     clauses.forEachIndexed { index, clause ->
                         AppPreference(
                             icon = clause.icon(),
-                            title = stringResource(clause.titleResource()),
-                            subtitle = stringResource(clause.bodyResource()),
+                            title = rememberFeatureString(clause.titleKey()),
+                            subtitle = rememberFeatureString(clause.bodyKey()),
                             onClick = null,
                             showChevron = false,
                         )
@@ -198,7 +198,6 @@ fun OnboardingScreen(
             onDismissRequest = dismissReplay,
             properties = androidx.compose.ui.window.DialogProperties(
                 usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false,
             ),
         ) {
             val enterSpec = AppMotionTokens.emphasizedSpec<Float>()

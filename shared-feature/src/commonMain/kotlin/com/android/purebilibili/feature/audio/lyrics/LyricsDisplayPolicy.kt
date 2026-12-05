@@ -1,7 +1,7 @@
 package com.android.purebilibili.feature.audio.lyrics
 
 /** A display-only projection shared by cover previews and both lyric renderers. */
-internal fun resolveLyricsDisplayDocument(
+fun resolveLyricsDisplayDocument(
     document: LyricDocument?,
     showTranslations: Boolean,
 ): LyricDocument? {
@@ -35,7 +35,7 @@ internal fun resolveLyricsDisplayDocument(
  * Last line whose start is at or before [positionMs].
  * Unlike [resolveActiveLyricIndex] this never fails on inter-line gaps.
  */
-internal fun resolveLastStartedLyricIndex(
+fun resolveLastStartedLyricIndex(
     lines: List<LyricLine>,
     positionMs: Long,
 ): Int {
@@ -56,7 +56,7 @@ internal fun resolveLastStartedLyricIndex(
  * Gap-safe active index with backward hysteresis so 10 Hz samples do not flicker
  * between neighboring rows. Forward seeks apply immediately.
  */
-internal fun resolveStableLyricIndex(
+fun resolveStableLyricIndex(
     lines: List<LyricLine>,
     positionMs: Long,
     previousIndex: Int,
@@ -79,7 +79,7 @@ internal fun resolveStableLyricIndex(
  * Clamp word/line end times so karaoke fill cannot run past the next row.
  * Prevents "still singing" from bleeding into the following lyric.
  */
-internal fun normalizeLyricWordTiming(
+fun normalizeLyricWordTiming(
     words: List<com.android.purebilibili.feature.audio.lyrics.halcyon.LyricWord>,
     lineEndMs: Long,
 ): List<com.android.purebilibili.feature.audio.lyrics.halcyon.LyricWord> {
@@ -96,7 +96,7 @@ internal fun normalizeLyricWordTiming(
 }
 
 /** Chinese / Latin text does not need a phonetic under-line (Halcyon `needsPhoneticAnnotation`). */
-internal fun needsPhoneticAnnotation(text: String): Boolean {
+fun needsPhoneticAnnotation(text: String): Boolean {
     return text.any { char ->
         val block = Character.UnicodeBlock.of(char)
         block == Character.UnicodeBlock.HIRAGANA ||
@@ -108,7 +108,7 @@ internal fun needsPhoneticAnnotation(text: String): Boolean {
 }
 
 /** Secondary rows wrapped in music notes or near-duplicates of the primary line. */
-internal fun isPseudoSecondaryLine(primaryText: String, secondaryText: String): Boolean {
+fun isPseudoSecondaryLine(primaryText: String, secondaryText: String): Boolean {
     val secondary = secondaryText.trim()
     if (secondary.isEmpty()) return true
     if (secondary.any { it == '♪' || it == '♫' }) {
@@ -141,7 +141,7 @@ internal fun isPseudoSecondaryLine(primaryText: String, secondaryText: String): 
  * Display filters for under-line secondary rows.
  * Returns the translation / romanization that should actually be drawn.
  */
-internal fun resolveDisplaySecondaryRows(
+fun resolveDisplaySecondaryRows(
     primaryText: String,
     translation: String?,
     romanization: String?,

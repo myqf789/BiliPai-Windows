@@ -18,8 +18,6 @@ private val RESPONSE_BLOCK_REGEX = Regex(
 private val RFC_1123_FORMATTER: DateTimeFormatter = DateTimeFormatter.RFC_1123_DATE_TIME
 private val FILE_TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", Locale.US)
 
-internal const val DEFAULT_WEBDAV_REMOTE_DIR = "/BiliPai/backups"
-internal const val DEFAULT_WEBDAV_MAX_REMOTE_BACKUPS = 7
 internal val WEBDAV_RETENTION_PRESETS = listOf(5, 7, 15, 30, 0)
 
 internal fun selectWebDavBackupsToPrune(
@@ -92,24 +90,6 @@ internal fun buildWebDavPropfindBody(): String {
           </d:prop>
         </d:propfind>
     """.trimIndent()
-}
-
-internal fun normalizeWebDavBaseUrl(raw: String): String {
-    val trimmed = raw.trim()
-    if (trimmed.isEmpty()) return ""
-    return trimmed.removeSuffix("/")
-}
-
-internal fun normalizeWebDavRemoteDir(raw: String): String {
-    val parts = raw
-        .trim()
-        .replace('\\', '/')
-        .split('/')
-        .map { it.trim() }
-        .filter { it.isNotEmpty() }
-
-    if (parts.isEmpty()) return DEFAULT_WEBDAV_REMOTE_DIR
-    return "/" + parts.joinToString("/")
 }
 
 internal fun buildWebDavBackupFileName(epochMs: Long): String {

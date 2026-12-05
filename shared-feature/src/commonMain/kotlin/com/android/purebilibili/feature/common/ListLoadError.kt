@@ -14,7 +14,7 @@ import com.android.purebilibili.core.ui.components.AppText
 import com.android.purebilibili.core.ui.components.AppTextButton
 
 @Composable
-internal fun ListLoadError(
+fun ListLoadError(
     message: String,
     modifier: Modifier = Modifier,
     onRetry: () -> Unit,

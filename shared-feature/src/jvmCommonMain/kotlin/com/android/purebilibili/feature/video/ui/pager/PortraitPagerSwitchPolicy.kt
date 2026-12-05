@@ -500,19 +500,3 @@ internal fun shouldRecoverPortraitPagerSurfaceOnResume(
 ): Boolean {
     return isCurrentPage && isPlayerReadyForThisVideo && hasPlayerView
 }
-
-internal fun toViewInfoForPortraitDetail(related: RelatedVideo): ViewInfo {
-    return ViewInfo(
-        bvid = related.bvid,
-        aid = related.aid,
-        title = related.title,
-        desc = "",
-        pic = related.pic,
-        owner = related.owner,
-        stat = related.stat,
-        pubdate = related.pubdate,
-        pages = listOf(
-            Page(duration = related.duration.toLong())
-        )
-    )
-}

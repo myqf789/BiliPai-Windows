@@ -327,7 +327,7 @@ object ActionRepository {
         videoRelationCache.invalidateWhere { true }
     }
 
-    internal suspend fun queryVideoRelation(bvid: String? = null, aid: Long = 0L): Result<VideoRelationData> =
+    suspend fun queryVideoRelation(bvid: String? = null, aid: Long = 0L): Result<VideoRelationData> =
         withContext(Dispatchers.IO) {
             try {
                 TokenManager.awaitRestore()

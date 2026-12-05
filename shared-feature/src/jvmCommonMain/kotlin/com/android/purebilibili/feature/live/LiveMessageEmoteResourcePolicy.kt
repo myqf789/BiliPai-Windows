@@ -5,7 +5,7 @@ import com.android.purebilibili.data.model.response.compileLiveMessageEmotePatte
 import com.android.purebilibili.data.repository.LiveEmoticonItem
 import com.android.purebilibili.data.repository.LiveEmoticonPackage
 
-internal fun LiveEmoticonItem.messageEmote(): LiveMessageEmote? = url.takeIf { it.isNotBlank() }?.let {
+fun LiveEmoticonItem.messageEmote(): LiveMessageEmote? = url.takeIf { it.isNotBlank() }?.let {
     LiveMessageEmote(
         url = it,
         width = width.coerceAtLeast(1),
@@ -16,7 +16,7 @@ internal fun LiveEmoticonItem.messageEmote(): LiveMessageEmote? = url.takeIf { i
 }
 
 /** 每次房间表情包更新时建立索引，聊天记录和画面弹幕共用。 */
-internal class LiveMessageEmoteResolver(
+class LiveMessageEmoteResolver(
     packages: List<LiveEmoticonPackage>,
 ) {
     private val roomResources = liveDraftEmoteResources(packages)

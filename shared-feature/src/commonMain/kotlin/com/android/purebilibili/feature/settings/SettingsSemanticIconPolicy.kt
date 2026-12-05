@@ -433,11 +433,11 @@ internal fun settingsIconName(phosphor: String, original: String): String =
     currentSettingsIconGlyphs().selectIconName(phosphor, original)
 
 @Composable
-internal fun rememberSettingsVector(phosphorName: String, originalName: String): ImageVector =
+fun rememberSettingsVector(phosphorName: String, originalName: String): ImageVector =
     rememberSettingsVector(settingsIconName(phosphorName, originalName))
 
 @Composable
-internal fun rememberSettingsVector(
+fun rememberSettingsVector(
     phosphorName: String,
     original: @Composable () -> ImageVector,
 ): ImageVector = if (currentSettingsIconGlyphs() == SettingsIconGlyphs.ORIGINAL) {
@@ -457,7 +457,7 @@ internal fun rememberOriginalThemeAwareSettingsIcon(
 
 /** 设置界面的 VectorDrawable 入口（跨平台按资源名解析）。 */
 @Composable
-internal fun rememberSettingsVector(
+fun rememberSettingsVector(
     drawableName: String,
 ): ImageVector = FeatureResourceBridge.rememberDrawableVector(drawableName) ?: Icons.Outlined.Settings
 

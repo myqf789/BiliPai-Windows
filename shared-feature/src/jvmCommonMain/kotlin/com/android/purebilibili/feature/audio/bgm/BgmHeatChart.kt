@@ -25,7 +25,7 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-internal fun BgmHeatChart(rawPoints: List<BgmSongHeat>, modifier: Modifier = Modifier) {
+fun BgmHeatChart(rawPoints: List<BgmSongHeat>, modifier: Modifier = Modifier) {
     val points = remember(rawPoints) { resolveBgmHeatPoints(rawPoints) }
     if (points.isEmpty()) return
     val colors = MaterialTheme.colorScheme

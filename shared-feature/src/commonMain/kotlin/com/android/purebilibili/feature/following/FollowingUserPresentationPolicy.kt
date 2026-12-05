@@ -1,14 +1,10 @@
 package com.android.purebilibili.feature.following
 
+import com.android.purebilibili.core.platform.formatEpochSeconds
 import com.android.purebilibili.core.ui.OfficialVerifyBadgeSpec
 import com.android.purebilibili.core.ui.OfficialVerifyBadgeTone
 import com.android.purebilibili.core.ui.resolveOfficialVerifyBadge
 import com.android.purebilibili.data.model.response.OfficialVerify
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-
-private val FollowingSinceFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
 typealias FollowingOfficialVerifyBadgeTone = OfficialVerifyBadgeTone
 typealias FollowingOfficialVerifyBadge = OfficialVerifyBadgeSpec
@@ -24,9 +20,7 @@ internal fun resolveFollowingOfficialVerifyBadge(
 
 internal fun formatFollowingSinceLabel(
     mtimeSeconds: Long,
-    zoneId: ZoneId = ZoneId.systemDefault()
 ): String {
     if (mtimeSeconds <= 0L) return ""
-    val date = Instant.ofEpochSecond(mtimeSeconds).atZone(zoneId).toLocalDate()
-    return "关注于 ${FollowingSinceFormatter.format(date)}"
+    return "关注于 ${formatEpochSeconds(mtimeSeconds, "yyyy-MM-dd")}"
 }

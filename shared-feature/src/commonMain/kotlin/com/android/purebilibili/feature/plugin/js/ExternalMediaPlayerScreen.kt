@@ -1,6 +1,7 @@
 package com.android.purebilibili.feature.plugin.js
 
 import androidx.compose.runtime.Composable
+import kotlin.concurrent.Volatile
 
 @Composable
 expect fun ExternalMediaPlayerScreen(

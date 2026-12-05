@@ -643,6 +643,10 @@ fun AppNavigation(
     }
     // 缓存缺失时等待 DataStore 首值；先用 false 建栈会让恢复备份后的本次启动进错首页。
     val launchToPortraitFeedOnStartupAtInit = resolvedPortraitStartupRoute ?: return
+    remember {
+        com.android.purebilibili.core.ui.wallpaper.ensureAndroidVideoWallpaperHookRegistered()
+        true
+    }
 
     // 直播、番剧等非视频独立窗口按显式入口处理，不恢复内存终止快照。
     val windowInitialKey = initialVideoRoute?.let(::legacyRouteToBiliPaiNavKey)

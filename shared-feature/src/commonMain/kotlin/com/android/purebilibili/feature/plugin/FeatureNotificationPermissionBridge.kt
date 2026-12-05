@@ -10,6 +10,14 @@ class FeatureNotificationPermissionState(
         get() = checkPermission()
 
     fun request() = requestPermission()
+
+    fun launchWithPermission(block: () -> Unit) {
+        if (isGranted) {
+            block()
+        } else {
+            requestPermission()
+        }
+    }
 }
 
 @Composable

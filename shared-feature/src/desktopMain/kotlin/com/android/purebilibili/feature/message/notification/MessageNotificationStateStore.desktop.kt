@@ -1,8 +1,9 @@
 package com.android.purebilibili.feature.message.notification
 
+import com.android.purebilibili.core.platform.KeyValueStoreFactory
 import com.android.purebilibili.core.platform.PlatformContext
+import com.android.purebilibili.core.platform.edit
 import com.android.purebilibili.core.platform.monotonicElapsedMs
-import com.android.purebilibili.core.store.AppPreferencesStoreFactory
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -11,7 +12,7 @@ actual object MessageNotificationStateStore {
     private const val STORE_NAME = "message_notification_state"
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-    private fun store(context: PlatformContext) = AppPreferencesStoreFactory.create(context, STORE_NAME)
+    private fun store(context: PlatformContext) = KeyValueStoreFactory.open(context, STORE_NAME)
 
     actual suspend fun checkedRecently(context: PlatformContext, mid: Long): Boolean {
         val kv = store(context)
@@ -22,9 +23,9 @@ actual object MessageNotificationStateStore {
             mid = mid,
             lastMid = savedMid,
             nowElapsedMs = monotonicElapsedMs(),
-            lastAtElapsedMs = savedAt,
-            bootCount = 0L,
-            lastBootCount = savedBoot,
+            lastElapsedMs = savedAt,
+            boot = 0L,
+            lastBoot = savedBoot,
         )
     }
 
@@ -58,6 +59,11 @@ actual object MessageNotificationStateStore {
     }
 
     actual suspend fun clearAll(context: PlatformContext) {
-        store(context).edit { clear() }
+        store(context).edit {
+            remove("last_check_mid")
+            remove("last_check_elapsed_ms")
+            remove("last_check_boot")
+            remove("states_json")
+        }
     }
 }

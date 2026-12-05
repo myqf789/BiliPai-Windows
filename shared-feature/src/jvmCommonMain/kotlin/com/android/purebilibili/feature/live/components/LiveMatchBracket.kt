@@ -22,7 +22,7 @@ import com.android.purebilibili.data.model.response.LiveMatchBracketNode
 import com.android.purebilibili.feature.live.liveMatchBracketLayout
 
 @Composable
-internal fun LiveMatchBracket(
+fun LiveMatchBracket(
     roots: List<LiveMatchBracketNode>,
     onOpenGrades: (Long) -> Unit,
     modifier: Modifier = Modifier,

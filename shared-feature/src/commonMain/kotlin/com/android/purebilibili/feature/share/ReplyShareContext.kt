@@ -1,8 +1,8 @@
 package com.android.purebilibili.feature.share
 
 import androidx.compose.runtime.compositionLocalOf
+import com.android.purebilibili.core.util.encodeUrlComponentCompat
 import com.android.purebilibili.data.model.response.DynamicItem
-import java.net.URLEncoder
 
 /** 评论所在内容的身份；列表与楼中楼沿用同一份来源数据。 */
 internal data class ReplyShareContext(
@@ -99,7 +99,7 @@ internal fun bgmReplyShareContext(
     val trimmed = musicId.trim()
     if (trimmed.isEmpty()) return null
     return ReplyShareContext(
-        url = "https://music.bilibili.com/h5/music-detail?music_id=${URLEncoder.encode(trimmed, "UTF-8").replace("+", "%20")}",
+        url = "https://music.bilibili.com/h5/music-detail?music_id=${encodeUrlComponentCompat(trimmed).replace("+", "%20")}",
         title = title,
         cover = cover,
     )

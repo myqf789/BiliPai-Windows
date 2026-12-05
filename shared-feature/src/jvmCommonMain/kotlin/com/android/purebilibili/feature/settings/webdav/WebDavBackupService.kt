@@ -56,7 +56,7 @@ class WebDavBackupService(private val context: PlatformContext) {
         scopes: Set<AppBackupScope> = AppBackupScope.entries.toSet(),
     ): Result<LocalBackupExportResult> = withContext(Dispatchers.IO) {
         runCatchingCancelable {
-            val now = System.currentTimeMillis()
+            val now = com.android.purebilibili.core.platform.currentEpochMillis()
             val fileName = buildWebDavBackupFileName(now)
             val bytes = archiveEngine.createArchive(scopes = scopes, nowEpochMs = now)
             writePlatformTargetBytes(context, target, bytes)
@@ -125,7 +125,7 @@ class WebDavBackupService(private val context: PlatformContext) {
             val authHeader = Credentials.basic(config.username, config.password)
             val directoryUrl = ensureRemoteDirectory(config, authHeader)
 
-            val now = System.currentTimeMillis()
+            val now = com.android.purebilibili.core.platform.currentEpochMillis()
             val fileName = buildWebDavBackupFileName(now)
             val uploadUrl = "$directoryUrl/$fileName"
             val archiveBytes = archiveEngine.createArchive(scopes = scopes, nowEpochMs = now)

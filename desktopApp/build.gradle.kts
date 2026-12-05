@@ -103,7 +103,7 @@ compose.desktop {
         mainClass = "com.android.purebilibili.desktop.MainKt"
         jvmArgs += listOf(
             "-Xms64m",
-            "-Xmx384m",
+            "-Xmx512m",
             "-XX:+UseG1GC",
             "-XX:MaxGCPauseMillis=50",
             "-XX:G1PeriodicGCInterval=30000",
@@ -133,6 +133,45 @@ compose.desktop {
             windows {
                 perUserInstall = true
                 dirChooser = true
+                menu = true
+                shortcut = true
+            }
+        }
+    }
+}
+
+// Bundle libmpv native DLLs and Anime4K GLSL shaders into the jpackage app-image
+// before packageMsi / packageExe / stagePortableBundle consume it.
+tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask>().configureEach {
+    if (targetFormat == org.jetbrains.compose.desktop.application.dsl.TargetFormat.AppImage) {
+        if (nativeWinX64Dir.isDirectory) {
+            inputs.dir(nativeWinX64Dir)
+        }
+        if (anime4KAssetsDir.isDirectory) {
+            inputs.dir(anime4KAssetsDir)
+        }
+        doLast {
+            val appImageDir = destinationDir.get().asFile.resolve(packageName.get())
+            if (nativeWinX64Dir.isDirectory) {
+                val targetNativeDir = appImageDir.resolve("native/win-x64")
+                targetNativeDir.mkdirs()
+                listOf("libmpv-2.dll", "vulkan-1.dll", "SHA256SUMS.txt").forEach { fileName ->
+                    val src = nativeWinX64Dir.resolve(fileName)
+                    if (src.isFile) {
+                        src.copyTo(targetNativeDir.resolve(fileName), overwrite = true)
+                    }
+                }
+            }
+            if (anime4KAssetsDir.isDirectory) {
+                val targetAnime4kDir = appImageDir.resolve("anime4k")
+                targetAnime4kDir.mkdirs()
+                anime4KAssetsDir.listFiles()
+                    ?.filter {
+                        it.isFile && (it.extension.equals("glsl", ignoreCase = true) || it.name == "LICENSE")
+                    }
+                    ?.forEach { src ->
+                        src.copyTo(targetAnime4kDir.resolve(src.name), overwrite = true)
+                    }
             }
         }
     }
@@ -147,12 +186,6 @@ val stagePortableBundle = tasks.register<Sync>("stagePortableBundle") {
     dependsOn("createDistributable")
 
     from(layout.buildDirectory.dir("compose/binaries/main/app/BiliPai"))
-    from(layout.projectDirectory.dir("native/win-x64")) {
-        include("libmpv-2.dll", "vulkan-1.dll", "SHA256SUMS.txt")
-    }
-    from(rootProject.layout.projectDirectory.dir("app/src/main/assets/anime4k")) {
-        into("anime4k")
-    }
     into(portableAppStageDir)
 
     doLast {

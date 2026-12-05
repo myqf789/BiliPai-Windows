@@ -4,6 +4,7 @@ import com.android.purebilibili.core.bridge.CoreFeatureRuntime
 import com.android.purebilibili.core.platform.AppPaths
 import com.android.purebilibili.core.platform.PlatformContext
 import com.android.purebilibili.core.platform.PlatformShareBridge
+import com.android.purebilibili.core.platform.currentEpochMillis
 import com.android.purebilibili.feature.common.createQrImageBitmap
 import com.android.purebilibili.feature.settings.share.SettingsShareDeviceDebugInfo
 import com.android.purebilibili.feature.settings.share.buildSettingsShareDeviceDebugInfo
@@ -144,7 +145,7 @@ internal actual suspend fun saveDonationQrToGallery(
     PlatformShareBridge.shareImageBytes(
         context = context,
         imageBytes = bytes,
-        fileName = "BiliPai_Support_${channel.name.lowercase()}_${System.currentTimeMillis()}.png",
+        fileName = "BiliPai_Support_${channel.name.lowercase()}_${currentEpochMillis()}.png",
         title = "BiliPai 支持二维码",
     )
 }

@@ -3,7 +3,7 @@ package com.android.purebilibili.core.plugin.json
 
 import com.android.purebilibili.plugin.sdk.DanmakuItem
 import com.android.purebilibili.plugin.sdk.DanmakuStyle
-import com.android.purebilibili.core.util.Logger
+import com.android.purebilibili.core.platform.PlatformLog
 import com.android.purebilibili.data.model.response.VideoItem
 import kotlinx.serialization.json.*
 
@@ -46,7 +46,7 @@ object RuleEngine {
             
             val condition = rule.toCondition() ?: continue
             if (evaluateCondition(condition) { field -> getVideoFieldValue(video, field) }) {
-                Logger.d(TAG) { "🚫 隐藏/折叠视频: ${video.title} (规则匹配)" }
+                PlatformLog.d(TAG, "🚫 隐藏/折叠视频: ${video.title} (规则匹配)")
                 return false
             }
         }

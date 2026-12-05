@@ -10,14 +10,14 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlin.coroutines.coroutineContext
 
-internal data class BatchDownloadCandidateLoadResult(
+data class BatchDownloadCandidateLoadResult(
     val candidates: List<BatchDownloadCandidate>,
     val detailsByBvid: Map<String, ViewInfo> = emptyMap(),
     val failedBvids: Set<String> = emptySet(),
 )
 
 /** 仅补取缺少分 P 的稿件详情，最多同时请求四个；调用者关闭弹窗时取消。 */
-internal suspend fun loadBatchDownloadCandidates(
+suspend fun loadBatchDownloadCandidates(
     info: ViewInfo,
     knownDetails: Map<String, ViewInfo> = emptyMap(),
     loadDetail: suspend (String) -> Result<ViewInfo>,

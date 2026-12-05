@@ -29,7 +29,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  *
  * - Registers [WindowsMediaOcrDelegate] with [FrameOcrEngine] using Windows 10 WinRT `Windows.Media.Ocr`.
  * - Provides [DesktopMediaContainerProbe] for [requireReadableDownloadTrack] without MediaExtractor.
- * - Provides [DesktopAnime4KShaderResolver] for locating `assets/anime4k/*.glsl` shaders.
+ * - Provides [DesktopAnime4KShaderResolver] for locating `assets/anime4k/` GLSL shaders.
  */
 object DesktopVideoMediaPlatform {
     private val registered = AtomicBoolean(false)
@@ -438,13 +438,15 @@ object DesktopMediaContainerProbe {
 }
 
 /**
- * Resolves `assets/anime4k/*.glsl` shader files for Desktop `libmpv` `glsl-shaders`.
+ * Resolves `assets/anime4k/` GLSL shader files for Desktop `libmpv` `glsl-shaders`.
  */
 object DesktopAnime4KShaderResolver {
     fun resolveShaderPaths(
         mode: Anime4KPresetMode,
         overrideDir: String? = null,
-        cacheDir: Path = AppPaths.cacheDir(AppRuntimeContext.getOrNull()).let { Paths.get(it) },
+        cacheDir: Path = AppRuntimeContext.getOrNull()?.let {
+            Paths.get(AppPaths.cacheDir(it, "shaders"))
+        } ?: Paths.get("data", "cache", "shaders"),
     ): List<String> {
         val fileNames = Anime4KShaderCatalog.resolveShaderFiles(mode)
         if (fileNames.isEmpty()) return emptyList()

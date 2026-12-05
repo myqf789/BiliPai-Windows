@@ -16,16 +16,97 @@ import com.android.purebilibili.core.player.withDynamicScheduling
 import com.android.purebilibili.core.player.withVideoDecoderPreference
 import com.android.purebilibili.core.player.VideoDecoderDiagnostics
 import com.android.purebilibili.core.store.DataSaverState
+import com.android.purebilibili.core.store.PlayerSettingsCache
 import com.android.purebilibili.core.store.SettingsManager
+import com.android.purebilibili.core.util.AnalyticsHelper
+import com.android.purebilibili.core.util.CrashReporter
 import com.android.purebilibili.core.util.Logger
+import com.android.purebilibili.core.util.QualitySwitchTelemetryResult
+import com.android.purebilibili.core.player.PlayerVolumeController
+import com.android.purebilibili.core.player.audio.AudioOutputRouteMonitor
+import com.android.purebilibili.app.PureApplicationRuntimeConfig
+import com.android.purebilibili.feature.plugin.CdnDashPrefetchRequest
+import com.android.purebilibili.feature.plugin.CdnDashSegmentPrefetcher
+import com.android.purebilibili.feature.plugin.CdnPlaybackDataSource
+import com.android.purebilibili.feature.video.danmaku.DanmakuSessionFactory
 import com.android.purebilibili.feature.video.playback.policy.resolvePlaybackWakeMode
+import com.android.purebilibili.feature.video.player.VideoAppPlayerBridge
+import com.android.purebilibili.feature.video.player.resolveActivePlaybackLaunchIntent
 import com.android.purebilibili.feature.video.player.resolveHandleAudioFocusByPolicy
+import com.android.purebilibili.feature.video.player.resolveNotificationIconRes
+import com.android.purebilibili.feature.widget.PlaybackWidgetProvider
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
+private val videoAppPlayerBridgeInitialized = AtomicBoolean(false)
+
+/** Registers `:app`-scoped player, analytics, cache, widget, and route hooks on [VideoAppPlayerBridge]. */
+internal fun ensureVideoAppPlayerBridgeInitialized() {
+    if (!videoAppPlayerBridgeInitialized.compareAndSet(false, true)) return
+    VideoAppPlayerBridge.apply {
+        buildCachedDataSourceFactoryHook = PlaybackMediaCache::buildCachedDataSourceFactory
+        buildCdnOptimizedDataSourceFactoryHook = PlaybackMediaCache::buildCdnOptimizedDataSourceFactory
+        buildCancelableOkHttpDataSourceFactoryHook = PlaybackMediaCache::buildCancelableOkHttpDataSourceFactory
+        prefetchRangeHook = PlaybackMediaCache::prefetchRange
+        logSeekHook = PlaybackMediaCache::logSeek
+        createRenderersFactoryHook = { ctx -> HiResCompatibleRenderersFactory(ctx) }
+        updateMonoAudioEnabledHook = HiResCompatibleRenderersFactory::updateMonoAudioEnabled
+        updateAudioSyncOffsetsHook = HiResCompatibleRenderersFactory::updateAudioSyncOffsets
+        snapshotAudioOutputRouteHook = AudioOutputRouteMonitor::snapshot
+        currentAudioOutputRouteForSessionHook = AudioOutputRouteMonitor::currentForSession
+        observeAudioOutputRouteForSessionHook = AudioOutputRouteMonitor::observeRouteForSession
+        observeActiveAudioOutputRouteHook = AudioOutputRouteMonitor::observeActiveRoute
+        publishPlaybackWidgetHook = PlaybackWidgetProvider::publish
+        requestPlaybackWidgetUpdateHook = PlaybackWidgetProvider::requestUpdate
+        reportVideoErrorHook = CrashReporter::reportVideoError
+        logVideoErrorHook = AnalyticsHelper::logVideoError
+        logVideoPlayHook = AnalyticsHelper::logVideoPlay
+        logVideoProgressHook = AnalyticsHelper::logVideoProgress
+        logVideoCompleteHook = AnalyticsHelper::logVideoComplete
+        analyticsCollectionEnabledFlow = AnalyticsHelper.collectionEnabled
+        isAnalyticsCollectionEnabledHook = AnalyticsHelper::isCollectionEnabled
+        analyticsCollectionGenerationHook = AnalyticsHelper::collectionGeneration
+        logQualitySwitchRequestHook = AnalyticsHelper::logQualitySwitchRequest
+        logQualitySwitchResultHook = { result ->
+            AnalyticsHelper.logQualitySwitchResult(
+                QualitySwitchTelemetryResult(
+                    fromQuality = result.fromQuality,
+                    requestedQuality = result.requestedQuality,
+                    actualQuality = result.actualQuality,
+                    source = result.source,
+                    outcome = result.outcome,
+                    reason = result.reason,
+                    durationMs = result.durationMs,
+                )
+            )
+        }
+        prefetchCdnDashSegmentHook = { ctx, candidates, indexRange, trackCacheKey, bufferedMs, frontierMs ->
+            CdnDashSegmentPrefetcher(ctx, CdnPlaybackDataSource.rangeClient).prefetch(
+                CdnDashPrefetchRequest(
+                    candidates = candidates,
+                    indexRange = indexRange,
+                    trackCacheKey = trackCacheKey,
+                    bufferedDurationMs = bufferedMs,
+                    frontierPositionMs = frontierMs,
+                )
+            )
+        }
+        cdnRangeClientHook = { CdnPlaybackDataSource.rangeClient }
+        isHwDecodeEnabledHook = PlayerSettingsCache::isHwDecodeEnabled
+        preferredVolumeSyncHook = PlayerVolumeController::preferredVolumeSync
+        applyPreferredVolumeHook = PlayerVolumeController::applyPreferredVolume
+        shouldRequestIdlePlaybackReleaseOnTrimLevelHook = PureApplicationRuntimeConfig::shouldRequestIdlePlaybackReleaseOnTrimLevel
+        trimDanmakuCachesHook = DanmakuSessionFactory::trimCachesForBackground
+        resolveNotificationIconResHook = { _, iconKey -> resolveNotificationIconRes(iconKey) }
+        resolveActivePlaybackLaunchIntentHook = { ctx, bvid -> resolveActivePlaybackLaunchIntent(ctx, bvid) }
+    }
+}
+
 /** 构造与页面接管分开；播放器操作及事件仍绑定主线程 Looper。 */
 internal fun createVideoDetailPlayer(context: Context): ExoPlayer {
+    ensureVideoAppPlayerBridgeInitialized()
     val headers = mapOf(
         "Referer" to "https://www.bilibili.com",
         "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36"

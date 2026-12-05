@@ -1,10 +1,8 @@
 package com.android.purebilibili.feature.download
 
 import com.android.purebilibili.core.util.PinyinUtils
-import java.text.Collator
-import java.util.Locale
 
-internal enum class DownloadListFilterMode(
+enum class DownloadListFilterMode(
     val label: String,
 ) {
     ALL("全部"),
@@ -14,7 +12,7 @@ internal enum class DownloadListFilterMode(
     AUDIO_ONLY("纯音频"),
 }
 
-internal enum class DownloadListSortOrder(
+enum class DownloadListSortOrder(
     val storageKey: String,
     val label: String,
 ) {
@@ -33,7 +31,7 @@ internal enum class DownloadListSortOrder(
     }
 }
 
-internal fun resolveDownloadTaskSortSizeBytes(task: DownloadTask): Long {
+fun resolveDownloadTaskSortSizeBytes(task: DownloadTask): Long {
     if (task.fileSize > 0L) return task.fileSize
     val assetBytes = task.assets.sumOf { asset ->
         maxOf(asset.totalBytes, asset.downloadedBytes, 0L)
@@ -41,7 +39,7 @@ internal fun resolveDownloadTaskSortSizeBytes(task: DownloadTask): Long {
     return maxOf(task.downloadedSize.coerceAtLeast(0L), assetBytes)
 }
 
-internal fun resolveDownloadStatusSortRank(status: DownloadStatus): Int = when (status) {
+fun resolveDownloadStatusSortRank(status: DownloadStatus): Int = when (status) {
     DownloadStatus.DOWNLOADING,
     DownloadStatus.MERGING -> 0
     DownloadStatus.QUEUED,
@@ -51,7 +49,7 @@ internal fun resolveDownloadStatusSortRank(status: DownloadStatus): Int = when (
     DownloadStatus.COMPLETED -> 4
 }
 
-internal fun matchesDownloadTaskQuery(
+fun matchesDownloadTaskQuery(
     task: DownloadTask,
     query: String,
 ): Boolean {
@@ -78,7 +76,7 @@ private fun matchesDownloadTaskToken(
     return false
 }
 
-internal fun filterAndSortDownloadTasks(
+fun filterAndSortDownloadTasks(
     tasks: Collection<DownloadTask>,
     query: String,
     sortOrder: DownloadListSortOrder,
@@ -113,9 +111,8 @@ private fun resolveDownloadTaskComparator(
             .thenBy { it.id }
 
         DownloadListSortOrder.TITLE_ASC -> {
-            val collator = Collator.getInstance(Locale.CHINA)
             Comparator<DownloadTask> { a, b ->
-                val titleCompare = collator.compare(a.title.trim(), b.title.trim())
+                val titleCompare = platformCompareDownloadTitles(a.title.trim(), b.title.trim())
                 if (titleCompare != 0) return@Comparator titleCompare
                 val episodeCompare = a.episodeSortIndex.compareTo(b.episodeSortIndex)
                 if (episodeCompare != 0) return@Comparator episodeCompare
@@ -132,60 +129,11 @@ private fun resolveDownloadTaskComparator(
     }
 }
 
-internal sealed interface DownloadListEntry {
-    val key: String
-    val tasks: List<DownloadTask>
-
-    data class Single(val task: DownloadTask) : DownloadListEntry {
-        override val key: String get() = task.id
-        override val tasks: List<DownloadTask> get() = listOf(task)
-    }
-
-    data class MultiPartGroup(
-        val bvid: String,
-        val groupTitle: String,
-        override val tasks: List<DownloadTask>,
-        val groupKey: String = bvid,
-        val isCollectionGroup: Boolean = false,
-        val groupTypeBadge: String = "分P",
-    ) : DownloadListEntry {
-        override val key: String get() = "group_$groupKey"
-        val primaryTask: DownloadTask get() = tasks.first()
-    }
-}
-
-internal fun resolveDownloadGroupBucketKey(task: DownloadTask): String? {
-    val explicit = task.groupKey?.trim()?.takeIf { it.isNotEmpty() }
-    val base = explicit ?: task.bvid.trim().takeIf { it.isNotEmpty() }?.let { "bvid:$it" } ?: return null
-    return if (task.isAudioOnly && !base.endsWith(":audio") && !base.startsWith("bangumi-audio:")) {
-        "$base:audio"
-    } else {
-        base
-    }
-}
-
-internal fun resolveMultiPartGroupTitle(tasks: List<DownloadTask>): String {
-    val explicit = tasks.firstNotNullOfOrNull { it.groupTitle?.trim()?.takeIf(String::isNotEmpty) }
-    if (explicit != null) return explicit
-    val first = tasks.firstOrNull() ?: return ""
-    val rawTitle = first.title.trim()
-    val label = first.episodeLabel?.trim().orEmpty()
-    if (label.isNotEmpty()) {
-        for (separator in listOf(" - ", " · ")) {
-            val suffix = "$separator$label"
-            if (rawTitle.endsWith(suffix) && rawTitle.length > suffix.length) {
-                return rawTitle.removeSuffix(suffix).trim()
-            }
-        }
-    }
-    return rawTitle
-}
-
 /**
  * 将同一合集、课程或同一 BV 号下的多个分P任务合并为单个分组条目；单集单P视频保持独立卡片。
  * 分组在列表中的位置保持其首个任务在当前排序下的位置，组内按集数/分P序号升序排列。
  */
-internal fun buildDownloadListEntries(
+fun buildDownloadListEntries(
     tasks: List<DownloadTask>,
     groupMultiPart: Boolean,
 ): List<DownloadListEntry> {
@@ -247,7 +195,7 @@ internal fun buildDownloadListEntries(
     return entries
 }
 
-internal fun filterDownloadListEntries(
+fun filterDownloadListEntries(
     entries: List<DownloadListEntry>,
     filterMode: DownloadListFilterMode,
     allTasks: Collection<DownloadTask> = entries.flatMap { it.tasks },
@@ -276,7 +224,7 @@ internal fun filterDownloadListEntries(
     }
 }
 
-internal fun resolveDownloadSelectionAllToggle(
+fun resolveDownloadSelectionAllToggle(
     visibleCompletedIds: Set<String>,
     currentSelected: Set<String>,
 ): Set<String> {
@@ -289,7 +237,7 @@ internal fun resolveDownloadSelectionAllToggle(
     }
 }
 
-internal fun resolveMostRecentOfflineResumeTask(
+fun resolveMostRecentOfflineResumeTask(
     tasks: Collection<DownloadTask>,
     minResumePositionMs: Long = 5_000L,
     isPlayable: (DownloadTask) -> Boolean,

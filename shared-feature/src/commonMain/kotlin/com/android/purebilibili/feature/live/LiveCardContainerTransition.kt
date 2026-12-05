@@ -23,7 +23,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import com.android.purebilibili.core.ui.LocalVideoDetailNavigationTransitionScope
 import com.android.purebilibili.core.ui.transition.videoCardSourceAnchor
-import com.android.purebilibili.core.ui.transition.LocalVideoCardSourceTrackingEnabled
 import com.android.purebilibili.feature.settings.SettingsContainerAnchor
 import com.android.purebilibili.feature.settings.SettingsContainerCompanion
 import com.android.purebilibili.feature.settings.SettingsContainerSources
@@ -31,11 +30,14 @@ import com.android.purebilibili.navigation3.BiliPaiNavKey
 import kotlinx.coroutines.flow.first
 
 // 复用导航容器的坐标、快照及失效校验；目录独立于设置动效开关。
-internal val LocalLiveCardContainerSources = staticCompositionLocalOf<SettingsContainerSources?> { null }
-internal val LocalLiveCardContainerOwner = staticCompositionLocalOf<BiliPaiNavKey?> { null }
-internal val LocalLiveCardContainerActive = staticCompositionLocalOf { false }
+val LocalLiveCardContainerSources = staticCompositionLocalOf<SettingsContainerSources?> { null }
+val LocalLiveCardContainerOwner = staticCompositionLocalOf<BiliPaiNavKey?> { null }
+val LocalLiveCardContainerActive = staticCompositionLocalOf { false }
 
-internal data class LiveCardContainerTransition(
+@Composable
+internal expect fun isLiveVideoCardSourceTrackingEnabled(): Boolean
+
+data class LiveCardContainerTransition(
     val modifier: Modifier,
     val onClick: () -> Unit,
     val enabled: Boolean = false,
@@ -88,7 +90,7 @@ private fun LiveAvatarCompanionCapture.sourceModifier(hidden: () -> Boolean): Mo
 
 /** 每个实际入口持有自己的快照；同一房间的头像与卡片不会共用落点。 */
 @Composable
-internal fun rememberLiveCardContainerTransition(
+fun rememberLiveCardContainerTransition(
     roomId: Long,
     title: String,
     hostName: String,
@@ -104,7 +106,7 @@ internal fun rememberLiveCardContainerTransition(
     val sources = LocalLiveCardContainerSources.current
     val owner = LocalLiveCardContainerOwner.current
     if (!enabled || sources == null || owner == null || (roomId <= 0 && containerTarget == null)) {
-        if (!LocalVideoCardSourceTrackingEnabled.current) return LiveCardContainerTransition(Modifier, onClick)
+        if (!isLiveVideoCardSourceTrackingEnabled()) return LiveCardContainerTransition(Modifier, onClick)
         val disabledTarget = containerTarget
             ?: BiliPaiNavKey.Live(roomId = roomId.toString(), title = title, uname = hostName)
         val disabledSystemSource = com.android.purebilibili.navigation3.rememberSystemWindowCardSource(disabledTarget)

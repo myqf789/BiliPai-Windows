@@ -202,10 +202,19 @@ internal actual suspend fun savePersonalRecapCardToGallery(
     val timePart = DESKTOP_RECAP_FILE_TIME_FORMAT.format(
         Instant.ofEpochMilli(timestampMs).atZone(ZoneId.systemDefault()),
     )
-    return PlatformFilePicker.saveFile(
-        context,
-        SaveFileRequest("BiliPai_Recap_$timePart.png", "image/png", png),
-    ) != null
+    val targetPath = PlatformFilePicker.pickSaveTarget(
+        SaveFileRequest(
+            suggestedName = "BiliPai_Recap_$timePart.png",
+            mimeType = "image/png",
+            allowedExtensions = listOf("png"),
+        ),
+    ) ?: return false
+    return withContext(Dispatchers.IO) {
+        runCatching {
+            java.io.File(targetPath).apply { parentFile?.mkdirs() }.writeBytes(png)
+            true
+        }.getOrDefault(false)
+    }
 }
 
 internal actual suspend fun sharePersonalRecapCard(

@@ -4,7 +4,7 @@ import com.android.purebilibili.navigation3.BiliPaiNavKey
 
 fun resolveSettingsSearchNavigation(result: SettingsSearchResult): BiliPaiNavKey? {
     if (result.settingId == PROCESS_MEMORY_SETTING_ID) return BiliPaiNavKey.ProcessMemory
-    if (result.settingId == com.android.purebilibili.core.performance.PERFORMANCE_HISTORY_SETTING_ID) {
+    if (result.settingId == SETTINGS_PERFORMANCE_HISTORY_SETTING_ID) {
         return BiliPaiNavKey.PerformanceHistory
     }
     // 场景内具体条目已指定分类时，不再被通用入口映射到其他子页。

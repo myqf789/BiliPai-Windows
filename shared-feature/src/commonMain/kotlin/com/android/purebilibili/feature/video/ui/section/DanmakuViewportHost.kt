@@ -30,7 +30,7 @@ fun DanmakuViewportHost(
     content: @Composable BoxScope.(DanmakuViewport) -> Unit
 ) {
     val density = LocalDensity.current
-    val systemDensity = LocalPlatformContext.current.resources.displayMetrics.density
+    val systemDensity = density.density
     BoxWithConstraints(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
         val viewport = remember(constraints.maxWidth, constraints.maxHeight, systemDensity, fillDisplayArea) {
             resolveDanmakuViewport(

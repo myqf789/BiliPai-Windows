@@ -23,10 +23,10 @@ internal val SettingsIconGlyphs.labelKey: String
 
 // 导航宿主在真实配置加载后提供原始保存值，设置页首帧与当前外壳一致。
 // 使用可跟踪的 local，只让读取对应配置的内容响应变化，不使整个导航子树失效。
-internal val LocalSettingsHomeConfiguration = compositionLocalOf<HomeSettings?> { null }
-internal val LocalSettingsNavigationConfiguration = compositionLocalOf<AppNavigationSettings?> { null }
-internal val LocalSettingsThemeConfiguration = compositionLocalOf<AppThemeSettings?> { null }
-internal val LocalSettingsPlayerConfiguration = compositionLocalOf<PlayerInteractionSettings?> { null }
+val LocalSettingsHomeConfiguration = compositionLocalOf<HomeSettings?> { null }
+val LocalSettingsNavigationConfiguration = compositionLocalOf<AppNavigationSettings?> { null }
+val LocalSettingsThemeConfiguration = compositionLocalOf<AppThemeSettings?> { null }
+val LocalSettingsPlayerConfiguration = compositionLocalOf<PlayerInteractionSettings?> { null }
 
 @Composable
 internal fun rememberSettingsThemeConfiguration(): AppThemeSettings {
@@ -58,7 +58,7 @@ internal fun rememberSettingsPlayerConfiguration(): PlayerInteractionSettings {
 }
 
 @Composable
-internal fun rememberSettingsHomeConfiguration(): HomeSettings {
+fun rememberSettingsHomeConfiguration(): HomeSettings {
     val provided = LocalSettingsHomeConfiguration.current
     if (provided != null) return provided
     // 独立页面及预览没有导航宿主，保留原有存储读取路径。

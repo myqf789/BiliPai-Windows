@@ -406,7 +406,7 @@ object DanmakuRepository {
             api.getDanmakuSpecialDm(resolvedUrl).use { body ->
                 val declaredLength = body.contentLength()
                 if (declaredLength > MAX_WEB_MASK_BYTES) {
-                    android.util.Log.w("DanmakuRepo", "Webmask too large: $declaredLength bytes")
+                    PlatformLog.w("DanmakuRepo", "Webmask too large: $declaredLength bytes")
                     return@use null
                 }
                 val initialCapacity = declaredLength.takeIf { it in 1..MAX_WEB_MASK_BYTES }?.toInt() ?: (64 * 1024)
@@ -417,7 +417,7 @@ object DanmakuRepository {
                         val read = input.read(buffer)
                         if (read < 0) break
                         if (output.size() + read > MAX_WEB_MASK_BYTES) {
-                            android.util.Log.w("DanmakuRepo", "Webmask exceeded size limit ($MAX_WEB_MASK_BYTES bytes)")
+                            PlatformLog.w("DanmakuRepo", "Webmask exceeded size limit ($MAX_WEB_MASK_BYTES bytes)")
                             return@use null
                         }
                         output.write(buffer, 0, read)
@@ -742,7 +742,10 @@ object DanmakuRepository {
         try {
             com.android.purebilibili.core.util.Logger.d("DanmakuRepo", "📡 Getting live danmaku info for room=$roomId...")
             VideoRepository.ensureBuvid3()
-            val realRoomId = LiveRepository.resolveRealRoomId(roomId)
+            val realRoomId = if (roomId > 0L) {
+                runCatching { api.getLiveRoomInit(roomId) }.getOrNull()
+                    ?.takeIf { it.code == 0 }?.data?.roomId?.takeIf { it > 0L } ?: roomId
+            } else roomId
             val initialWbiKeys = com.android.purebilibili.core.network.WbiKeyManager.getWbiKeys().getOrNull()
                 ?: com.android.purebilibili.core.network.WbiKeyManager.refreshKeys().getOrNull()
                 ?: return@withContext Result.failure(Exception("获取 WBI 密钥失败，无法连接直播弹幕"))
@@ -771,19 +774,19 @@ object DanmakuRepository {
             val token = info.token.ifEmpty {
                 return@withContext Result.failure(Exception("直播弹幕 token 为空"))
             }
-            val host = info.host_list.firstOrNull()
-                ?: return@withContext Result.failure(Exception("直播弹幕服务器列表为空"))
-            com.android.purebilibili.core.util.Logger.d("DanmakuRepo", "📡 Connecting to live danmaku: ${host.host}:${host.wss_port}")
+            val hosts = info.host_list.ifEmpty {
+                return@withContext Result.failure(Exception("直播弹幕服务器列表为空"))
+            }
+            val firstHost = hosts.first()
+            com.android.purebilibili.core.util.Logger.d("DanmakuRepo", "📡 Connecting to live danmaku: ${firstHost.host}:${firstHost.wss_port}")
             val uid = com.android.purebilibili.core.store.TokenManager.midCache ?: 0L
-            val client = com.android.purebilibili.core.network.socket.LiveDanmakuClient(
-                scope = scope,
+            val client = com.android.purebilibili.core.network.socket.LiveDanmakuClient(scope = scope)
+            client.connect(
+                urls = hosts.map { "wss://${it.host}:${it.wss_port}/sub" },
+                token = token,
                 roomId = realRoomId,
                 uid = uid,
-                token = token,
-                host = host.host,
-                port = host.wss_port,
             )
-            client.connect()
             Result.success(client)
         } catch (e: CancellationException) {
             throw e

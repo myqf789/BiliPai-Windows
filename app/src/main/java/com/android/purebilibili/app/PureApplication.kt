@@ -339,8 +339,112 @@ class PureApplication : Application(), SingletonImageLoader.Factory, ComponentCa
         com.android.purebilibili.core.bridge.AnalyticsShareHooks.logShare = { bvid, channel ->
             AnalyticsHelper.logShare(bvid, channel)
         }
+        com.android.purebilibili.core.bridge.AnalyticsTelemetryHooks.apply {
+            setEnabled = { enabled -> AnalyticsHelper.setEnabled(enabled) }
+            syncUserContext = { mid, isVip, privacyModeEnabled ->
+                AnalyticsHelper.syncUserContext(mid, isVip, privacyModeEnabled)
+            }
+            logScreenView = { screenName, screenClass ->
+                AnalyticsHelper.logScreenView(screenName, screenClass)
+            }
+            logSearch = { query -> AnalyticsHelper.logSearch(query) }
+            logSearchResultClick = { position, resultSection ->
+                AnalyticsHelper.logSearchResultClick(position, resultSection)
+            }
+            logLike = { videoId, isLiked -> AnalyticsHelper.logLike(videoId, isLiked) }
+            logDislike = { videoId, isDisliked -> AnalyticsHelper.logDislike(videoId, isDisliked) }
+            logFavorite = { videoId, isFavorited -> AnalyticsHelper.logFavorite(videoId, isFavorited) }
+            logFollow = { userId, isFollowed -> AnalyticsHelper.logFollow(userId, isFollowed) }
+            logCoin = { videoId, coinCount -> AnalyticsHelper.logCoin(videoId, coinCount) }
+            logLogin = { method -> AnalyticsHelper.logLogin(method) }
+            logLogout = { AnalyticsHelper.logLogout() }
+            logSponsorBlockSkip = { videoId, segmentType ->
+                AnalyticsHelper.logSponsorBlockSkip(videoId, segmentType)
+            }
+        }
         com.android.purebilibili.core.bridge.PrivacyModeTileHooks.onPrivacyModeChanged = { ctx ->
             com.android.purebilibili.feature.tile.IncognitoModeTileService.requestListeningState(ctx)
+        }
+        com.android.purebilibili.core.bridge.PlaybackMediaCacheHooks.apply {
+            estimateBytes = { ctx -> com.android.purebilibili.core.player.PlaybackMediaCache.estimateBytes(ctx) }
+            clear = { ctx -> com.android.purebilibili.core.player.PlaybackMediaCache.clear(ctx) }
+        }
+        com.android.purebilibili.core.bridge.CoreChromeRenderHooks.apply {
+            shouldUseProgressiveTopBlur = { enabled, hasBackdrop ->
+                com.android.purebilibili.feature.home.components.shouldUseBiliPaiProgressiveTopBlur(
+                    enabled = enabled,
+                    hasBackdrop = hasBackdrop,
+                )
+            }
+            renderImmersiveTopBar = { req ->
+                com.android.purebilibili.feature.home.components.BiliPaiImmersiveTopBar(
+                    backdrop = req.backdrop,
+                    enabled = req.enabled,
+                    headerBlurActive = req.headerBlurActive,
+                    liquidGlassActive = req.liquidGlassActive,
+                    modifier = req.modifier,
+                    surfaceColor = req.surfaceColor,
+                    fadeEnabled = req.fadeEnabled,
+                    extendBelowBounds = req.extendBelowBounds,
+                    opaqueBackgroundFallback = req.opaqueBackgroundFallback,
+                    progressiveCompositeEnabled = req.progressiveCompositeEnabled,
+                    iconSurfaceColor = req.iconSurfaceColor,
+                    content = req.content,
+                )
+            }
+            resolveFloatingDockVerticalOverflowDp = { shellHeightDp, requestedIndicatorHeightDp, indicatorWidthDp ->
+                com.android.purebilibili.feature.home.components.resolveFloatingDockCaptureInsets(
+                    shellHeightDp = shellHeightDp,
+                    requestedIndicatorHeightDp = requestedIndicatorHeightDp,
+                    indicatorWidthDp = indicatorWidthDp,
+                    geometryMode = com.android.purebilibili.feature.home.components.FloatingBottomBarGeometryMode.Segmented,
+                ).verticalDp
+            }
+            resolveHomeTopDockMinimumSlotWidth = { shellHeight, contentMinWidth, liquidGlassEnabled ->
+                com.android.purebilibili.feature.home.components.resolveHomeTopDockMinimumSlotWidth(
+                    shellHeight = shellHeight,
+                    contentMinWidth = contentMinWidth,
+                    liquidGlassEnabled = liquidGlassEnabled,
+                )
+            }
+            renderLiquidSegmentedControl = { req ->
+                com.android.purebilibili.feature.home.components.BottomBarLiquidSegmentedControl(
+                    items = req.items,
+                    selectedIndex = req.selectedIndex,
+                    onSelected = req.onSelected,
+                    modifier = req.modifier,
+                    scrollState = req.scrollState,
+                    enabled = req.enabled,
+                    itemWidth = req.itemWidth,
+                    height = req.height,
+                    indicatorHeight = req.indicatorHeight,
+                    labelFontSize = req.labelFontSize,
+                    allowNativeLabelOverflow = req.allowNativeLabelOverflow,
+                    liquidGlassEffectsEnabled = req.liquidGlassEffectsEnabled,
+                    dragSelectionEnabled = req.dragSelectionEnabled,
+                    preferInlineContentStyle = req.preferInlineContentStyle,
+                    forceEqualWidth = req.forceEqualWidth,
+                    compactMiuixWhenTwoOptions = req.compactMiuixWhenTwoOptions,
+                    nativeIndicatorPresentation = req.nativeIndicatorPresentation,
+                    miuixBackdrop = req.miuixBackdrop,
+                    tapPressRefractionEnabled = req.tapPressRefractionEnabled,
+                    containerColorOverride = req.containerColorOverride,
+                    indicatorPositionProvider = req.indicatorPositionProvider,
+                    onIndicatorPositionChanged = req.onIndicatorPositionChanged,
+                    onIndicatorDragStateChanged = req.onIndicatorDragStateChanged,
+                    isScrollInProgressProvider = req.isScrollInProgressProvider,
+                    externalPagerMotionEffectsEnabled = req.externalPagerMotionEffectsEnabled,
+                    isPagerDraggingProvider = req.isPagerDraggingProvider,
+                    pagerTargetPositionProvider = req.pagerTargetPositionProvider,
+                    centerGlassContent = req.centerGlassContent,
+                    liquidGlassAdaptIndicatorToLabel = req.liquidGlassAdaptIndicatorToLabel,
+                    liquidGlassAlignShellStart = req.liquidGlassAlignShellStart,
+                    liquidGlassLabelHorizontalPadding = req.liquidGlassLabelHorizontalPadding,
+                    liquidGlassMeasurementLabels = req.liquidGlassMeasurementLabels,
+                    liquidGlassAnimateLabelWidthChanges = req.liquidGlassAnimateLabelWidthChanges,
+                    centerNativeContent = req.centerNativeContent,
+                )
+            }
         }
         com.android.purebilibili.core.bridge.DiagnosticExportHooks.apply {
             onStartupStage = { stage ->

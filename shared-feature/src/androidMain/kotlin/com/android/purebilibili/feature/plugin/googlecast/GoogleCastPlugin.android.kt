@@ -62,14 +62,14 @@ fun resolveGoogleCastDiscoveryRequirement(sdkInt: Int): CastDiscoveryRequirement
 actual class GoogleCastPlugin actual constructor() : BuiltinPlugin, CastPluginApi {
 
     actual val isSupported: Boolean = true
-    override val id: String = BuiltinPluginIds.GOOGLE_CAST
-    override val name: String = "Google Cast"
-    override val description: String = "将视频投屏到 Chromecast / Google Cast 设备"
-    override val version: String = "0.1.1"
-    override val author: String = "Leko (lekoOwO)"
-    override val discoveryRequirement: CastDiscoveryRequirement
+    actual override val id: String = BuiltinPluginIds.GOOGLE_CAST
+    actual override val name: String = "Google Cast"
+    actual override val description: String = "将视频投屏到 Chromecast / Google Cast 设备"
+    actual override val version: String = "0.1.1"
+    actual override val author: String = "Leko (lekoOwO)"
+    actual override val discoveryRequirement: CastDiscoveryRequirement
         get() = resolveGoogleCastDiscoveryRequirement(platformSdkInt())
-    override val icon: ImageVector = Icons.Rounded.Cast
+    actual override val icon: ImageVector = Icons.Rounded.Cast
     override val capabilityManifest: PluginCapabilityManifest = PluginCapabilityManifest(
         pluginId = id,
         displayName = name,
@@ -99,13 +99,13 @@ actual class GoogleCastPlugin actual constructor() : BuiltinPlugin, CastPluginAp
         }.getOrNull()
     }
 
-    override val routes: StateFlow<List<CastPluginRoute>>
+    actual override val routes: StateFlow<List<CastPluginRoute>>
         get() = resolveDelegate()?.routes ?: fallbackRoutes
 
-    override val playbackState: StateFlow<CastPluginPlaybackState>
+    actual override val playbackState: StateFlow<CastPluginPlaybackState>
         get() = resolveDelegate()?.playbackState ?: fallbackPlayback
 
-    override val isDiscovering: StateFlow<Boolean>
+    actual override val isDiscovering: StateFlow<Boolean>
         get() = resolveDelegate()?.isDiscovering ?: fallbackDiscovering
 
     actual override fun startRouteDiscovery(context: PlatformContext) {

@@ -49,10 +49,9 @@ internal fun validateEditableJsonRules(plugin: JsonRulePlugin) {
                     } else checkValue(value.isString, valuePath, "${condition.field} 需要字符串值")
                 }
                 if (condition.op == "regex") {
-                    try {
-                        Regex(condition.value.jsonPrimitive.content)
-                    } catch (error: java.util.regex.PatternSyntaxException) {
-                        throw JsonRuleSourceException("正则表达式错误：${error.description}", "$path.value")
+                    val errorDesc = com.android.purebilibili.core.platform.validateRegexPattern(condition.value.jsonPrimitive.content)
+                    if (errorDesc != null) {
+                        throw JsonRuleSourceException("正则表达式错误：$errorDesc", "$path.value")
                     }
                 }
             }

@@ -78,11 +78,13 @@ internal fun selectRepresentativeSwatchColor(buckets: List<ColorSwatchesBucket>)
     return Color(best.rgb)
 }
 
+internal expect fun PlatformContext.toCoilPlatformContext(): coil3.PlatformContext
+
 internal suspend fun executeCoilSoftwareSampleRequest(
     context: PlatformContext,
     request: ImageRequest,
 ): RasterPixelBuffer? {
-    val loader = SingletonImageLoader.get(context)
+    val loader = SingletonImageLoader.get(context.toCoilPlatformContext())
     val result = loader.execute(request) as? SuccessResult ?: return null
     return coilImageToArgbBuffer(result.image)
 }

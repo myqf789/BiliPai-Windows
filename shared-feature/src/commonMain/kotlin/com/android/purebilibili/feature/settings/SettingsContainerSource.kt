@@ -16,7 +16,7 @@ import com.android.purebilibili.core.ui.transition.videoCardSourceBoundsInRoot
 import com.android.purebilibili.navigation3.BiliPaiNavKey
 
 /** 坐标只由布局回调更新，不让测量结果反向触发页面组合。 */
-internal class SettingsContainerAnchor(val allowPartial: Boolean = false) {
+class SettingsContainerAnchor(val allowPartial: Boolean = false) {
     var coordinates: LayoutCoordinates? = null
     var recorded = false
     var boundsInRoot: Rect? = null
@@ -39,9 +39,9 @@ internal class SettingsContainerAnchor(val allowPartial: Boolean = false) {
 }
 
 /** 圆形等主容器之外、仍需随来源一起移动的局部内容。 */
-internal data class SettingsContainerCompanion(val layer: GraphicsLayer, val bounds: Rect)
+data class SettingsContainerCompanion(val layer: GraphicsLayer, val bounds: Rect)
 
-internal class SettingsContainerSource(
+class SettingsContainerSource(
     val anchor: SettingsContainerAnchor,
     var layer: GraphicsLayer,
     val owner: BiliPaiNavKey,
@@ -71,7 +71,7 @@ internal class SettingsContainerSource(
 }
 
 /** 图层景深可能更新全局坐标，也可能只更新绘制；两种合法坐标都不能误判为列表滚动。 */
-internal fun matchesSettingsContainerSourceBounds(
+fun matchesSettingsContainerSourceBounds(
     liveBounds: Rect,
     capturedBounds: Rect,
     hostSize: IntSize,
@@ -91,7 +91,7 @@ internal fun matchesSettingsContainerSourceBounds(
     ))
 }
 
-internal class SettingsContainerSources {
+class SettingsContainerSources {
     val sources = mutableStateMapOf<BiliPaiNavKey, SettingsContainerSource>()
     var hostOrigin = Offset.Zero
     var hostSize = IntSize.Zero

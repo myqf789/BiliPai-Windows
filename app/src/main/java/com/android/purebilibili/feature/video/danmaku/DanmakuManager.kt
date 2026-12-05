@@ -98,7 +98,7 @@ internal fun shouldApplyDanmakuLoadResult(
 class DanmakuManager private constructor(
     private val context: Context,
     initialScope: CoroutineScope
-) {
+) : DanmakuSliderPreviewTarget {
     companion object {
         private const val TAG = "DanmakuManager"
         private const val WEB_MASK_LOOK_BEHIND_MS = 10_000L
@@ -305,7 +305,7 @@ class DanmakuManager private constructor(
     private var liveOpacityState by mutableFloatStateOf(config.opacity)
     val liveOpacity: Float get() = liveOpacityState
 
-    var opacity: Float
+    override var opacity: Float
         get() = config.opacity
         set(value) {
             config.opacity = value
@@ -321,56 +321,56 @@ class DanmakuManager private constructor(
             applyConfigToController("textSizeBaseline")
         }
 
-    var fontScale: Float
+    override var fontScale: Float
         get() = config.fontScale
         set(value) {
             config.fontScale = value
             applyConfigToController("fontScale")
         }
 
-    var fontWeight: Int
+    override var fontWeight: Int
         get() = config.fontWeight
         set(value) {
             config.fontWeight = value
             applyConfigToController("fontWeight")
         }
     
-    var speedFactor: Float
+    override var speedFactor: Float
         get() = config.speedFactor
         set(value) {
             config.speedFactor = value
             applyConfigToController("speedFactor")
         }
 
-    var scrollDurationSeconds: Float
+    override var scrollDurationSeconds: Float
         get() = config.scrollDurationSeconds
         set(value) {
             config.scrollDurationSeconds = value
             applyConfigToController("scrollDuration")
         }
     
-    var displayArea: Float
+    override var displayArea: Float
         get() = config.displayAreaRatio
         set(value) {
             config.displayAreaRatio = value
             applyConfigToController("displayArea")
         }
 
-    var strokeWidth: Float
+    override var strokeWidth: Float
         get() = config.strokeWidth
         set(value) {
             config.strokeWidth = value
             applyConfigToController("strokeWidth")
         }
 
-    var lineHeight: Float
+    override var lineHeight: Float
         get() = config.lineHeight
         set(value) {
             config.lineHeight = value
             applyConfigToController("lineHeight")
         }
 
-    var staticDurationSeconds: Float
+    override var staticDurationSeconds: Float
         get() = config.staticDurationSeconds
         set(value) {
             config.staticDurationSeconds = value

@@ -13,7 +13,7 @@ import com.android.purebilibili.core.store.AccountSessionIdentity
 
 /** 横栏位置与已处理的刷新轮次一起保存；重挂载不重复消费旧的刷新完成状态。 */
 @Composable
-internal fun rememberLiveFollowRowState(
+fun rememberLiveFollowRowState(
     accountIdentity: AccountSessionIdentity,
     refreshCompletion: Long,
 ): LazyListState = key(accountIdentity) {

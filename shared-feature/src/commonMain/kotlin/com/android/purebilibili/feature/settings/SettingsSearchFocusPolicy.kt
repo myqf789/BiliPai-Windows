@@ -38,7 +38,7 @@ object SettingsSearchFocusIds {
 data class SettingsSearchFocusRequest(
     val target: SettingsSearchTarget,
     val focusId: String,
-    val token: Long = System.nanoTime(),
+    val token: Long = com.android.purebilibili.core.platform.PlatformPerfTrace.monotonicNanos(),
     val settingId: String? = null,
     val query: String = "",
 )

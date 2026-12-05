@@ -24,7 +24,6 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
-import com.android.purebilibili.core.player.resolveProgressFraction as resolveSharedProgressFraction
 import com.android.purebilibili.data.model.response.AiAudioInfo
 import com.android.purebilibili.data.model.response.SponsorProgressMarker
 import com.android.purebilibili.plugin.sdk.Anime4KPreset
@@ -38,12 +37,6 @@ import com.android.purebilibili.feature.video.ui.components.PlayerSelectionItem
 import com.android.purebilibili.feature.video.ui.components.PlayerSelectionPopup
 import com.android.purebilibili.feature.video.ui.components.VideoAspectRatio
 import kotlin.math.roundToInt
-
-data class PlayerProgress(
-    val current: Long = 0L,
-    val duration: Long = 0L,
-    val buffered: Long = 0L
-)
 
 internal fun resolveSeekableDurationMs(
     playbackDurationMs: Long,
@@ -97,70 +90,6 @@ internal fun resolveDisplayedPlayerProgressWithOverride(
     }
     return progress.copy(current = clampedCurrent)
 }
-
-internal fun resolveSeekPreviewTargetPositionMs(
-    displayPositionMs: Long,
-    dragTargetPositionMs: Long,
-    isSeekScrubbing: Boolean
-): Long {
-    return if (isSeekScrubbing) {
-        dragTargetPositionMs.coerceAtLeast(0L)
-    } else {
-        displayPositionMs.coerceAtLeast(0L)
-    }
-}
-
-internal fun resolveSeekDragCommitPositionMs(
-    dragStartPositionMs: Long,
-    latestDragPositionMs: Long
-): Long {
-    return if (latestDragPositionMs >= 0L) {
-        latestDragPositionMs
-    } else {
-        dragStartPositionMs.coerceAtLeast(0L)
-    }
-}
-
-internal fun resolveProgressFraction(
-    positionMs: Long,
-    durationMs: Long
-): Float {
-    return resolveSharedProgressFraction(positionMs, durationMs)
-}
-
-internal fun resolveSeekPositionFromTouch(
-    touchX: Float,
-    containerWidthPx: Float,
-    durationMs: Long
-): Long {
-    if (durationMs <= 0L || containerWidthPx <= 0f) return 0L
-    val fraction = (touchX / containerWidthPx).coerceIn(0f, 1f)
-    return (durationMs.toFloat() * fraction).roundToInt().toLong().coerceIn(0L, durationMs)
-}
-
-internal fun shouldCancelSeekDragOnPointerInputCompletion(
-    dragInProgress: Boolean
-): Boolean = dragInProgress
-
-/**
- * Seek tap/drag must live on a shared outer container that wraps both the chapter label and the
- * track. Placing gestures on a track sibling loses pointer DOWN to the chapter [clickable].
- */
-enum class VideoProgressBarSeekGestureHost {
-    SharedOuterContainer
-}
-
-internal fun resolveVideoProgressBarSeekGestureHost(
-    @Suppress("UNUSED_PARAMETER") hasChapterLabel: Boolean
-): VideoProgressBarSeekGestureHost {
-    // Always use a shared outer host. Chapter videos previously broke scrubbing when seek
-    // gestures lived on a track sibling under the chapter label's clickable hit target.
-    return VideoProgressBarSeekGestureHost.SharedOuterContainer
-}
-
-
-
-
 
 internal fun resolveSubtitlePanelTrackOptions(trackOptions: List<SubtitleTrackOption>): List<SubtitleTrackOption> =
     trackOptions.filter { it.trackKey.isNotBlank() && it.label.isNotBlank() }.distinctBy { it.trackKey }

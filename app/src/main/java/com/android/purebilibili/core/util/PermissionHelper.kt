@@ -153,30 +153,6 @@ fun rememberPermissionState(
 }
 
 /**
- * 权限状态封装
- */
-class PermissionState(
-    val permission: String,
-    private val checkPermission: () -> Boolean,
-    private val requestPermission: () -> Unit
-) {
-    /** 检查是否已授权 */
-    val isGranted: Boolean get() = checkPermission()
-    
-    /** 请求权限（会显示说明对话框） */
-    fun request() = requestPermission()
-    
-    /** 如果有权限则执行，否则请求权限 */
-    fun launchWithPermission(block: () -> Unit) {
-        if (isGranted) {
-            block()
-        } else {
-            requestPermission()
-        }
-    }
-}
-
-/**
  * 存储权限快捷方法
  */
 @Composable
@@ -187,34 +163,6 @@ fun rememberStoragePermissionState(
         permission = Manifest.permission.WRITE_EXTERNAL_STORAGE,
         rationaleTitle = "需要存储权限",
         rationaleMessage = "保存图片到相册需要访问设备存储空间。授权后即可将喜欢的图片保存到手机。",
-        onPermissionResult = onPermissionResult
-    )
-}
-
-/**
- * 通知权限快捷方法
- */
-@Composable
-fun rememberNotificationPermissionState(
-    onPermissionResult: (Boolean) -> Unit = {}
-): PermissionState {
-    val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        Manifest.permission.POST_NOTIFICATIONS
-    } else {
-        // Android 13 以下不需要运行时请求
-        return remember {
-            PermissionState(
-                permission = "",
-                checkPermission = { true },
-                requestPermission = { onPermissionResult(true) }
-            )
-        }
-    }
-    
-    return rememberPermissionState(
-        permission = permission,
-        rationaleTitle = "开启通知",
-        rationaleMessage = "开启通知后，您可以在后台播放视频时通过通知栏控制播放。",
         onPermissionResult = onPermissionResult
     )
 }

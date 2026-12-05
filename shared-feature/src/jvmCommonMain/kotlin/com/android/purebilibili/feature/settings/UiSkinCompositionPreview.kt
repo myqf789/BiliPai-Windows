@@ -49,11 +49,20 @@ import com.android.purebilibili.core.ui.ContainerLevel
 import com.android.purebilibili.core.ui.OpticalContrastPalette
 import com.android.purebilibili.core.ui.components.AppSurface
 import com.android.purebilibili.core.ui.components.AppText
-import com.android.purebilibili.feature.home.components.BottomBarSkinDecorativeTrim
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.text.style.TextOverflow
+import com.android.purebilibili.core.ui.components.AppIcon
+import com.android.purebilibili.feature.home.components.BottomBarUiSkinDecoration
 import com.android.purebilibili.feature.home.components.BottomNavItem
-import com.android.purebilibili.feature.home.components.IllustratedSkinBottomBar
 import com.android.purebilibili.feature.home.components.resolveBottomBarUiSkinDecoration
 import com.android.purebilibili.feature.home.components.usesIllustratedNavigation
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.DynamicFeed
+import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.PersonOutline
 import java.io.File
 
 private enum class SkinPreviewScene(val label: String) {
@@ -237,7 +246,7 @@ fun UiSkinCompositionPreview(
                 contentAlignment = Alignment.BottomCenter,
             ) {
                 if (illustratedDocked && decoration != null) {
-                    IllustratedSkinBottomBar(
+                    SharedIllustratedSkinBottomBar(
                         decoration = decoration,
                         currentItem = BottomNavItem.HOME,
                         visibleItems = listOf(
@@ -247,7 +256,6 @@ fun UiSkinCompositionPreview(
                             BottomNavItem.PROFILE,
                         ),
                         onItemClick = {},
-                        includeNavigationInset = false,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 } else {
@@ -507,7 +515,7 @@ private fun PreviewFloatingOrDockedBar(
             .background(if (darkMode) Color(0xFF141926) else Color(0xE6FFFFFF)),
     ) {
         if (decoration != null) {
-            BottomBarSkinDecorativeTrim(
+            SharedBottomBarSkinDecorativeTrim(
                 decoration = decoration,
                 clipShape = dockShape,
                 isFloating = true,
@@ -554,6 +562,117 @@ private fun PreviewFloatingOrDockedBar(
                         fontSize = 10.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         color = if (selected) layers.bottomSelectedTint else layers.bottomUnselectedTint,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SharedBottomBarSkinDecorativeTrim(
+    decoration: BottomBarUiSkinDecoration,
+    modifier: Modifier = Modifier,
+    clipShape: Shape? = null,
+    isFloating: Boolean = false,
+    liquidGlassEnabled: Boolean = false,
+    blurEnabled: Boolean = false,
+) {
+    val trimAlpha = when {
+        liquidGlassEnabled -> 0.52f
+        blurEnabled && isFloating -> 0.72f
+        else -> 0.92f
+    }
+    Box(
+        modifier = modifier
+            .let { if (clipShape != null) it.clip(clipShape) else it }
+            .background(decoration.bottomTrimTint.copy(alpha = if (isFloating) 0.24f else 0.78f)),
+    ) {
+        val trimPath = decoration.bottomTrimImagePath
+        if (!trimPath.isNullOrBlank()) {
+            AsyncImage(
+                model = File(trimPath),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(trimAlpha),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun SharedIllustratedSkinBottomBar(
+    decoration: BottomBarUiSkinDecoration,
+    currentItem: BottomNavItem,
+    visibleItems: List<BottomNavItem>,
+    onItemClick: (BottomNavItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val dockHeight = previewDockHeight()
+    val iconSize = previewDockIconSize()
+    val selectedTint = decoration.bottomSelectedTint.takeUnless { it == Color.Unspecified }
+        ?: MaterialTheme.colorScheme.primary
+    val unselectedTint = decoration.bottomUnselectedTint.takeUnless { it == Color.Unspecified }
+        ?: AppContentColors.secondaryText()
+    Box(
+        modifier = modifier
+            .height(dockHeight)
+            .background(decoration.bottomTrimTint.copy(alpha = 0.85f)),
+    ) {
+        SharedBottomBarSkinDecorativeTrim(
+            decoration = decoration,
+            isFloating = false,
+            modifier = Modifier.matchParentSize(),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = AppSpacingTokens.ExtraSmall),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            visibleItems.forEach { item ->
+                val selected = item == currentItem
+                val tint = if (selected) selectedTint else unselectedTint
+                val iconPath = decoration.illustratedIconPathFor(item, selected, visibleItems)
+                val fallbackIcon = when (item) {
+                    BottomNavItem.HOME -> Icons.Outlined.Home
+                    BottomNavItem.DYNAMIC -> Icons.Outlined.DynamicFeed
+                    BottomNavItem.LISTEN_VIDEO -> Icons.Outlined.Headphones
+                    else -> Icons.Outlined.PersonOutline
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clickable { onItemClick(item) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    if (!iconPath.isNullOrBlank()) {
+                        AsyncImage(
+                            model = File(iconPath),
+                            contentDescription = item.label,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(iconSize),
+                        )
+                    } else {
+                        AppIcon(
+                            imageVector = fallbackIcon,
+                            contentDescription = item.label,
+                            tint = tint,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    AppText(
+                        text = item.label,
+                        fontSize = 10.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        color = tint,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

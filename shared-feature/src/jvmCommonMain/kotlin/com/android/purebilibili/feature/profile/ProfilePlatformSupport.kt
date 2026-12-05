@@ -32,10 +32,19 @@ internal expect fun isProfileImageGifUri(
     uriString: String,
 ): Boolean
 
+internal expect fun isValidProfileImageFile(file: File): Boolean
+
 @Composable
 internal expect fun ProfileSkinVideoSurface(
     videoPath: String,
     loop: Boolean,
     activePlayback: Boolean,
     modifier: androidx.compose.ui.Modifier,
+)
+
+@Composable
+internal expect fun ProfileImmersiveSystemBarsEffect(
+    context: PlatformContext,
+    shouldControlSystemBars: Boolean,
+    lightStatusBars: Boolean,
 )

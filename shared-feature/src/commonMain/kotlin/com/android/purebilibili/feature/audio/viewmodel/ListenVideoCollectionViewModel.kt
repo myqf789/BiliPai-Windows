@@ -2,10 +2,10 @@ package com.android.purebilibili.feature.audio.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.android.purebilibili.feature.audio.library.BilibiliListenVideoLibraryDataSource
 import com.android.purebilibili.feature.audio.library.ListenVideoLibraryDataSource
 import com.android.purebilibili.feature.audio.library.ListenVideoLibraryLoader
 import com.android.purebilibili.feature.audio.library.ListenVideoTrack
+import com.android.purebilibili.feature.audio.library.createDefaultListenVideoLibraryDataSource
 import com.android.purebilibili.feature.audio.library.resolveListenVideoPlaybackSelection
 import com.android.purebilibili.feature.audio.library.toListenVideoTrackOrNull
 import com.android.purebilibili.feature.video.player.ExternalPlaylistSource
@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal data class ListenVideoCollectionState(
+data class ListenVideoCollectionState(
     val firstTrack: ListenVideoTrack? = null,
     val loadedTrackCount: Int = 0,
     val isLoading: Boolean = true,
@@ -28,8 +28,8 @@ internal data class ListenVideoCollectionState(
 )
 
 /** The playback destination owns pagination; opening a collection never waits for its whole queue. */
-internal class ListenVideoCollectionViewModel(
-    source: ListenVideoLibraryDataSource = BilibiliListenVideoLibraryDataSource(),
+class ListenVideoCollectionViewModel(
+    source: ListenVideoLibraryDataSource = createDefaultListenVideoLibraryDataSource(),
 ) : ViewModel() {
     private val loader = ListenVideoLibraryLoader(source)
     private val _state = MutableStateFlow(ListenVideoCollectionState())

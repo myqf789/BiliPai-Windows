@@ -39,6 +39,9 @@ expect fun rememberAppPlatformOverscrollFactory(): androidx.compose.foundation.O
 expect fun Modifier.platformBlurEffect(radiusPx: Float): Modifier
 
 @Composable
+expect fun rememberPlatformWindowToken(): Any?
+
+@Composable
 expect fun PlatformPredictiveBackProgressHandler(
     enabled: Boolean = true,
     onBack: suspend (progressFlow: Flow<Float>) -> Unit,

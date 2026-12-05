@@ -10,7 +10,7 @@ internal fun isSettingsSearchNavKey(key: BiliPaiNavKey): Boolean {
     return key is BiliPaiNavKey.SettingsSearch || key.routeBase == SETTINGS_SEARCH_ROUTE_BASE
 }
 
-internal fun resolveSettingsTabletShellCategory(key: BiliPaiNavKey): SettingsRootCategory? {
+fun resolveSettingsTabletShellCategory(key: BiliPaiNavKey): SettingsRootCategory? {
     return when (key) {
         BiliPaiNavKey.Settings -> null
         is BiliPaiNavKey.SettingsCategory -> canonicalSettingsRootCategory(key.category)

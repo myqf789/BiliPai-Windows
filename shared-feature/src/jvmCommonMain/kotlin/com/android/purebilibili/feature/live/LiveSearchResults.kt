@@ -9,7 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-internal class LiveSearchResults<T> {
+class LiveSearchResults<T> {
     var items by mutableStateOf<List<T>>(emptyList())
         private set
     var total by mutableStateOf<Int?>(null)

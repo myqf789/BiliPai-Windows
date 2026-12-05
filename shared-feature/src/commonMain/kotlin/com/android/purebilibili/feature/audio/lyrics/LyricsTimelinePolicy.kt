@@ -2,9 +2,9 @@ package com.android.purebilibili.feature.audio.lyrics
 
 import kotlin.math.abs
 
-internal const val LYRIC_AUXILIARY_ALIGNMENT_TOLERANCE_MS = 650L
+const val LYRIC_AUXILIARY_ALIGNMENT_TOLERANCE_MS = 650L
 
-internal fun normalizeLyricTimeline(lines: List<LyricLine>): List<LyricLine> {
+fun normalizeLyricTimeline(lines: List<LyricLine>): List<LyricLine> {
     return lines
         .groupBy(LyricLine::startTimeMs)
         .toSortedMap()
@@ -22,7 +22,7 @@ internal fun normalizeLyricTimeline(lines: List<LyricLine>): List<LyricLine> {
         }
 }
 
-internal fun mergeAuxiliaryLyrics(
+fun mergeAuxiliaryLyrics(
     primary: List<LyricLine>,
     auxiliary: List<LyricLine>,
     toleranceMs: Long = LYRIC_AUXILIARY_ALIGNMENT_TOLERANCE_MS
@@ -43,7 +43,7 @@ internal fun mergeAuxiliaryLyrics(
     return merged.mapValues { (_, values) -> values.distinct() }
 }
 
-internal fun resolveActiveLyricIndex(
+fun resolveActiveLyricIndex(
     document: LyricDocument,
     positionMs: Long
 ): Int {
@@ -70,7 +70,7 @@ internal fun resolveActiveLyricIndex(
     return -1
 }
 
-internal fun resolveLyricFocusScrollOffsetPx(
+fun resolveLyricFocusScrollOffsetPx(
     viewportHeightPx: Int,
     focusFraction: Float = 0.30f
 ): Int {

@@ -52,7 +52,7 @@ internal actual fun saveLoginQrImageToGallery(context: PlatformContext, image: I
             g.drawImage(awt, 0, 0, null)
             g.dispose()
         }
-        val dir = File(AppPaths.downloadsDir, "qr").apply { mkdirs() }
+        val dir = File(AppPaths.downloadsDir(context), "qr").apply { mkdirs() }
         val file = File(dir, "BiliPai_Login_QR_${System.currentTimeMillis()}.png")
         ImageIO.write(buffered, "png", file)
     }.getOrDefault(false)

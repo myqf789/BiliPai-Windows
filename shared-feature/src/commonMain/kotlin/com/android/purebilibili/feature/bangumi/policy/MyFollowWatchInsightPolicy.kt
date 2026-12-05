@@ -22,7 +22,7 @@ private fun isCompletedProgressText(progress: String): Boolean {
     return progress.contains("已看完") || progress.contains("看完")
 }
 
-internal fun parseWatchedEpisodeFromProgress(progress: String): Int? {
+fun parseWatchedEpisodeFromProgress(progress: String): Int? {
     val normalized = progress.trim()
     if (normalized.isEmpty()) return null
     val direct = WATCHING_EPISODE_REGEX.find(normalized)?.groupValues?.getOrNull(1)?.toIntOrNull()

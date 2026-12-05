@@ -1,5 +1,6 @@
 package com.android.purebilibili.core.plugin
 
+import com.android.purebilibili.core.platform.platformClassName
 import com.android.purebilibili.plugin.sdk.PluginCapabilityManifest
 
 import androidx.compose.runtime.Composable
@@ -44,7 +45,7 @@ interface BuiltinPlugin : com.android.purebilibili.plugin.sdk.Plugin {
             displayName = name,
             version = version,
             apiVersion = 1,
-            entryClassName = this::class.java.name,
+            entryClassName = platformClassName(this),
             capabilities = emptySet()
         )
     

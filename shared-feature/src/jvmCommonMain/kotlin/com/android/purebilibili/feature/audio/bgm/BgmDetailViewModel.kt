@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 @androidx.compose.runtime.Immutable
-internal data class BgmDetailUiState(
+data class BgmDetailUiState(
     val detail: BgmDetailData? = null,
     val videos: List<BgmRecommendVideo> = emptyList(),
     val loading: Boolean = true,
@@ -25,7 +25,7 @@ internal data class BgmDetailUiState(
     val revision: Int = 0,
 )
 
-internal class BgmDetailViewModel : ViewModel() {
+class BgmDetailViewModel : ViewModel() {
     private val _state = MutableStateFlow(BgmDetailUiState())
     val state = _state.asStateFlow()
     private val messagesChannel = Channel<String>(Channel.BUFFERED)

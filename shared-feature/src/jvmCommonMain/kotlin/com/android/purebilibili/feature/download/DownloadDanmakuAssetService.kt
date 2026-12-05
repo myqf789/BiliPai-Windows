@@ -1,5 +1,6 @@
 package com.android.purebilibili.feature.download
 
+import com.android.purebilibili.core.platform.PlatformTime
 import com.android.purebilibili.data.repository.DanmakuRepository
 import com.android.purebilibili.data.repository.resolveDanmakuSegmentCount
 import kotlinx.coroutines.Dispatchers
@@ -11,7 +12,7 @@ import kotlinx.serialization.json.Json
 import java.io.File
 
 @Serializable
-internal data class LocalDanmakuManifest(
+data class LocalDanmakuManifest(
     val bvid: String,
     val cid: Long,
     val aid: Long,
@@ -21,7 +22,7 @@ internal data class LocalDanmakuManifest(
     val savedAt: Long
 )
 
-internal data class LocalDanmakuSource(
+data class LocalDanmakuSource(
     val standardSegmentPaths: List<String> = emptyList(),
     val specialSegmentPaths: List<String> = emptyList()
 ) {
@@ -29,12 +30,12 @@ internal data class LocalDanmakuSource(
         get() = standardSegmentPaths.size + specialSegmentPaths.size
 }
 
-internal data class DownloadDanmakuAssetResult(
+data class DownloadDanmakuAssetResult(
     val segmentPaths: List<String>,
     val metadataPath: String?
 )
 
-internal object DownloadDanmakuAssetService {
+object DownloadDanmakuAssetService {
     private val json = Json {
         prettyPrint = true
         ignoreUnknownKeys = true
@@ -109,7 +110,7 @@ internal object DownloadDanmakuAssetService {
                     durationMs = durationMs,
                     segmentPaths = segmentPaths,
                     standardSegmentCount = standardSegmentPaths.size,
-                    savedAt = System.currentTimeMillis()
+                    savedAt = PlatformTime.currentTimeMillis()
                 )
             )
         )

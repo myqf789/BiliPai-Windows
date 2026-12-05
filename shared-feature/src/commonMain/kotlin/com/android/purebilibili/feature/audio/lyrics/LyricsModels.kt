@@ -3,10 +3,10 @@ package com.android.purebilibili.feature.audio.lyrics
 import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
-internal const val LYRIC_OFFSET_LIMIT_MS = 10_000L
+const val LYRIC_OFFSET_LIMIT_MS = 10_000L
 
 @Serializable
-internal enum class LyricSource {
+enum class LyricSource {
     BILIBILI,
     NETEASE,
     QQ_MUSIC,
@@ -16,7 +16,7 @@ internal enum class LyricSource {
 
 @Immutable
 @Serializable
-internal data class LyricSpan(
+data class LyricSpan(
     val text: String,
     val startTimeMs: Long,
     val endTimeMs: Long
@@ -24,7 +24,7 @@ internal data class LyricSpan(
 
 @Immutable
 @Serializable
-internal data class LyricLine(
+data class LyricLine(
     val startTimeMs: Long,
     val endTimeMs: Long,
     val text: String,
@@ -35,7 +35,7 @@ internal data class LyricLine(
 
 @Immutable
 @Serializable
-internal data class LyricDocument(
+data class LyricDocument(
     val metadata: Map<String, String> = emptyMap(),
     val lines: List<LyricLine> = emptyList(),
     val source: LyricSource = LyricSource.BILIBILI,
@@ -49,7 +49,7 @@ internal data class LyricDocument(
     }
 }
 
-internal data class LyricQuery(
+data class LyricQuery(
     val title: String,
     val artist: String,
     val durationMs: Long,
@@ -57,7 +57,7 @@ internal data class LyricQuery(
     val artistIsUploader: Boolean = false,
 )
 
-internal data class LyricCandidate(
+data class LyricCandidate(
     val source: LyricSource,
     val remoteId: String,
     val title: String,

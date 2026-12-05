@@ -1,8 +1,8 @@
 // File: feature/video/usecase/VideoInteractionUseCase.kt
 package com.android.purebilibili.feature.video.usecase
 
-import com.android.purebilibili.core.util.AnalyticsHelper
-import com.android.purebilibili.core.util.Logger
+import com.android.purebilibili.core.bridge.AnalyticsTelemetryHooks
+import com.android.purebilibili.core.platform.PlatformLog
 import com.android.purebilibili.data.repository.ActionRepository
 import com.android.purebilibili.data.model.response.FavFolder
 import kotlinx.coroutines.async
@@ -34,12 +34,12 @@ class VideoInteractionUseCase {
         currentlyLiked: Boolean,
         bvid: String = ""
     ): Result<Boolean> {
-        Logger.d(TAG, "toggleLike: aid=$aid, currentlyLiked=$currentlyLiked")
+        PlatformLog.d(TAG, "toggleLike: aid=$aid, currentlyLiked=$currentlyLiked")
         val newLiked = !currentlyLiked
 
         return ActionRepository.likeVideo(aid, newLiked).also { result ->
             result.onSuccess { liked ->
-                AnalyticsHelper.logLike(bvid, liked)
+                AnalyticsTelemetryHooks.logLike(bvid, liked)
             }
         }
     }
@@ -52,12 +52,12 @@ class VideoInteractionUseCase {
         currentlyDisliked: Boolean,
         bvid: String = ""
     ): Result<Boolean> {
-        Logger.d(TAG, "toggleDislike: aid=$aid, currentlyDisliked=$currentlyDisliked")
+        PlatformLog.d(TAG, "toggleDislike: aid=$aid, currentlyDisliked=$currentlyDisliked")
         val newDisliked = !currentlyDisliked
 
         return ActionRepository.dislikeVideo(aid, newDisliked).also { result ->
             result.onSuccess { disliked ->
-                AnalyticsHelper.logDislike(bvid, disliked)
+                AnalyticsTelemetryHooks.logDislike(bvid, disliked)
             }
         }
     }
@@ -71,12 +71,12 @@ class VideoInteractionUseCase {
         bvid: String = "",
         folderId: Long? = null // [新增] 支持指定收藏夹
     ): Result<Boolean> {
-        Logger.d(TAG, "toggleFavorite: aid=$aid, currentlyFavorited=$currentlyFavorited")
+        PlatformLog.d(TAG, "toggleFavorite: aid=$aid, currentlyFavorited=$currentlyFavorited")
         val newFavorited = !currentlyFavorited
         
         return ActionRepository.favoriteVideo(aid, newFavorited, folderId).also { result ->
             result.onSuccess { favorited ->
-                AnalyticsHelper.logFavorite(bvid, favorited)
+                AnalyticsTelemetryHooks.logFavorite(bvid, favorited)
             }
         }
     }
@@ -89,7 +89,7 @@ class VideoInteractionUseCase {
         addFolderIds: Set<Long>,
         removeFolderIds: Set<Long>
     ): Result<Boolean> {
-        Logger.d(
+        PlatformLog.d(
             TAG,
             "updateFavoriteFolders: aid=$aid, add=${addFolderIds.size}, remove=${removeFolderIds.size}"
         )
@@ -114,12 +114,12 @@ class VideoInteractionUseCase {
         mid: Long, 
         currentlyFollowing: Boolean
     ): Result<Boolean> {
-        Logger.d(TAG, "toggleFollow: mid=$mid, currentlyFollowing=$currentlyFollowing")
+        PlatformLog.d(TAG, "toggleFollow: mid=$mid, currentlyFollowing=$currentlyFollowing")
         val newFollowing = !currentlyFollowing
         
         return ActionRepository.followUser(mid, newFollowing).also { result ->
             result.onSuccess { following ->
-                AnalyticsHelper.logFollow(mid.toString(), following)
+                AnalyticsTelemetryHooks.logFollow(mid.toString(), following)
             }
         }
     }
@@ -133,11 +133,11 @@ class VideoInteractionUseCase {
         alsoLike: Boolean,
         bvid: String = ""
     ): Result<Boolean> {
-        Logger.d(TAG, "doCoin: aid=$aid, count=$count, alsoLike=$alsoLike")
+        PlatformLog.d(TAG, "doCoin: aid=$aid, count=$count, alsoLike=$alsoLike")
         
         return ActionRepository.coinVideo(aid, count, alsoLike).also { result ->
             result.onSuccess {
-                AnalyticsHelper.logCoin(bvid, count)
+                AnalyticsTelemetryHooks.logCoin(bvid, count)
             }
         }
     }
@@ -146,7 +146,7 @@ class VideoInteractionUseCase {
      * Triple action (like + coin + favorite)
      */
     suspend fun doTripleAction(aid: Long, coinCount: Int = 2): Result<TripleActionResult> {
-        Logger.d(TAG, "doTripleAction: aid=$aid, coinCount=$coinCount")
+        PlatformLog.d(TAG, "doTripleAction: aid=$aid, coinCount=$coinCount")
         
         return ActionRepository.tripleAction(aid, coinCount).map { repoResult ->
             TripleActionResult(
@@ -162,7 +162,7 @@ class VideoInteractionUseCase {
      * Check video interaction status
      */
     suspend fun checkInteractionStatus(aid: Long, mid: Long): InteractionStatus = coroutineScope {
-        Logger.d(TAG, "checkInteractionStatus: aid=$aid, mid=$mid")
+        PlatformLog.d(TAG, "checkInteractionStatus: aid=$aid, mid=$mid")
         
         val isLikedDeferred = async { ActionRepository.checkLikeStatus(aid) }
         val isFavoritedDeferred = async { ActionRepository.checkFavoriteStatus(aid) }
@@ -185,12 +185,12 @@ class VideoInteractionUseCase {
         currentlyInWatchLater: Boolean,
         bvid: String = ""
     ): Result<Boolean> {
-        Logger.d(TAG, "toggleWatchLater: aid=$aid, currentlyInWatchLater=$currentlyInWatchLater")
+        PlatformLog.d(TAG, "toggleWatchLater: aid=$aid, currentlyInWatchLater=$currentlyInWatchLater")
         val newInWatchLater = !currentlyInWatchLater
         
         return ActionRepository.toggleWatchLater(aid, newInWatchLater).also { result ->
             result.onSuccess { inWatchLater ->
-                Logger.d(TAG, "toggleWatchLater success: bvid=$bvid, action=${if (inWatchLater) "add" else "remove"}")
+                PlatformLog.d(TAG, "toggleWatchLater success: bvid=$bvid, action=${if (inWatchLater) "add" else "remove"}")
             }
         }
     }

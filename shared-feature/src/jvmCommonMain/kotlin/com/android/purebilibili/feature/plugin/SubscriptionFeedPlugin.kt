@@ -268,9 +268,7 @@ private fun SubscriptionFeedSettings(modifier: Modifier = Modifier) {
                         try {
                             val text = withContext(Dispatchers.IO) {
                                 runCatching {
-                                    picked.source.openStream().use { input ->
-                                        decodeSubscriptionFile(input.readBytes())
-                                    }
+                                    picked.source.readBytes()?.let(::decodeSubscriptionFile).orEmpty()
                                 }.getOrElse { "" }
                             }
                             applySubscriptionImport(context, text) { message, _ ->

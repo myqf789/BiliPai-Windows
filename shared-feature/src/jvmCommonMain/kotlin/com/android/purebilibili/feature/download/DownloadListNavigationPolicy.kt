@@ -2,12 +2,12 @@ package com.android.purebilibili.feature.download
 
 import java.io.File
 
-internal enum class DownloadTaskClickTarget {
+enum class DownloadTaskClickTarget {
     OfflinePlayer,
     OnlinePlayer
 }
 
-internal fun resolveDownloadTaskClickTarget(
+fun resolveDownloadTaskClickTarget(
     task: DownloadTask,
     isNetworkAvailable: Boolean,
     playableOffline: Boolean = isDownloadTaskPlayableOffline(task),
@@ -21,17 +21,17 @@ internal fun resolveDownloadTaskClickTarget(
 }
 
 /** 可被“暂停全部”命中的任务 */
-internal fun shouldPauseAllInclude(task: DownloadTask): Boolean =
+fun shouldPauseAllInclude(task: DownloadTask): Boolean =
     isDownloadTaskActive(task) || task.status == DownloadStatus.QUEUED
 
 /** 可被“继续全部”命中的任务 */
-internal fun shouldContinueAllInclude(task: DownloadTask): Boolean =
+fun shouldContinueAllInclude(task: DownloadTask): Boolean =
     task.status == DownloadStatus.PAUSED || task.status == DownloadStatus.FAILED
 
-internal fun isDownloadTaskPlayableOffline(task: DownloadTask): Boolean =
+fun isDownloadTaskPlayableOffline(task: DownloadTask): Boolean =
     resolveOfflineDownloadFile(task) != null
 
-internal fun resolveOfflineDownloadFile(task: DownloadTask): File? {
+fun resolveOfflineDownloadFile(task: DownloadTask): File? {
     if (!task.isComplete || task.localAudioTrackPath?.let { !File(it).isFile } == true) return null
     return task.filePath?.let(::File)?.takeIf(File::isFile)
 }

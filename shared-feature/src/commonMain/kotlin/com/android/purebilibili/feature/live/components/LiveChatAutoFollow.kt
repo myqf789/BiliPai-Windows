@@ -31,7 +31,7 @@ private data class LiveChatFollowTarget(
 
 /** 合并新消息目标；暂停只阻止滚动，不消费目标，恢复时始终读取最新列表。 */
 @Composable
-internal fun LiveChatAutoFollow(
+fun LiveChatAutoFollow(
     listState: LazyListState,
     lastSequence: Long?,
     messageCount: Int,

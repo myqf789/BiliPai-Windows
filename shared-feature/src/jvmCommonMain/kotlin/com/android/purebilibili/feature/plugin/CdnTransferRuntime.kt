@@ -1,49 +1,13 @@
 package com.android.purebilibili.feature.plugin
 
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.net.URI
 import java.util.concurrent.Semaphore
 
-data class CdnNodeTransfer(
-    val host: String,
-    val active: Int = 0,
-    val bytes: Long = 0,
-    val speedBps: Long = 0,
-    val firstByteMs: Long? = null,
-    val completed: Int = 0,
-    val failures: Int = 0,
-    val cooldownUntilMs: Long = 0,
-    val updatedAtMs: Long = 0,
-    val lastStatus: Int? = null,
-    val measuredAtMs: Long = 0,
-    val banned: Boolean = false,
-)
-
-data class CdnTransferSnapshot(
-    val nodes: List<CdnNodeTransfer> = emptyList(),
-    val preferredHost: String? = null,
-    val networkBytes: Long = 0,
-    val deliveredBytes: Long = 0,
-    val fallbackCount: Int = 0,
-    val resumedCount: Int = 0,
-    val rescueCount: Int = 0,
-    val bufferMs: Long = 0,
-    val bitrateBps: Long = 0,
-    val connections: Int = 1,
-    val speedHistory: List<Long> = emptyList(),
-    val parallelEnabled: Boolean = false,
-    val updatedAtMs: Long = 0,
-    val mirrorMode: CdnParallelMirrorMode = CdnParallelMirrorMode.SAFE_SIGNED,
-    val concurrencyPreset: CdnConcurrencyPreset = CdnConcurrencyPreset.CONSERVATIVE,
-    val allowCellular: Boolean = false,
-    val autoConcurrencyReason: String = "",
-    val bannedHostCount: Int = 0,
-    val latestTransferEvent: String? = null,
-)
-
 /** Process-local, bounded diagnostics. URLs/signatures never enter the observable state or disk. */
-object CdnTransferRuntime {
+actual object CdnTransferRuntime {
     private data class Route(
         val authorizedUrls: List<String>,
         val poolUrls: List<String>,
@@ -54,7 +18,7 @@ object CdnTransferRuntime {
     private var preferredPaths: Set<String> = emptySet()
     private val observedMedia = linkedMapOf<String, Pair<String, Long>>()
     private val mutableState = MutableStateFlow(CdnTransferSnapshot())
-    val state = mutableState.asStateFlow()
+    actual val state: StateFlow<CdnTransferSnapshot> = mutableState.asStateFlow()
 
     @Volatile
     var permits: Semaphore = Semaphore(CDN_MAX_CONNECTIONS, true)
@@ -465,7 +429,7 @@ object CdnTransferRuntime {
     }
 
     @Synchronized
-    fun avoid(host: String) {
+    actual fun avoid(host: String) {
         changeNode(host) { it.copy(cooldownUntilMs = nowMs() + 60_000) }
         publish(true)
     }
@@ -478,7 +442,7 @@ object CdnTransferRuntime {
     }
 
     @Synchronized
-    fun restoreRoutes() {
+    actual fun restoreRoutes() {
         preferredPaths = emptySet()
         banList.reset()
         autoConcurrency.reset()

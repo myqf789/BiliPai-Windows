@@ -4,7 +4,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import com.android.purebilibili.core.theme.resolveFilledSelectionAccentColors
 
-internal data class LiveListTabColors(
+data class LiveListTabColors(
     val selectedContainerColor: Color,
     val selectedContentColor: Color,
     val unselectedContainerColor: Color,
@@ -15,7 +15,7 @@ internal data class LiveListTabColors(
  * Live list tab colors from the active theme [ColorScheme] only —
  * no hard-coded surface / accent hex values.
  */
-internal fun resolveLiveListTabColors(
+fun resolveLiveListTabColors(
     colorScheme: ColorScheme,
 ): LiveListTabColors {
     val selected = resolveFilledSelectionAccentColors(colorScheme)

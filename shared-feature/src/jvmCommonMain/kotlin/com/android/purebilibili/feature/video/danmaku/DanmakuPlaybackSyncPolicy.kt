@@ -29,7 +29,7 @@ internal fun formatDanmakuTimeOffsetLabel(offsetMs: Long): String {
     return String.format(java.util.Locale.US, "%s %.1fs", direction, seconds)
 }
 
-internal enum class DanmakuSyncAction {
+enum class DanmakuSyncAction {
     None,
     PauseOnly,
     SoftResync,

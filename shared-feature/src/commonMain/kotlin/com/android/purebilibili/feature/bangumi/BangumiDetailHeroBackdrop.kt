@@ -16,14 +16,14 @@ import com.android.purebilibili.feature.space.SpaceBannerFusionEffect
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
 
-internal fun bangumiHeroCollapseFraction(firstVisibleIndex: Int, offsetPx: Int, heightPx: Float): Float =
+fun bangumiHeroCollapseFraction(firstVisibleIndex: Int, offsetPx: Int, heightPx: Float): Float =
     if (firstVisibleIndex > 0) 1f else (offsetPx / heightPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
 
 /** Reuse the UP-space banner's parallax, progressive blur and droplet/cutout fusion.
  * The native non-glass header stays on its original rendering and scroll behavior.
  */
 @Composable
-internal fun BangumiDetailHeroBackdrop(
+fun BangumiDetailHeroBackdrop(
     listState: LazyListState,
     height: Dp,
     topInset: Dp,

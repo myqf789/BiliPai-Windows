@@ -15,4 +15,6 @@ expect object PlatformPerfTrace {
 expect class PlatformAtomicLong(initial: Long = 0L) {
     fun incrementAndGet(): Long
     fun get(): Long
+    fun set(value: Long)
+    fun compareAndSet(expect: Long, update: Long): Boolean
 }

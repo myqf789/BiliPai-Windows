@@ -57,7 +57,7 @@ import com.android.purebilibili.feature.video.ui.components.PagePreviewNestedScr
 /** 大屏按实际内容栏宽度排选集，每组最多 50 集；手机保留横向选集。 */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun BangumiEpisodeChoices(
+fun BangumiEpisodeChoices(
     episodes: List<BangumiEpisode>,
     currentEpisodeId: Long,
     isCourse: Boolean,

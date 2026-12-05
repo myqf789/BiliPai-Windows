@@ -20,7 +20,7 @@ import java.net.Proxy
 import java.net.UnknownHostException
 import kotlin.coroutines.resume
 
-internal data class PublicLinkPreview(
+data class PublicLinkPreview(
     val title: String,
     val description: String,
     val imageUrl: HttpUrl?,

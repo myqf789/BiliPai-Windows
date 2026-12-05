@@ -86,6 +86,13 @@ data class FeedSourceError(
 )
 
 @Immutable
+@kotlinx.serialization.Serializable
+data class FeedConditionalValidators(
+    val etag: String? = null,
+    val lastModified: String? = null,
+)
+
+@Immutable
 data class FeedLoadSnapshot(
     val items: List<ParsedFeedItem>,
     val errors: List<String>,

@@ -9,7 +9,7 @@ import com.android.purebilibili.core.paging.ForwardPagingSource
 import com.android.purebilibili.data.model.response.CommentMainListContinuation
 import com.android.purebilibili.data.model.response.ReplyData
 
-internal data class CommentPageRequest(
+data class CommentPageRequest(
     val page: Int = 1,
     val continuation: CommentMainListContinuation? = null,
     val offset: String? = null,
@@ -17,7 +17,7 @@ internal data class CommentPageRequest(
 private data class CommentPage(val request: CommentPageRequest, val data: ReplyData)
 
 /** 页面业务按新增包更新现有状态，加载、游标推进与失败重试统一由 Paging 管理。 */
-internal class CommentPagingSession(
+class CommentPagingSession(
     initial: CommentPageRequest = CommentPageRequest(),
     private val mainList: Boolean,
     load: suspend (CommentPageRequest) -> ReplyData,

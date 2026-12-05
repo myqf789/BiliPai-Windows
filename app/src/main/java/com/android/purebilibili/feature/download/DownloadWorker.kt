@@ -27,6 +27,29 @@ class DownloadWorker(
 ) : CoroutineWorker(context, workerParams) {
 
     companion object {
+        private val telemetryHooksRegistered = java.util.concurrent.atomic.AtomicBoolean(false)
+
+        internal fun ensureAndroidTelemetryHooks() {
+            if (!telemetryHooksRegistered.compareAndSet(false, true)) return
+            DownloadTelemetryHooks.collectionGenerationProvider = {
+                com.android.purebilibili.core.util.AnalyticsHelper.collectionGeneration()
+                    .takeIf { com.android.purebilibili.core.util.AnalyticsHelper.isCollectionEnabled() }
+            }
+            DownloadTelemetryHooks.logDownloadStage = { generation, stage, outcome, attempt, reason, httpStatus ->
+                com.android.purebilibili.core.util.AnalyticsHelper.logDownloadStage(
+                    generation = generation,
+                    stage = stage,
+                    outcome = outcome,
+                    attempt = attempt,
+                    reason = reason,
+                    httpStatus = httpStatus,
+                )
+            }
+            DownloadTelemetryHooks.extraHttpStatusCodeExtractor = { error ->
+                (error as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode
+            }
+        }
+
         const val KEY_TASK_ID = "task_id"
         private const val KEY_WORK_TOKEN = "download_work_token"
         private const val KEY_RETRY_WAKEUP = "download_retry_wakeup"
@@ -119,6 +142,7 @@ class DownloadWorker(
         var progressJob: Job? = null
         var foregroundStarted = false
         try {
+            ensureAndroidTelemetryHooks()
             DownloadManager.init(applicationContext)
             if (inputData.getBoolean(KEY_RETRY_WAKEUP, false)) {
                 DownloadManager.makeDownloadRetryReady(taskId, workToken)

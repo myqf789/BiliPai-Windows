@@ -2,8 +2,10 @@ package com.android.purebilibili.feature.settings
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.android.purebilibili.core.platform.PlatformContext
+import com.android.purebilibili.core.store.CardTransitionMethod
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -55,6 +57,10 @@ object SettingsPlatformHostBridge {
     @Volatile
     var gamepadSettingsContent: (@Composable () -> Unit)? = null
 
+    /** Parameterized gamepad control settings body used by both settings and plugin center. */
+    @Volatile
+    var gamepadSettingsBody: (@Composable (showMasterSwitch: Boolean, modifier: Modifier) -> Unit)? = null
+
     /** Flow emitting whether a gamepad is currently connected. */
     @Volatile
     var gamepadConnectedFlow: StateFlow<Boolean> = MutableStateFlow(false)
@@ -71,6 +77,10 @@ object SettingsPlatformHostBridge {
     @Volatile
     var notificationSettingsSection: (@Composable () -> Unit)? = null
 
+    /** Full parameterized message notification settings content with custom push navigation callback. */
+    @Volatile
+    var notificationSettingsScreenContent: (@Composable (onCustomPushClick: () -> Unit) -> Unit)? = null
+
     /** Flow providing the notification settings summary text. */
     @Volatile
     var notificationSummaryFlow: Flow<String?>? = null
@@ -78,6 +88,10 @@ object SettingsPlatformHostBridge {
     /** Composable providing the custom push settings section. */
     @Volatile
     var customPushSettingsSection: (@Composable () -> Unit)? = null
+
+    /** Full custom push settings content hosted by `:app`. */
+    @Volatile
+    var customPushSettingsScreenContent: (@Composable () -> Unit)? = null
 
     // ---- Build Verification ----
 
@@ -94,6 +108,22 @@ object SettingsPlatformHostBridge {
     /** Called when the user accepts the user agreement (Android telemetry init, etc.). */
     @Volatile
     var onAgreementAccepted: (() -> Unit)? = null
+
+    /** Analytics hook for setting changes (optional host-provided telemetry). */
+    @Volatile
+    var logSettingChange: ((settingName: String, value: String) -> Unit)? = null
+
+    /** Analytics hook for feature-level UI actions (optional host-provided telemetry). */
+    @Volatile
+    var logFeatureAction: ((feature: String, action: String) -> Unit)? = null
+
+    /** Analytics hook for scene recipe application (optional host-provided telemetry). */
+    @Volatile
+    var logRecipeApplied: ((category: String, recipeId: String) -> Unit)? = null
+
+    /** Analytics hook for settings/WebDAV backup actions. */
+    @Volatile
+    var logBackupAction: ((backupType: String, action: String) -> Unit)? = null
 
     // ---- App Icon Settings ----
 
@@ -113,6 +143,20 @@ object SettingsPlatformHostBridge {
     @Volatile
     var wallpaperCompatibilitySettings: (@Composable () -> Unit)? = null
 
+    // ---- Card Transition Capability ----
+
+    data class VideoTransitionCapabilitySnapshot(
+        val available: Boolean = false,
+        val method: CardTransitionMethod = CardTransitionMethod.STANDARD,
+        val configurableBlur: Boolean = false,
+    )
+
+    @Volatile
+    var videoCardTransitionLastOpenedMethodFlow: StateFlow<CardTransitionMethod?> = MutableStateFlow(null)
+
+    @Volatile
+    var videoCardTransitionCapabilityProvider: ((context: PlatformContext, method: CardTransitionMethod) -> VideoTransitionCapabilitySnapshot)? = null
+
     // ---- Reset ----
 
     /** Reset to defaults (for testing). */
@@ -124,16 +168,25 @@ object SettingsPlatformHostBridge {
         processMemorySection = null
         performanceHistorySection = null
         gamepadSettingsContent = null
+        gamepadSettingsBody = null
         gamepadConnectedFlow = MutableStateFlow(false)
         biliPaiIconLiveColorEditor = null
         notificationSettingsSection = null
+        notificationSettingsScreenContent = null
         notificationSummaryFlow = null
         customPushSettingsSection = null
+        customPushSettingsScreenContent = null
         buildVerificationExtraProvider = null
         buildVerificationSection = null
         onAgreementAccepted = null
+        logSettingChange = null
+        logFeatureAction = null
+        logRecipeApplied = null
+        logBackupAction = null
         currentAppIconVector = null
         scheduleAppUpdateDownload = null
         wallpaperCompatibilitySettings = null
+        videoCardTransitionLastOpenedMethodFlow = MutableStateFlow(null)
+        videoCardTransitionCapabilityProvider = null
     }
 }

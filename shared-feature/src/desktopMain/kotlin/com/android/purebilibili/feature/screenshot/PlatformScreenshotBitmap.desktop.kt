@@ -6,7 +6,7 @@ import com.android.purebilibili.core.platform.AppPaths
 import com.android.purebilibili.core.platform.PlatformContext
 import com.android.purebilibili.core.platform.PlatformShareBridge
 import com.android.purebilibili.core.platform.appScopeContext
-import com.android.purebilibili.core.util.Logger
+import com.android.purebilibili.core.platform.PlatformLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.skia.Image
@@ -72,7 +72,7 @@ actual suspend fun captureCurrentAppWindow(context: PlatformContext): PlatformSc
         val captured = robot.createScreenCapture(bounds)
         PlatformScreenshotBitmap(captured)
     }.onFailure { err ->
-        Logger.w(DESKTOP_SCREENSHOT_TAG, "Desktop window capture failed: ${err.message}")
+        PlatformLog.w(DESKTOP_SCREENSHOT_TAG, "Desktop window capture failed: ${err.message}")
     }.getOrNull()
 }
 
@@ -116,7 +116,7 @@ actual suspend fun saveAppScreenshotBitmapToGalleryUri(
         ImageIO.write(bitmap.image, "png", target)
         target.absolutePath
     }.onFailure { err ->
-        Logger.e(DESKTOP_SCREENSHOT_TAG, "Failed to save screenshot on desktop", err)
+        PlatformLog.e(DESKTOP_SCREENSHOT_TAG, "Failed to save screenshot on desktop", err)
     }.getOrNull()
 }
 
@@ -194,7 +194,7 @@ actual suspend fun cacheWatermarkedScreenshotForShare(
         ImageIO.write(bitmap.image, "png", file)
         file.absolutePath
     }.onFailure { err ->
-        Logger.e(DESKTOP_SCREENSHOT_TAG, "Failed to cache screenshot", err)
+        PlatformLog.e(DESKTOP_SCREENSHOT_TAG, "Failed to cache screenshot", err)
     }.getOrNull()
 }
 

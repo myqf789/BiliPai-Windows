@@ -12,6 +12,7 @@ import com.android.purebilibili.core.ui.transition.VideoCardSourceLayout
 import com.android.purebilibili.core.ui.transition.ownsVideoCardSourceSnapshot
 import com.android.purebilibili.core.ui.transition.resolveVideoCardSourceLayout
 import com.android.purebilibili.core.platform.PlatformAtomicLong
+import com.android.purebilibili.core.platform.PlatformTime
 import kotlin.math.abs
 
 private const val QUICK_RETURN_THRESHOLD_MS = 500L
@@ -55,7 +56,7 @@ object CardPositionManager {
     private val videoCardSourceInstanceSequence = PlatformAtomicLong(0L)
 
     /**
-     * 导航层最近一次真正放行跳转的时间戳（[System.currentTimeMillis]）。
+     * 导航层最近一次真正放行跳转的时间戳（[PlatformTime.currentTimeMillis]）。
      *
      * 卡片点击会先同步覆写“最后点击卡片”记录，之后才进入导航防抖；被防抖拒绝的相邻点击
      * 同样会清空在飞转场的冻结像素并翻转全局 key，飞行详情被迫退化到重建信息板。
@@ -75,7 +76,7 @@ object CardPositionManager {
     }
 
     fun isVideoNavigationDebounceActive(
-        nowMillis: Long = System.currentTimeMillis(),
+        nowMillis: Long = PlatformTime.currentTimeMillis(),
         debounceWindowMillis: Long = 300L,
     ): Boolean = nowMillis - lastNavigationGrantedMillis <= debounceWindowMillis
 

@@ -9,14 +9,14 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 
-internal data class OnlineCountMediaKey(val bvid: String, val cid: Long)
+data class OnlineCountMediaKey(val bvid: String, val cid: Long)
 
-internal data class OnlineCountRequest(
+data class OnlineCountRequest(
     val media: OnlineCountMediaKey,
     val requestToken: Long,
 )
 
-internal fun visibleOnlineCountRequest(
+fun visibleOnlineCountRequest(
     request: OnlineCountRequest?,
     currentSession: OnlineCountRequest,
     visibleMedia: Collection<OnlineCountMediaKey>,
@@ -31,7 +31,7 @@ internal fun visibleOnlineCountRequest(
 }
 
 /** 隐藏或换片时取消请求与间隔等待；恢复显示立即刷新，失败保留上一份已知人数。 */
-internal suspend fun observeOnlineCountRequests(
+suspend fun observeOnlineCountRequests(
     requests: Flow<OnlineCountRequest?>,
     load: suspend (OnlineCountRequest) -> String?,
     onCount: (OnlineCountRequest, String) -> Unit,

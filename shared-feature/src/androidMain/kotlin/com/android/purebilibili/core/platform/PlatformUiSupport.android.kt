@@ -88,6 +88,9 @@ actual fun Modifier.platformBlurEffect(radiusPx: Float): Modifier =
     }
 
 @Composable
+actual fun rememberPlatformWindowToken(): Any? = LocalView.current
+
+@Composable
 actual fun PlatformPredictiveBackProgressHandler(
     enabled: Boolean,
     onBack: suspend (progressFlow: Flow<Float>) -> Unit,
@@ -96,3 +99,6 @@ actual fun PlatformPredictiveBackProgressHandler(
         onBack(backEvents.map { it.progress })
     }
 }
+
+actual fun isPlatformDebugLoggable(tag: String): Boolean =
+    android.util.Log.isLoggable(tag, android.util.Log.DEBUG)

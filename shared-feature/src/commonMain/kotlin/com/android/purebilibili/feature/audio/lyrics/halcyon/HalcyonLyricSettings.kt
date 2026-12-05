@@ -4,7 +4,7 @@ package com.android.purebilibili.feature.audio.lyrics.halcyon
  * Halcyon lyric/player visual defaults, hardcoded to the reference app's stock values
  * so BiliPai renders like Halcyon without wiring Halcyon's SettingsManager.
  */
-internal object HalcyonLyricSettings {
+object HalcyonLyricSettings {
     /** SettingsManager.DEFAULT_APPLE_MUSIC_LYRICS_SUSTAIN_THRESHOLD_MS */
     const val appleMusicLyricsSustainThresholdMs: Int = 1_200
 
@@ -45,11 +45,11 @@ internal object HalcyonLyricSettings {
     const val lyricFontWeight: Int = 800
 }
 
-internal const val HALCYON_DEFAULT_SUSTAIN_THRESHOLD_MS: Int =
+const val HALCYON_DEFAULT_SUSTAIN_THRESHOLD_MS: Int =
     HalcyonLyricSettings.appleMusicLyricsSustainThresholdMs
 
-internal const val HALCYON_DEFAULT_APPLE_FLOW_SPEED: Int =
+const val HALCYON_DEFAULT_APPLE_FLOW_SPEED: Int =
     HalcyonLyricSettings.playerAppleFlowSpeed
 
 /** Halcyon `PlayerScreenHelpers.PLAYER_POSITION_BACKWARD_DRIFT_TOLERANCE_MS`. */
-internal const val PLAYER_POSITION_BACKWARD_DRIFT_TOLERANCE_MS: Long = 600L
+const val PLAYER_POSITION_BACKWARD_DRIFT_TOLERANCE_MS: Long = 600L

@@ -36,7 +36,7 @@ private fun liveMedalTextStyle() =
     MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 10.sp)
 
 @Composable
-internal fun rememberLiveMedalSize(medal: LiveMessageMedal): IntSize {
+fun rememberLiveMedalSize(medal: LiveMessageMedal): IntSize {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val text = remember(medal.name, medal.level) { liveMedalLabel(medal) }
@@ -51,7 +51,7 @@ internal fun rememberLiveMedalSize(medal: LiveMessageMedal): IntSize {
 }
 
 @Composable
-internal fun LiveMedalBadge(medal: LiveMessageMedal, modifier: Modifier = Modifier) {
+fun LiveMedalBadge(medal: LiveMessageMedal, modifier: Modifier = Modifier) {
     val background = if (medal.backgroundColor != 0) Color(medal.backgroundColor) else LiveStatusPalette.MedalFallback
     BasicText(
         text = remember(medal.name, medal.level) { liveMedalLabel(medal) },

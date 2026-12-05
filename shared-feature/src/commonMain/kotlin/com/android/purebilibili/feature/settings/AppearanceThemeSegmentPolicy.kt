@@ -185,10 +185,10 @@ internal fun resolveColorContrastDescription(contrast: Contrast): String = when 
 internal fun resolveColorContrastSubtitle(contrast: Contrast): String =
     "当前 ${contrast.name}：${resolveColorContrastDescription(contrast)}"
 
-internal fun shouldShowMd3CustomColorControls(source: Md3ColorSource): Boolean =
+fun shouldShowMd3CustomColorControls(source: Md3ColorSource): Boolean =
     source == Md3ColorSource.CUSTOM
 
-internal fun shouldShowMd3PaletteStyleControls(source: Md3ColorSource): Boolean =
+fun shouldShowMd3PaletteStyleControls(source: Md3ColorSource): Boolean =
     source != Md3ColorSource.FOLLOW_WALLPAPER
 
 internal fun resolveAdvancedPaletteSubtitle(uiStyle: AppUiStyle): String =
@@ -198,7 +198,7 @@ internal fun resolveAdvancedPaletteSubtitle(uiStyle: AppUiStyle): String =
         "自定义明暗模式的背景、文字与控件色"
     }
 
-internal fun resolveMd3ColorSourceOptions(): List<AppSegmentOption<Md3ColorSource>> {
+fun resolveMd3ColorSourceOptions(): List<AppSegmentOption<Md3ColorSource>> {
     return listOf(
         AppSegmentOption(Md3ColorSource.FOLLOW_WALLPAPER, Md3ColorSource.FOLLOW_WALLPAPER.label),
         AppSegmentOption(Md3ColorSource.WALLPAPER_RETONED, Md3ColorSource.WALLPAPER_RETONED.label),

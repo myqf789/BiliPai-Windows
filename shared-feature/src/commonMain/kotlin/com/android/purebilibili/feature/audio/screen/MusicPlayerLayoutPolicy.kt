@@ -3,36 +3,36 @@ package com.android.purebilibili.feature.audio.screen
 import com.android.purebilibili.core.util.AppFoldPosture
 import com.android.purebilibili.core.util.AppHingeOrientation
 
-internal const val MUSIC_PLAYER_EXPANDED_WIDTH_DP = 600
-internal const val MUSIC_PLAYER_COMPACT_DOCK_BOTTOM_PADDING_DP = 70
+const val MUSIC_PLAYER_EXPANDED_WIDTH_DP = 600
+const val MUSIC_PLAYER_COMPACT_DOCK_BOTTOM_PADDING_DP = 70
 
-internal fun resolveMusicPlayerPageTabs(): List<String> = listOf("封面", "歌词")
+fun resolveMusicPlayerPageTabs(): List<String> = listOf("封面", "歌词")
 
-internal enum class MusicCoverStyle {
+enum class MusicCoverStyle {
     APPLE_MUSIC_CARD,
     APPLE_MUSIC_SQUARE,
     TURNTABLE
 }
 
-internal fun resolveNextCoverStyle(current: MusicCoverStyle): MusicCoverStyle = when (current) {
+fun resolveNextCoverStyle(current: MusicCoverStyle): MusicCoverStyle = when (current) {
     MusicCoverStyle.APPLE_MUSIC_CARD -> MusicCoverStyle.APPLE_MUSIC_SQUARE
     MusicCoverStyle.APPLE_MUSIC_SQUARE -> MusicCoverStyle.TURNTABLE
     MusicCoverStyle.TURNTABLE -> MusicCoverStyle.APPLE_MUSIC_CARD
 }
 
-internal fun resolveCoverStyleLabel(style: MusicCoverStyle): String = when (style) {
+fun resolveCoverStyleLabel(style: MusicCoverStyle): String = when (style) {
     MusicCoverStyle.APPLE_MUSIC_CARD -> "Apple Music 宽屏卡片"
     MusicCoverStyle.APPLE_MUSIC_SQUARE -> "Apple Music 方形专辑"
     MusicCoverStyle.TURNTABLE -> "经典黑胶唱盘"
 }
 
-internal fun resolveCoverStyleShortLabel(style: MusicCoverStyle): String = when (style) {
+fun resolveCoverStyleShortLabel(style: MusicCoverStyle): String = when (style) {
     MusicCoverStyle.APPLE_MUSIC_CARD -> "宽屏"
     MusicCoverStyle.APPLE_MUSIC_SQUARE -> "方图"
     MusicCoverStyle.TURNTABLE -> "转盘"
 }
 
-internal enum class MusicPlayerLayout {
+enum class MusicPlayerLayout {
     COMPACT_PAGER,
     COMPACT_LANDSCAPE,
     EXPANDED_SPLIT,
@@ -40,13 +40,13 @@ internal enum class MusicPlayerLayout {
     PIP_ARTWORK
 }
 
-internal enum class MusicPlayerLayoutPreference {
+enum class MusicPlayerLayoutPreference {
     AUTO,
     SPLIT,
     TABLETOP,
 }
 
-internal fun nextMusicPlayerLayoutPreference(
+fun nextMusicPlayerLayoutPreference(
     current: MusicPlayerLayoutPreference,
 ): MusicPlayerLayoutPreference = when (current) {
     MusicPlayerLayoutPreference.AUTO -> MusicPlayerLayoutPreference.SPLIT
@@ -54,7 +54,7 @@ internal fun nextMusicPlayerLayoutPreference(
     MusicPlayerLayoutPreference.TABLETOP -> MusicPlayerLayoutPreference.AUTO
 }
 
-internal fun resolveMusicPlayerLayoutPreferenceLabel(
+fun resolveMusicPlayerLayoutPreferenceLabel(
     preference: MusicPlayerLayoutPreference,
 ): String = when (preference) {
     MusicPlayerLayoutPreference.AUTO -> "自动布局"
@@ -62,20 +62,20 @@ internal fun resolveMusicPlayerLayoutPreferenceLabel(
     MusicPlayerLayoutPreference.TABLETOP -> "上下陈列"
 }
 
-internal enum class ExpandedRightPaneTab {
+enum class ExpandedRightPaneTab {
     LYRICS,
     QUEUE
 }
 
-internal const val LARGE_SCREEN_MAX_CONTENT_WIDTH_DP = 1200
+const val LARGE_SCREEN_MAX_CONTENT_WIDTH_DP = 1200
 
-internal fun resolveLargeScreenGutterDp(widthDp: Int): Int =
+fun resolveLargeScreenGutterDp(widthDp: Int): Int =
     if (widthDp >= 840) 48 else 28
 
-internal fun resolveLargeScreenHorizontalPaddingDp(widthDp: Int): Int =
+fun resolveLargeScreenHorizontalPaddingDp(widthDp: Int): Int =
     if (widthDp >= 840) 48 else 24
 
-internal fun resolveMusicPlayerLayout(
+fun resolveMusicPlayerLayout(
     widthDp: Int,
     isInPipMode: Boolean,
     heightDp: Int = 800,
@@ -140,9 +140,9 @@ private fun hasUsableTabletopPanes(
         heightDp - hingeEndDp - MUSIC_PLAYER_HINGE_CLEARANCE_DP >= 220
 }
 
-internal const val MUSIC_PLAYER_HINGE_CLEARANCE_DP = 16
+const val MUSIC_PLAYER_HINGE_CLEARANCE_DP = 16
 
-internal data class MusicExpandedSplitMetrics(
+data class MusicExpandedSplitMetrics(
     val primaryPaneWeight: Float,
     val secondaryPaneWeight: Float,
     val horizontalPaddingDp: Int,
@@ -151,7 +151,7 @@ internal data class MusicExpandedSplitMetrics(
     val alignsToVerticalHinge: Boolean,
 )
 
-internal fun resolveMusicExpandedSplitMetrics(
+fun resolveMusicExpandedSplitMetrics(
     availableWidthDp: Int,
     posture: AppFoldPosture,
     hingeOrientation: AppHingeOrientation,
@@ -193,7 +193,7 @@ internal fun resolveMusicExpandedSplitMetrics(
     )
 }
 
-internal fun shouldAnimateMusicPlayerLayoutTransition(
+fun shouldAnimateMusicPlayerLayoutTransition(
     from: MusicPlayerLayout,
     to: MusicPlayerLayout,
     reduceMotion: Boolean,
@@ -202,13 +202,13 @@ internal fun shouldAnimateMusicPlayerLayoutTransition(
     return from != MusicPlayerLayout.PIP_ARTWORK && to != MusicPlayerLayout.PIP_ARTWORK
 }
 
-internal data class MusicTabletopPaneSizes(
+data class MusicTabletopPaneSizes(
     val upperHeightDp: Int,
     val hingeGapDp: Int,
     val lowerHeightDp: Int,
 )
 
-internal fun resolveMusicTabletopPaneSizes(
+fun resolveMusicTabletopPaneSizes(
     availableHeightDp: Int,
     hingeStartDp: Int? = null,
     hingeEndDp: Int? = null,
@@ -235,7 +235,7 @@ internal fun resolveMusicTabletopPaneSizes(
     )
 }
 
-internal fun resolveMusicArtworkSizeDp(
+fun resolveMusicArtworkSizeDp(
     availableWidthDp: Int,
     availableHeightDp: Int,
     layout: MusicPlayerLayout

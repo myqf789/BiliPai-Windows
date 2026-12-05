@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.Build
 import android.view.RoundedCorner
 import android.view.View
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
@@ -48,6 +49,21 @@ fun resolveWindowCornerRadii(
     }
     val radius = getCornerRadiusBottom(view.context).toFloat()
     return WindowCornerRadii(radius, radius, radius, radius)
+}
+
+@Composable
+actual fun rememberWindowCornerRadiiResolver(): (Rect) -> WindowCornerRadii {
+    val view = LocalView.current
+    val activity = LocalActivity.current
+    return remember(view, activity) {
+        { rect ->
+            resolveWindowCornerRadii(
+                view = view,
+                destinationInWindow = rect,
+                isInMultiWindow = activity?.isInMultiWindowMode == true,
+            )
+        }
+    }
 }
 
 /**

@@ -51,7 +51,7 @@ actual fun TrackScrollJank(
 }
 
 @Composable
-fun TrackJankStateValue(
+actual fun TrackJankStateValue(
     stateName: String,
     stateValue: String?
 ) {
@@ -70,16 +70,4 @@ fun TrackJankStateValue(
             metrics.state?.removeState(stateName)
         }
     }
-}
-
-@Composable
-fun TrackJankStateFlag(
-    stateName: String,
-    isActive: Boolean,
-    activeValue: String = "true"
-) {
-    TrackJankStateValue(
-        stateName = stateName,
-        stateValue = if (isActive) activeValue else null
-    )
 }

@@ -7,7 +7,9 @@ import com.android.purebilibili.core.platform.currentEpochMillis
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewModelScope
+import kotlin.reflect.KClass
 import com.android.purebilibili.core.coroutines.AccountScopedRequests
 import com.android.purebilibili.core.store.AccountSessionIdentity
 import com.android.purebilibili.core.store.TokenManager
@@ -284,7 +286,7 @@ class ChatViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                android.util.Log.e("ChatVM", "Failed to load video preview for $bvid", e)
+                com.android.purebilibili.core.platform.PlatformLog.e("ChatVM", "Failed to load video preview for $bvid", e)
             } finally {
                 loadingBvids.remove(bvid)
             }
@@ -402,14 +404,15 @@ class ChatViewModel(
                 withContext(Dispatchers.IO) {
                     runCatching {
                         val resolved = PlatformUriInputResolver.resolve(context, imageUri)
+                            ?: error("无法读取所选图片")
                         val bytes = readPrivateImageBytes(resolved)
 
                         if (bytes.isEmpty()) {
                             error("图片内容为空")
                         }
 
-                        val mimeType = resolved.mimeType?.takeIf { it.isNotBlank() } ?: "image/jpeg"
-                        val fileName = resolved.displayName?.takeIf { it.isNotBlank() }
+                        val mimeType = resolved.mimeType.takeIf { it.isNotBlank() } ?: "image/jpeg"
+                        val fileName = resolved.fileName.takeIf { it.isNotBlank() }
                             ?: "message_${currentEpochMillis()}.jpg"
 
                         val uploadData = MessageRepository.uploadPrivateImage(
@@ -661,26 +664,34 @@ class ChatViewModel(
     }
 
     private fun readPrivateImageBytes(
-        resolved: com.android.purebilibili.core.platform.ResolvedPlatformInput,
+        resolved: com.android.purebilibili.core.platform.PlatformInputSource,
     ): ByteArray {
         val declaredSize = resolved.sizeBytes
         if (declaredSize != null && declaredSize > MAX_PRIVATE_IMAGE_BYTES) {
             error("图片过大（单张最大 15MB）")
         }
 
-        return resolved.inputStream().use { stream ->
-            val output = ByteArrayOutputStream()
-            val buffer = ByteArray(32 * 1024)
-            while (true) {
-                val count = stream.read(buffer)
-                if (count < 0) break
-                if (output.size() + count > MAX_PRIVATE_IMAGE_BYTES) {
-                    error("图片过大（单张最大 15MB）")
+        val stream = (resolved as? com.android.purebilibili.core.platform.StreamingPlatformInputSource)?.openStream()
+        if (stream != null) {
+            return stream.use { input ->
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(32 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    if (output.size() + count > MAX_PRIVATE_IMAGE_BYTES) {
+                        error("图片过大（单张最大 15MB）")
+                    }
+                    output.write(buffer, 0, count)
                 }
-                output.write(buffer, 0, count)
+                output.toByteArray()
             }
-            output.toByteArray()
         }
+        val bytes = resolved.readBytes() ?: error("无法读取图片内容")
+        if (bytes.size > MAX_PRIVATE_IMAGE_BYTES) {
+            error("图片过大（单张最大 15MB）")
+        }
+        return bytes
     }
     /**
      * 工厂类
@@ -690,7 +701,7 @@ class ChatViewModel(
         private val sessionType: Int
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        override fun <T : ViewModel> create(modelClass: KClass<T>, extras: CreationExtras): T {
             return ChatViewModel(talkerId, sessionType) as T
         }
     }

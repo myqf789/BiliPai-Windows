@@ -1261,7 +1261,7 @@ internal fun BiliPaiNavDisplayHost(
                     CompositionLocalProvider(
                         com.android.purebilibili.core.ui.LocalNativeCardNavigate provides stableOnOpenCardContainer,
                         com.android.purebilibili.core.ui.LocalNativeArticleCardMotionEnabled provides liveContainerEnabled,
-                        com.android.purebilibili.feature.space.LocalShopContainerMotionEnabled provides
+                        com.android.purebilibili.core.ui.LocalShopContainerMotionEnabled provides
                             (liveContainerEnabled && settingsContainerMorphEnabled),
                         com.android.purebilibili.feature.live.LocalLiveCardContainerSources provides
                             (if (liveContainerEnabled) liveContainerSources else null),

@@ -12,7 +12,7 @@ private data class ParsedRawLine(
     val explicitEndTimeMs: Long?
 )
 
-internal fun parseSplLyrics(
+fun parseSplLyrics(
     primary: String,
     translation: String? = null,
     romanization: String? = null,

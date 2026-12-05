@@ -7,11 +7,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import com.android.purebilibili.core.platform.createWeakIdentityMutableMap
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 /** A weak key keeps removed pagers collectible; sessions never hold their pager. */
-private val tabSelectionMotions = java.util.WeakHashMap<PagerState, androidx.compose.runtime.MutableState<TabSelectionMotion?>>()
+private val tabSelectionMotions = createWeakIdentityMutableMap<PagerState, androidx.compose.runtime.MutableState<TabSelectionMotion?>>()
 
 private class TabSelectionMotion(val target: Int, start: Float) {
     var position by androidx.compose.runtime.mutableFloatStateOf(start)

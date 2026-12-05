@@ -28,7 +28,7 @@ import com.android.purebilibili.feature.settings.formatThemeScheduleTime
 /** Plain preference UI; persistence is owned by SettingsViewModel. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun DarkThemeSchedulePreference(
+fun DarkThemeSchedulePreference(
     schedule: DarkThemeSchedule,
     onChange: (DarkThemeSchedule) -> Unit,
     modifier: Modifier = Modifier,

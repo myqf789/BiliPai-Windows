@@ -13,7 +13,7 @@ import com.android.purebilibili.core.player.dash.buildLocalDashManifest
  * single progressive DASH segment, so dropping the whole MPD would make playback
  * fall back to merging two standalone m4s sources and often produce a black frame.
  */
-internal fun buildBangumiDashManifest(
+fun buildBangumiDashManifest(
     dash: Dash,
     video: DashVideo?,
     videoUrl: String?,

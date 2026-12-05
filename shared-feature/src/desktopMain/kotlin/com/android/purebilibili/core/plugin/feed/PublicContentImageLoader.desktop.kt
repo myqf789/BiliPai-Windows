@@ -1,6 +1,7 @@
 package com.android.purebilibili.core.plugin.feed
 
 import coil3.ImageLoader
+import coil3.PlatformContext as CoilPlatformContext
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
@@ -8,7 +9,6 @@ import coil3.request.maxBitmapSize
 import com.android.purebilibili.core.platform.AppPaths
 import com.android.purebilibili.core.platform.PlatformContext
 import com.android.purebilibili.core.platform.appScopeContext
-import com.android.purebilibili.core.ui.components.biliImagePlaceholders
 import okio.Path.Companion.toPath
 
 actual object PublicContentImageLoader {
@@ -19,8 +19,7 @@ actual object PublicContentImageLoader {
     @Volatile private var previewInstance: ImageLoader? = null
 
     actual fun forLinkPreview(context: PlatformContext): ImageLoader = previewInstance ?: synchronized(this) {
-        val appContext = context.appScopeContext()
-        previewInstance ?: ImageLoader.Builder(appContext)
+        previewInstance ?: ImageLoader.Builder(CoilPlatformContext.INSTANCE)
             .components {
                 add(OkHttpNetworkFetcherFactory(callFactory = { publicLinkPreviewHttpClient }))
             }
@@ -37,8 +36,7 @@ actual object PublicContentImageLoader {
     actual fun get(context: PlatformContext): ImageLoader = instance ?: synchronized(this) {
         val appContext = context.appScopeContext()
         val cacheDirPath = AppPaths.cacheDir(appContext, "public_content_images").toPath()
-        instance ?: ImageLoader.Builder(appContext)
-            .biliImagePlaceholders(appContext)
+        instance ?: ImageLoader.Builder(CoilPlatformContext.INSTANCE)
             .components {
                 add(OkHttpNetworkFetcherFactory(callFactory = { publicContentImageHttpClient }))
             }

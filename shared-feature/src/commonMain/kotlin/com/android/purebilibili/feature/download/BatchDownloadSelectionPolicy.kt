@@ -1,14 +1,14 @@
 package com.android.purebilibili.feature.download
 
-internal fun selectAllBatchDownloadCandidates(
+fun selectAllBatchDownloadCandidates(
     candidates: List<BatchDownloadCandidate>
 ): List<BatchDownloadCandidate> = candidates.map { it.copy(selected = true) }
 
-internal fun invertBatchDownloadCandidateSelection(
+fun invertBatchDownloadCandidateSelection(
     candidates: List<BatchDownloadCandidate>
 ): List<BatchDownloadCandidate> = candidates.map { it.copy(selected = !it.selected) }
 
-internal fun selectOnlyUndownloadedBatchCandidates(
+fun selectOnlyUndownloadedBatchCandidates(
     candidates: List<BatchDownloadCandidate>,
     downloadedIds: Set<String>
 ): List<BatchDownloadCandidate> {
@@ -17,6 +17,6 @@ internal fun selectOnlyUndownloadedBatchCandidates(
     }
 }
 
-internal fun canConfirmBatchDownload(
+fun canConfirmBatchDownload(
     candidates: List<BatchDownloadCandidate>
 ): Boolean = candidates.any { it.selected }

@@ -127,7 +127,7 @@ internal fun NearbyRemotePlaybackBanner(
             dragOffsetY.snapTo(0f)
         }
 
-        val estimatedPosMs = estimateNearbyPlaybackPositionMs(media, System.currentTimeMillis())
+        val estimatedPosMs = estimateNearbyPlaybackPositionMs(media, com.android.purebilibili.core.platform.currentEpochMillis())
         val prefSummary = formatNearbyPreferenceSummary(media, includeSpeed = true)
         val statusSubtitle = buildString {
             append("来自 ")

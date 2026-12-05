@@ -3,7 +3,7 @@ package com.android.purebilibili.feature.audio.screen
 import com.android.purebilibili.core.theme.AppUiStyle
 import com.android.purebilibili.core.theme.resolveAndroidNativeChromeTokens
 
-internal data class MusicPlayerChromeSpec(
+data class MusicPlayerChromeSpec(
     val uiStyle: AppUiStyle,
     val glassEnabled: Boolean,
     val usePaletteImmersiveBackdrop: Boolean,
@@ -14,7 +14,7 @@ internal data class MusicPlayerChromeSpec(
     val coverStyle: MusicCoverStyle = MusicCoverStyle.APPLE_MUSIC_CARD
 )
 
-internal fun resolveMusicPlayerChromeSpec(
+fun resolveMusicPlayerChromeSpec(
     uiStyle: AppUiStyle,
     glassEnabled: Boolean,
     coverStyle: MusicCoverStyle = MusicCoverStyle.APPLE_MUSIC_CARD

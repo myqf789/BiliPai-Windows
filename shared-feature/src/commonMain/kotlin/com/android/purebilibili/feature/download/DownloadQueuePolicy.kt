@@ -1,8 +1,10 @@
 package com.android.purebilibili.feature.download
 
-import java.util.concurrent.atomic.AtomicLong
+import com.android.purebilibili.core.platform.PlatformAtomicLong
+import com.android.purebilibili.core.platform.PlatformPerfTrace
+import com.android.purebilibili.core.platform.sleepMillisInterruptibly
 
-internal fun isDownloadTaskActive(task: DownloadTask): Boolean {
+fun isDownloadTaskActive(task: DownloadTask): Boolean {
     return when (task.status) {
         DownloadStatus.PENDING,
         DownloadStatus.DOWNLOADING,
@@ -12,9 +14,9 @@ internal fun isDownloadTaskActive(task: DownloadTask): Boolean {
 }
 
 /** 默认并发下载数：WorkManager 每个任务独立 worker，串行仅由调度策略保证 */
-internal const val DEFAULT_MAX_CONCURRENT_DOWNLOADS = 2
+const val DEFAULT_MAX_CONCURRENT_DOWNLOADS = 2
 
-internal fun resolveNextQueuedDownloadTaskIds(
+fun resolveNextQueuedDownloadTaskIds(
     tasks: Collection<DownloadTask>,
     maxConcurrent: Int = DEFAULT_MAX_CONCURRENT_DOWNLOADS
 ): List<String> {
@@ -38,19 +40,19 @@ internal fun resolveNextQueuedDownloadTaskIds(
  * 批量任务串行排队，入队时解析的 DASH 地址可能几小时后才被消费；
  * 距任务创建超过阈值时，执行前先刷新一次播放地址。
  */
-internal fun shouldRefreshStaleDownloadUrls(
+fun shouldRefreshStaleDownloadUrls(
     createdAtMs: Long,
     nowMs: Long,
     thresholdMs: Long = STALE_DOWNLOAD_URL_REFRESH_THRESHOLD_MS
 ): Boolean = createdAtMs in 1 until nowMs && (nowMs - createdAtMs) >= thresholdMs
 
-internal const val STALE_DOWNLOAD_URL_REFRESH_THRESHOLD_MS = 30L * 60_000L
+const val STALE_DOWNLOAD_URL_REFRESH_THRESHOLD_MS = 30L * 60_000L
 
-internal fun computeDownloadThrottlePauseMillis(
+fun computeDownloadThrottlePauseMillis(
     bytesRead: Int,
     bytesPerSecLimit: Long,
     nowNanos: Long,
-    nextSlotNanoTime: AtomicLong,
+    nextSlotNanoTime: PlatformAtomicLong,
 ): Long {
     if (bytesRead <= 0 || bytesPerSecLimit <= 0L) return 0L
     val transferNanos = ((bytesRead.toLong() * 1_000_000_000L) / bytesPerSecLimit).coerceAtLeast(1L)
@@ -65,8 +67,8 @@ internal fun computeDownloadThrottlePauseMillis(
     }
 }
 
-internal object DownloadBandwidthLimiter {
-    private val nextSlotNanoTime = AtomicLong(0L)
+object DownloadBandwidthLimiter {
+    private val nextSlotNanoTime = PlatformAtomicLong(0L)
 
     @Volatile
     var bytesPerSecLimitProvider: () -> Long = { 0L }
@@ -77,19 +79,18 @@ internal object DownloadBandwidthLimiter {
         var remainingMs = computeDownloadThrottlePauseMillis(
             bytesRead = bytesRead,
             bytesPerSecLimit = limit,
-            nowNanos = System.nanoTime(),
+            nowNanos = PlatformPerfTrace.monotonicNanos(),
             nextSlotNanoTime = nextSlotNanoTime,
         )
         while (remainingMs > 0L) {
             checkActive()
             val sleepMs = remainingMs.coerceAtMost(40L)
-            try {
-                Thread.sleep(sleepMs)
-            } catch (_: InterruptedException) {
-                Thread.currentThread().interrupt()
+            var interrupted = false
+            sleepMillisInterruptibly(sleepMs) {
+                interrupted = true
                 checkActive()
-                return
             }
+            if (interrupted) return
             remainingMs -= sleepMs
         }
     }

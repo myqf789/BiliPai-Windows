@@ -3,7 +3,7 @@ package com.android.purebilibili.feature.settings
 import androidx.compose.ui.graphics.Color
 import com.android.purebilibili.core.theme.TextPrimaryDark
 
-internal data class AppUpdateDialogTextColors(
+data class AppUpdateDialogTextColors(
     val titleColor: Color,
     val currentVersionColor: Color,
     val releaseNotesColor: Color

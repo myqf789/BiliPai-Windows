@@ -14,7 +14,7 @@ import com.android.purebilibili.core.plugin.PluginEffectHintBus
 import com.android.purebilibili.core.plugin.PluginManager
 import com.android.purebilibili.core.plugin.PluginStore
 import com.android.purebilibili.core.plugin.resolveEyeProtectionEffectHint
-import com.android.purebilibili.core.util.Logger
+import com.android.purebilibili.core.platform.PlatformLog
 import com.android.purebilibili.plugin.sdk.EyeCareReminder
 import com.android.purebilibili.plugin.sdk.EyeProtectionPluginApi
 import kotlinx.coroutines.CoroutineScope
@@ -30,10 +30,12 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
+import com.android.purebilibili.core.platform.currentLocalMinuteOfDay
 import kotlinx.serialization.json.Json
-import java.util.Calendar
 
 private const val TAG = "EyeProtectionPlugin"
+
+internal expect fun isEyeProtectionAppInForeground(): Boolean
 
 @Serializable
 enum class EyeCarePreset {
@@ -135,7 +137,7 @@ class EyeProtectionPlugin : BuiltinPlugin, EyeProtectionPluginApi {
         applyVisualState()
         startUsageTracking()
         allowActivationHint = true
-        Logger.d(TAG, "夜间护眼插件已启用")
+        PlatformLog.d(TAG, "夜间护眼插件已启用")
     }
 
     override suspend fun onDisable() {
@@ -151,7 +153,7 @@ class EyeProtectionPlugin : BuiltinPlugin, EyeProtectionPluginApi {
         _isNightModeActive.value = false
         _brightnessLevel.value = 1.0f
         _warmFilterStrength.value = 0f
-        Logger.d(TAG, "夜间护眼插件已禁用")
+        PlatformLog.d(TAG, "夜间护眼插件已禁用")
     }
 
     override fun dismissReminder() {
@@ -161,7 +163,7 @@ class EyeProtectionPlugin : BuiltinPlugin, EyeProtectionPluginApi {
     override fun snoozeReminder() {
         snoozeUntilMinute = usageMinutes + config.reminderSnoozeMinutes
         _careReminder.value = null
-        Logger.d(TAG, "提醒已暂缓 ${config.reminderSnoozeMinutes} 分钟")
+        PlatformLog.d(TAG, "提醒已暂缓 ${config.reminderSnoozeMinutes} 分钟")
     }
 
     override fun confirmRest() {
@@ -170,7 +172,7 @@ class EyeProtectionPlugin : BuiltinPlugin, EyeProtectionPluginApi {
         snoozeUntilMinute = null
         lastReminderMinute = null
         _careReminder.value = null
-        Logger.d(TAG, "用户已确认休息，计时重置")
+        PlatformLog.d(TAG, "用户已确认休息，计时重置")
     }
 
     override fun getSnoozeMinutes(): Int = config.reminderSnoozeMinutes
@@ -241,7 +243,7 @@ class EyeProtectionPlugin : BuiltinPlugin, EyeProtectionPluginApi {
                         message = buildCareReminderMessage(usageMinutes),
                         suggestion = "试试 20-20-20：看向 6 米外，保持 20 秒"
                     )
-                    Logger.d(TAG, "触发护眼提醒：$usageMinutes 分钟")
+                    PlatformLog.d(TAG, "触发护眼提醒：$usageMinutes 分钟")
                 }
             }
         }
@@ -251,19 +253,14 @@ class EyeProtectionPlugin : BuiltinPlugin, EyeProtectionPluginApi {
         if (_settingsPreviewEnabled.value) return false
         if (!config.usageReminderEnabled) return false
 
-        val appForeground = androidx.lifecycle.ProcessLifecycleOwner.get()
-            .lifecycle.currentState
-            .isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
-        if (!appForeground) return false
+        if (!isEyeProtectionAppInForeground()) return false
 
         if (!config.remindOnlyDuringNight) return true
         return _isNightModeActive.value || config.forceEnabled
     }
 
     private fun applyVisualState() {
-        val calendar = Calendar.getInstance()
-        val currentMinuteOfDay = calendar.get(Calendar.HOUR_OF_DAY) * 60 +
-            calendar.get(Calendar.MINUTE)
+        val currentMinuteOfDay = currentLocalMinuteOfDay()
         val wasActive = _isNightModeActive.value
         val visualState = resolveEyeVisualState(
             settingsPreviewEnabled = _settingsPreviewEnabled.value,
@@ -307,7 +304,7 @@ class EyeProtectionPlugin : BuiltinPlugin, EyeProtectionPluginApi {
             config = applyPresetConfig(config, config.carePreset)
             _weakenDuringPlayback.value = config.weakenDuringPlayback
         } catch (e: Exception) {
-            Logger.e(TAG, "加载配置失败", e)
+            PlatformLog.e(TAG, "加载配置失败", e)
         }
     }
 
@@ -317,7 +314,7 @@ class EyeProtectionPlugin : BuiltinPlugin, EyeProtectionPluginApi {
                 val context = PluginManager.getContext()
                 PluginStore.setConfigJson(context, id, Json.encodeToString(config))
             } catch (e: Exception) {
-                Logger.e(TAG, "保存配置失败", e)
+                PlatformLog.e(TAG, "保存配置失败", e)
             }
         }
     }

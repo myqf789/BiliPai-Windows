@@ -22,7 +22,7 @@ import androidx.compose.ui.zIndex
 import com.android.purebilibili.core.ui.AppDialogWindowExitEffect
 import com.android.purebilibili.core.ui.LocalAppThemeConfig
 import com.android.purebilibili.core.ui.LocalComponentMotionEnabled
-import com.android.purebilibili.core.ui.ModalWindowBackHandler
+import com.android.purebilibili.feature.common.FeatureModalBackHandler
 import com.android.purebilibili.core.ui.ModalWindowBlurBehindEffect
 import com.android.purebilibili.core.ui.motion.AppMotionTokens
 import com.android.purebilibili.core.ui.motion.rememberSystemReduceMotion
@@ -47,7 +47,7 @@ internal fun DanmakuSettingsPanelHost(
 ) {
     val config = LocalAppThemeConfig.current
     val useBlurredNativePanel = blurContainerOnly && config.popupGlassEnabled &&
-        android.os.Build.VERSION.SDK_INT >= 33
+        com.android.purebilibili.core.platform.platformSdkInt() >= 33
     if (!blurContainerOnly && com.android.purebilibili.core.ui.components.AppGlassMenu(
             expanded = true,
             onDismissRequest = onDismiss,
@@ -97,7 +97,7 @@ internal fun DanmakuSettingsPanelHost(
     }
     LaunchedEffect(Unit) { settle(0f) }
     val panel: @Composable (Modifier) -> Unit = { panelModifier ->
-        ModalWindowBackHandler(
+        FeatureModalBackHandler(
             enabled = useBlurredNativePanel || !closing,
             predictive = !reduceMotion && !closing,
             onStarted = {

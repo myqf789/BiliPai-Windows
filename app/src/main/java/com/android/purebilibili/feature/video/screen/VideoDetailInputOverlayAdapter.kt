@@ -2,7 +2,6 @@ package com.android.purebilibili.feature.video.screen
 
 import android.content.Context
 import android.content.res.Configuration
-import android.net.Uri
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -76,8 +75,8 @@ private data class CommentInputSnapshot(
 private data class CommentInputActions(
     val dismiss: () -> Unit,
     val searchMentions: (String) -> Unit,
-    val updateDraft: (String, List<Uri>, Boolean) -> Unit,
-    val send: (String, List<Uri>, Boolean) -> Unit,
+    val updateDraft: (String, List<String>, Boolean) -> Unit,
+    val send: (String, List<String>, Boolean) -> Unit,
 )
 
 @OptIn(ExperimentalLayoutApi::class)

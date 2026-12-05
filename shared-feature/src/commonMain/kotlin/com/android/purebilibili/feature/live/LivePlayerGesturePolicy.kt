@@ -13,7 +13,7 @@ data class LivePlayerGesturePolicy(
     }
 }
 
-internal fun shouldToggleLiveFullscreenForDrag(
+fun shouldToggleLiveFullscreenForDrag(
     dragY: Float,
     threshold: Float,
     isFullscreen: Boolean,

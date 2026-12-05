@@ -7,7 +7,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.ceil
 
 /** 根据网格实际获得的空间计算列宽，侧栏、分屏与窗口内边距均由布局阶段扣除。 */
-internal data class LiveRoomGridCells(val maxCardWidth: Dp = 240.dp) : GridCells {
+data class LiveRoomGridCells(val maxCardWidth: Dp = 240.dp) : GridCells {
     override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
         val width = availableSize.coerceAtLeast(0)
         val columns = ceil(

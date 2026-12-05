@@ -3,18 +3,18 @@ package com.android.purebilibili.feature.bangumi
 import com.android.purebilibili.data.model.response.BangumiEpisode
 import com.android.purebilibili.data.model.response.BangumiDetail
 
-internal const val BANGUMI_HEARTBEAT_INTERVAL_MS = 15_000L
+const val BANGUMI_HEARTBEAT_INTERVAL_MS = 15_000L
 
-internal data class BangumiResumeTarget(
+data class BangumiResumeTarget(
     val epId: Long,
     val resumePositionMs: Long
 )
 
-internal fun bangumiAllEpisodes(detail: BangumiDetail): List<BangumiEpisode> =
+fun bangumiAllEpisodes(detail: BangumiDetail): List<BangumiEpisode> =
     detail.episodes.orEmpty() + detail.section.orEmpty().flatMap { it.episodes.orEmpty() }
 
 /** 上下集与连续播放只在当前分区中进行。 */
-internal fun resolveBangumiPlaybackEpisodes(detail: BangumiDetail, episodeId: Long): List<BangumiEpisode> {
+fun resolveBangumiPlaybackEpisodes(detail: BangumiDetail, episodeId: Long): List<BangumiEpisode> {
     val main = detail.episodes.orEmpty()
     if (main.any { it.id == episodeId }) return main
     return detail.section.orEmpty().firstOrNull { section ->
@@ -22,7 +22,7 @@ internal fun resolveBangumiPlaybackEpisodes(detail: BangumiDetail, episodeId: Lo
     }?.episodes.orEmpty()
 }
 
-internal fun resolveBangumiAutoResumeTarget(
+fun resolveBangumiAutoResumeTarget(
     detail: BangumiDetail,
     routeEpId: Long,
     autoResumeEnabled: Boolean
@@ -41,7 +41,7 @@ internal fun resolveBangumiAutoResumeTarget(
 }
 
 /** 按指定分集、观看记录、首集正片或附加分区首集选择，课程可优先按 aid 匹配。 */
-internal fun resolveBangumiInitialEpisode(
+fun resolveBangumiInitialEpisode(
     detail: BangumiDetail,
     preferredAid: Long,
     routeEpId: Long,
@@ -67,11 +67,11 @@ internal fun resolveBangumiInitialEpisode(
     ) ?: episodes.firstOrNull()?.let { BangumiResumeTarget(it.id, 0L) }
 }
 
-internal fun resolveBangumiResumePositionMs(lastTimeSec: Long): Long {
+fun resolveBangumiResumePositionMs(lastTimeSec: Long): Long {
     return lastTimeSec.coerceAtLeast(0L) * 1000L
 }
 
-internal fun resolveBangumiPlaybackStartPositionMs(
+fun resolveBangumiPlaybackStartPositionMs(
     routeResumePositionMs: Long,
     savedEpisodePositionMs: Long
 ): Long {
@@ -79,7 +79,7 @@ internal fun resolveBangumiPlaybackStartPositionMs(
         ?: savedEpisodePositionMs.coerceAtLeast(0L)
 }
 
-internal fun shouldSendBangumiPlaybackHeartbeat(
+fun shouldSendBangumiPlaybackHeartbeat(
     isPlaying: Boolean,
     bvid: String,
     cid: Long,

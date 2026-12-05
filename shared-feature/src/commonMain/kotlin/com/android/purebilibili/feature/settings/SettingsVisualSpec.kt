@@ -15,7 +15,7 @@ internal data class SettingsVisualSpec(
 
 internal fun resolveSettingsVisualSpec(): SettingsVisualSpec = SettingsVisualSpec()
 
-internal enum class SettingsPageScrollHost {
+enum class SettingsPageScrollHost {
     LazyColumn,
     External,
 }

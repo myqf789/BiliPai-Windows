@@ -1,15 +1,8 @@
 package com.android.purebilibili.feature.profile
 
-import com.android.purebilibili.data.model.AccountLedgerKind
 import java.math.BigDecimal
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-
-internal val AccountLedgerKind.title: String
-    get() = when (this) {
-        AccountLedgerKind.COINS -> "硬币明细"
-        AccountLedgerKind.EXPERIENCE -> "经验明细"
-    }
 
 internal enum class LedgerDeltaDirection { INCREASE, DECREASE, ZERO, UNKNOWN }
 internal data class LedgerDelta(val text: String, val direction: LedgerDeltaDirection)

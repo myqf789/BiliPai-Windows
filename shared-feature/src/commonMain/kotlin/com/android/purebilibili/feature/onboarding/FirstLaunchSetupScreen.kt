@@ -57,9 +57,34 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Label
+import androidx.compose.material.icons.outlined.Tag
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.CollectionsBookmark
+import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.WatchLater
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.CollectionsBookmark
+import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.outlined.LiveTv
+import androidx.compose.material.icons.outlined.NotificationsNone
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.PlayCircleOutline
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.VerticalAlignBottom
 import androidx.compose.material.icons.outlined.Wallpaper
+import androidx.compose.material.icons.outlined.WatchLater
+import com.android.purebilibili.feature.common.FeatureDrawableIcons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -138,7 +163,6 @@ import com.android.purebilibili.feature.home.components.FloatingBottomBar
 import com.android.purebilibili.feature.home.components.FloatingBottomBarColors
 import com.android.purebilibili.feature.home.components.FloatingBottomBarItem
 import com.android.purebilibili.feature.home.components.FloatingBottomBarMode
-import com.android.purebilibili.feature.home.components.resolveMaterialBottomBarIcon
 import com.android.purebilibili.feature.settings.AppThemeMode
 import com.android.purebilibili.feature.settings.miuixAmbientGradientBackground
 import dev.chrisbanes.haze.HazeState
@@ -146,6 +170,25 @@ import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+
+private fun resolveOnboardingMaterialBottomBarIcon(
+    item: BottomNavItem,
+    selected: Boolean,
+): ImageVector = when (item) {
+    BottomNavItem.HOME -> if (selected) Icons.Filled.Home else Icons.Outlined.Home
+    BottomNavItem.DYNAMIC -> if (selected) Icons.Filled.Notifications else Icons.Outlined.NotificationsNone
+    BottomNavItem.STORY -> if (selected) Icons.Filled.PlayCircle else Icons.Outlined.PlayCircleOutline
+    BottomNavItem.HISTORY -> if (selected) Icons.Filled.History else Icons.Outlined.History
+    BottomNavItem.LISTEN_VIDEO -> if (selected) Icons.Filled.LibraryMusic else Icons.Outlined.LibraryMusic
+    BottomNavItem.PROFILE -> if (selected) Icons.Filled.Person else Icons.Outlined.Person
+    BottomNavItem.FAVORITE -> if (selected) Icons.Filled.CollectionsBookmark else Icons.Outlined.CollectionsBookmark
+    BottomNavItem.FAVORITE_SUBSCRIBED -> if (selected) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder
+    BottomNavItem.SUBSCRIPTIONS -> FeatureDrawableIcons.ms_rss_feed_24
+    BottomNavItem.LIVE -> if (selected) Icons.Filled.LiveTv else Icons.Outlined.LiveTv
+    BottomNavItem.WATCHLATER -> if (selected) Icons.Filled.WatchLater else Icons.Outlined.WatchLater
+    BottomNavItem.SETTINGS -> if (selected) Icons.Filled.Settings else Icons.Outlined.Settings
+    BottomNavItem.PLUGINS -> if (selected) Icons.Filled.Extension else Icons.Outlined.Extension
+}
 
 private val ONBOARDING_GLASS_PREVIEW_ITEMS = listOf(
     BottomNavItem.HOME,
@@ -1569,7 +1612,7 @@ private fun MinimalLiquidGlassStage(
                             itemIndex = index,
                         ) {
                             Icon(
-                                imageVector = resolveMaterialBottomBarIcon(item = item, selected = selected),
+                                imageVector = resolveOnboardingMaterialBottomBarIcon(item = item, selected = selected),
                                 contentDescription = item.label,
                                 tint = if (selected) accentColor else unselectedContentColor,
                                 modifier = Modifier.size(22.dp),
@@ -1696,7 +1739,7 @@ private fun HomeLayoutStage(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Icon(
-                        imageVector = (FeatureResourceBridge.rememberDrawableVector("ms_label_24") ?: Icons.AutoMirrored.Outlined.Label),
+                        imageVector = (FeatureResourceBridge.rememberDrawableVector("ms_label_24") ?: Icons.Outlined.Tag),
                         contentDescription = null,
                         tint = AppContentColors.secondaryText(),
                         modifier = Modifier.size(20.dp),
@@ -1882,7 +1925,7 @@ private fun HomeLayoutMiniPreview(
                     ) {
                         if (bottomBarLabelMode != 2) {
                             Icon(
-                                imageVector = resolveMaterialBottomBarIcon(item = item, selected = active),
+                                imageVector = resolveOnboardingMaterialBottomBarIcon(item = item, selected = active),
                                 contentDescription = null,
                                 tint = tint,
                                 modifier = Modifier.size(if (bottomBarLabelMode == 1) 17.dp else 14.dp),

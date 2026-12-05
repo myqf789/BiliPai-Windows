@@ -4,10 +4,10 @@ import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.math.tanh
 
-internal const val AMBIENT_NOISE_SAMPLE_RATE_HZ = 22_050
-internal const val AMBIENT_NOISE_MIN_VOLUME = 0.05f
-internal const val AMBIENT_NOISE_MAX_VOLUME = 1.0f
-internal const val AMBIENT_NOISE_DEFAULT_VOLUME = 0.35f
+const val AMBIENT_NOISE_SAMPLE_RATE_HZ = 22_050
+const val AMBIENT_NOISE_MIN_VOLUME = 0.05f
+const val AMBIENT_NOISE_MAX_VOLUME = 1.0f
+const val AMBIENT_NOISE_DEFAULT_VOLUME = 0.35f
 
 enum class AmbientNoisePreset(
     val label: String,
@@ -25,14 +25,14 @@ data class AmbientNoiseUiState(
     val isPlaying: Boolean = false,
 )
 
-internal fun normalizeAmbientNoiseVolume(volume: Float): Float =
+fun normalizeAmbientNoiseVolume(volume: Float): Float =
     volume.coerceIn(AMBIENT_NOISE_MIN_VOLUME, AMBIENT_NOISE_MAX_VOLUME)
 
 /**
  * 零音频资源体积的纯本地实时 PCM 氛围音合成器（运行在后台计算线程）。
  * 每种预设均通过温和低通/节律调制保持听感柔和，不产生尖锐刺耳高频。
  */
-internal class AmbientNoiseSynthesizer(
+class AmbientNoiseSynthesizer(
     seed: Int = 0x5EED1234,
 ) {
     private var rngState: Int = if (seed == 0) 0x13579BDF else seed

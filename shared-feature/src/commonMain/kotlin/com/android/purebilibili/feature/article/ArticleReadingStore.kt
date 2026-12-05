@@ -1,7 +1,8 @@
 package com.android.purebilibili.feature.article
 
+import com.android.purebilibili.core.platform.KeyValueStoreFactory
 import com.android.purebilibili.core.platform.PlatformContext
-import com.android.purebilibili.core.store.AppPreferencesStoreFactory
+import com.android.purebilibili.core.platform.edit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -13,7 +14,7 @@ internal object ArticleReadingStore {
     private val revision = MutableStateFlow(0L)
 
     private fun store(context: PlatformContext) =
-        AppPreferencesStoreFactory.create(context, STORE_NAME)
+        KeyValueStoreFactory.open(context, STORE_NAME)
 
     fun readPreferences(context: PlatformContext): ArticleReadingPreferences {
         val kv = store(context)

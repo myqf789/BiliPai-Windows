@@ -611,7 +611,7 @@ class SponsorBlockPlugin : BuiltinPlugin, PlayerPluginApi {
             val normalizedDraft = colorDraft.trim().uppercase()
             val validDraft = normalizedDraft.isBlank() || Regex("^#[0-9A-F]{6}$").matches(normalizedDraft)
             val initialColor = remember(setting.category) {
-                Color(AndroidColor.parseColor(config.categoryColorHex[setting.category] ?: setting.defaultColorHex))
+                parseSponsorBlockHexColor(config.categoryColorHex[setting.category] ?: setting.defaultColorHex)
             }
             var previewColor by remember(setting.category) { mutableStateOf(initialColor) }
             AppAlertDialog(
@@ -637,9 +637,9 @@ class SponsorBlockPlugin : BuiltinPlugin, PlayerPluginApi {
                                 colorDraft = it
                                 val hex = it.trim()
                                 if (Regex("^#[0-9a-fA-F]{6}$").matches(hex)) {
-                                    previewColor = Color(AndroidColor.parseColor(hex))
+                                    previewColor = parseSponsorBlockHexColor(hex)
                                 } else if (hex.isBlank()) {
-                                    previewColor = Color(AndroidColor.parseColor(setting.defaultColorHex))
+                                    previewColor = parseSponsorBlockHexColor(setting.defaultColorHex)
                                 }
                             },
                             label = "颜色（#RRGGBB）",
@@ -648,7 +648,7 @@ class SponsorBlockPlugin : BuiltinPlugin, PlayerPluginApi {
                         if (!validDraft) AppText("颜色格式应为 #RRGGBB", color = MaterialTheme.colorScheme.error)
                         AppTextButton(onClick = {
                             colorDraft = ""
-                            previewColor = Color(AndroidColor.parseColor(setting.defaultColorHex))
+                            previewColor = parseSponsorBlockHexColor(setting.defaultColorHex)
                         }) { AppText("恢复默认颜色") }
                     }
                 },
@@ -1083,7 +1083,7 @@ private fun SponsorBlockEmptyInsight() {
 
 @Composable
 private fun SponsorBlockRecordRow(record: SponsorBlockSkipRecord) {
-    val context = LocalPlatformContext.current
+    val context = coil3.compose.LocalPlatformContext.current
     var showDetailDialog by remember(record.timestampMs, record.segmentId) { mutableStateOf(false) }
     if (showDetailDialog) {
         SponsorBlockRecordDetailDialog(
@@ -1246,75 +1246,10 @@ private fun SponsorBlockChip(text: String) {
     }
 }
 
-/**
- * 空降助手配置
- */
-@Serializable
-data class SponsorBlockConfig(
-    val autoSkip: Boolean = true,
-    val markerModeRaw: String = SponsorBlockMarkerMode.SPONSOR_ONLY.name,
-    val skipSponsor: Boolean = true,
-    val skipIntro: Boolean = true,
-    val skipOutro: Boolean = true,
-    val skipInteraction: Boolean = true,
-    val categoryBehaviorRaw: Map<String, String> = emptyMap(),
-    val categoryColorHex: Map<String, String> = emptyMap(),
-    val minimumSegmentDurationSeconds: Float = 0f,
-    val skipToastEnabled: Boolean = true,
-    val feedBadgeEnabled: Boolean = true,
-    val serverBaseUrl: String = SponsorBlockRepository.DEFAULT_BASE_URL,
-    val userId: String = "",
-    val communityTrackingEnabled: Boolean = false,
-    val communityContributionEnabled: Boolean = false,
-    val dailySummaryNotificationEnabled: Boolean = false,
-    val dailySummaryNotificationPrefix: String = DEFAULT_DAILY_SUMMARY_PREFIX
-) {
-    val markerMode: SponsorBlockMarkerMode
-        get() = com.android.purebilibili.data.model.response.resolveSponsorBlockMarkerMode(markerModeRaw)
-
-    val requestedCategories: List<String>
-        get() = com.android.purebilibili.data.model.response.SponsorCategory.ALL_CATEGORIES
-            .filter { behaviorFor(it) != SponsorBlockSegmentBehavior.DISABLED }
-
-    fun behaviorFor(category: String): SponsorBlockSegmentBehavior {
-        val legacyFallback = if (autoSkip) SponsorBlockSegmentBehavior.AUTOMATIC else SponsorBlockSegmentBehavior.MANUAL
-        return resolveSponsorBlockSegmentBehavior(category, categoryBehaviorRaw, legacyFallback)
-    }
-
-    fun normalized(): SponsorBlockConfig {
-        val migratedBehaviors = if (categoryBehaviorRaw.isEmpty()) {
-            defaultSponsorBlockCategoryBehaviors(
-                autoSkip = autoSkip,
-                skipSponsor = skipSponsor,
-                skipIntro = skipIntro,
-                skipOutro = skipOutro,
-                skipInteraction = skipInteraction
-            ).mapValues { it.value.name }
-        } else {
-            categoryBehaviorRaw.mapValues { (_, value) ->
-                SponsorBlockSegmentBehavior.entries.firstOrNull { it.name == value }?.name
-                    ?: SponsorBlockSegmentBehavior.MANUAL.name
-            }
-        }
-        return copy(
-            markerModeRaw = markerMode.name,
-            categoryBehaviorRaw = migratedBehaviors,
-            categoryColorHex = categoryColorHex.mapNotNull { (category, color) ->
-                color.takeIf { category in com.android.purebilibili.data.model.response.SponsorCategory.ALL_CATEGORIES &&
-                    Regex("^#[0-9a-fA-F]{6}$").matches(it) }?.let { category to it.uppercase() }
-            }.toMap(),
-            minimumSegmentDurationSeconds = minimumSegmentDurationSeconds.coerceAtLeast(0f),
-            serverBaseUrl = normalizeSponsorBlockServerUrl(serverBaseUrl)
-                ?: SponsorBlockRepository.DEFAULT_BASE_URL,
-            userId = userId.ifBlank(::generateSponsorBlockUserId)
-        )
-    }
-
-    companion object {
-        const val DEFAULT_DAILY_SUMMARY_PREFIX = "今日空降助手已帮你节省"
-
-        fun default(): SponsorBlockConfig = SponsorBlockConfig()
-    }
+private fun parseSponsorBlockHexColor(hex: String, fallback: Color = Color(0xFF00D400)): Color {
+    val normalized = hex.trim().removePrefix("#")
+    val rgb = normalized.takeIf { it.length == 6 }?.toLongOrNull(16) ?: return fallback
+    return Color(0xFF000000L or rgb)
 }
 
 private val SponsorBlockMarkerMode.label: String

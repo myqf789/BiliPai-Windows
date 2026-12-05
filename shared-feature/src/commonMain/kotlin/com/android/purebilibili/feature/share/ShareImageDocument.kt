@@ -3,13 +3,13 @@ package com.android.purebilibili.feature.share
 import com.android.purebilibili.data.model.response.*
 import com.android.purebilibili.feature.video.ui.components.resolveReplyCommentShareUrl
 
-internal sealed interface ShareImageBlock {
+sealed interface ShareImageBlock {
     data class Text(val text: String, val heading: Boolean = false, val emotes: Map<String, String> = emptyMap()) : ShareImageBlock
     data class Image(val url: String) : ShareImageBlock
     data class Author(val name: String, val avatar: String, val metadata: String = "") : ShareImageBlock
 }
 
-internal data class ShareImageDocument(val key: String, val title: String, val url: String, val blocks: List<ShareImageBlock>)
+data class ShareImageDocument(val key: String, val title: String, val url: String, val blocks: List<ShareImageBlock>)
 
 internal fun replyShareDocument(item: ReplyItem, context: ReplyShareContext? = null, emotes: Map<String, String> = emptyMap()): ShareImageDocument {
     val spec = com.android.purebilibili.feature.video.ui.components.buildReplyCommentImageSpec(item)

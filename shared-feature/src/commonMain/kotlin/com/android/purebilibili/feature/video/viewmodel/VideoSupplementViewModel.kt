@@ -120,13 +120,3 @@ class VideoSupplementViewModel(
         super.onCleared()
     }
 }
-
-internal fun VideoPlaybackUiState.Success.toSupplementSeed(): VideoSupplementSeed =
-    VideoSupplementSeed(
-        aiSummary = aiSummary,
-        videoNoteState = videoNoteState,
-        videoTags = videoTags.toImmutableList(),
-        onlineCount = onlineCount,
-        ownerFollowerCount = ownerFollowerCount,
-        ownerVideoCount = ownerVideoCount
-    )

@@ -3,17 +3,17 @@ package com.android.purebilibili.feature.bangumi
 import com.android.purebilibili.data.model.response.EpisodeSkip
 import com.android.purebilibili.data.model.response.SkipRange
 
-internal enum class BangumiEpisodeSkipKind(val label: String) {
+enum class BangumiEpisodeSkipKind(val label: String) {
     OPENING("片头"),
     ENDING("片尾")
 }
 
-internal data class BangumiEpisodeSkipAction(
+data class BangumiEpisodeSkipAction(
     val kind: BangumiEpisodeSkipKind,
     val seekToMs: Long
 )
 
-internal fun resolveBangumiEpisodeSkipAction(
+fun resolveBangumiEpisodeSkipAction(
     currentPositionMs: Long,
     durationMs: Long,
     skip: EpisodeSkip?,

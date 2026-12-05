@@ -4,9 +4,9 @@ import com.android.purebilibili.data.model.response.LiveAreaChild
 import com.android.purebilibili.data.model.response.LiveAreaParent
 import com.android.purebilibili.data.model.response.LiveFavoriteTagEntry
 
-internal const val LIVE_FAVORITE_TAG_LIMIT = Int.MAX_VALUE
+const val LIVE_FAVORITE_TAG_LIMIT = Int.MAX_VALUE
 
-internal fun sortLiveAreaChildrenForDisplay(children: List<LiveAreaChild>): List<LiveAreaChild> {
+fun sortLiveAreaChildrenForDisplay(children: List<LiveAreaChild>): List<LiveAreaChild> {
     return children
         .withIndex()
         .sortedWith(
@@ -18,7 +18,7 @@ internal fun sortLiveAreaChildrenForDisplay(children: List<LiveAreaChild>): List
         .map { it.value }
 }
 
-internal fun LiveAreaChild.toLiveFavoriteTagEntry(parentArea: LiveAreaParent): LiveFavoriteTagEntry {
+fun LiveAreaChild.toLiveFavoriteTagEntry(parentArea: LiveAreaParent): LiveFavoriteTagEntry {
     val areaId = id.toIntOrNull() ?: 0
     val parentId = parent_id.toIntOrNull() ?: parentArea.id
     return LiveFavoriteTagEntry(
@@ -30,7 +30,7 @@ internal fun LiveAreaChild.toLiveFavoriteTagEntry(parentArea: LiveAreaParent): L
     )
 }
 
-internal fun toggleLiveFavoriteTag(
+fun toggleLiveFavoriteTag(
     current: List<LiveFavoriteTagEntry>,
     entry: LiveFavoriteTagEntry,
     maxSize: Int = LIVE_FAVORITE_TAG_LIMIT
@@ -42,7 +42,7 @@ internal fun toggleLiveFavoriteTag(
     return (withoutEntry + entry).takeLast(maxSize.coerceAtLeast(1))
 }
 
-internal fun resolveLiveAreaParentTabItemWidthDp(
+fun resolveLiveAreaParentTabItemWidthDp(
     containerWidthDp: Float,
     itemCount: Int,
     maxVisibleItems: Int = 4,
@@ -58,7 +58,7 @@ internal fun resolveLiveAreaParentTabItemWidthDp(
     }
 }
 
-internal fun shouldUseLiveAreaParentLiquidIndicator(
+fun shouldUseLiveAreaParentLiquidIndicator(
     itemCount: Int,
     bottomBarLiquidGlassEnabled: Boolean
 ): Boolean {

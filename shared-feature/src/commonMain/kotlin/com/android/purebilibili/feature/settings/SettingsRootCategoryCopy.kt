@@ -1,6 +1,6 @@
 package com.android.purebilibili.feature.settings
 
-internal fun SettingsRootCategory.titleKey(): String = when (canonicalSettingsRootCategory(this)) {
+fun SettingsRootCategory.titleKey(): String = when (canonicalSettingsRootCategory(this)) {
     SettingsRootCategory.APPEARANCE_THEME -> "settings_category_appearance_title"
     SettingsRootCategory.ANIMATION_HAPTICS -> "animation_effects_title"
     SettingsRootCategory.PLAYBACK_QUALITY -> "settings_category_playback_title"
@@ -14,7 +14,7 @@ internal fun SettingsRootCategory.titleKey(): String = when (canonicalSettingsRo
     else -> "settings_title"
 }
 
-internal fun SettingsRootCategory.subtitleKey(): String = when (canonicalSettingsRootCategory(this)) {
+fun SettingsRootCategory.subtitleKey(): String = when (canonicalSettingsRootCategory(this)) {
     SettingsRootCategory.APPEARANCE_THEME -> "settings_category_appearance_summary"
     SettingsRootCategory.ANIMATION_HAPTICS -> "settings_category_animation_summary"
     SettingsRootCategory.PLAYBACK_QUALITY -> "settings_category_playback_summary"

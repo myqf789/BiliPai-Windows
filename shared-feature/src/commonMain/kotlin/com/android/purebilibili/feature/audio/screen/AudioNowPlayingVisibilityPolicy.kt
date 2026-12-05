@@ -1,6 +1,6 @@
 package com.android.purebilibili.feature.audio.screen
 
-internal fun isAudioNowPlayingPlayerDestination(route: String?): Boolean {
+fun isAudioNowPlayingPlayerDestination(route: String?): Boolean {
     val routeBase = route?.substringBefore("?") ?: return false
     return routeBase.startsWith("video/") ||
         routeBase.startsWith("bangumi/play") ||
@@ -12,7 +12,7 @@ internal fun isAudioNowPlayingPlayerDestination(route: String?): Boolean {
 }
 
 /** 自带底部评论输入条、聊天输入框或底部固定操作栏的独立页，独立悬浮听视频横条应避让隐藏。 */
-internal fun hasAudioNowPlayingConflictingBottomBarDestination(route: String?): Boolean {
+fun hasAudioNowPlayingConflictingBottomBarDestination(route: String?): Boolean {
     val routeBase = route?.substringBefore("?") ?: return false
     return routeBase.startsWith("dynamic_detail/") ||
         routeBase.startsWith("article/") ||
@@ -21,7 +21,7 @@ internal fun hasAudioNowPlayingConflictingBottomBarDestination(route: String?): 
         routeBase.startsWith("bangumi/")
 }
 
-internal fun resolveAudioNowPlayingVisible(
+fun resolveAudioNowPlayingVisible(
     sessionActive: Boolean,
     isOnAudioModeScreen: Boolean,
     isInPipMode: Boolean,

@@ -44,18 +44,14 @@ import com.android.purebilibili.core.ui.AppAlertDialog
 import com.android.purebilibili.core.ui.components.AppSurface
 import com.android.purebilibili.core.ui.components.AppText
 import com.android.purebilibili.core.ui.components.AppTextButton
-import com.android.purebilibili.core.util.Logger
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import com.android.purebilibili.core.platform.formatEpochMillis
+import com.android.purebilibili.core.platform.PlatformLog
 import com.android.purebilibili.core.ui.AppShapes
 import com.android.purebilibili.core.ui.ContainerLevel
 
 private const val TAG = "HomeFeedAnonymizerPlugin"
 private const val HOME_FEED_ANONYMIZER_WEB_ENDPOINT =
     "https://api.bilibili.com/x/web-interface/wbi/index/top/feed/rcmd"
-private val HOME_FEED_ANONYMIZER_TIME_FORMATTER: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
 class HomeFeedAnonymizerPlugin : BuiltinPlugin {
     override val id: String = BuiltinPluginIds.HOME_FEED_ANONYMIZER
@@ -78,12 +74,12 @@ class HomeFeedAnonymizerPlugin : BuiltinPlugin {
 
     override suspend fun onEnable() {
         HomeFeedAnonymizerRuntime.setEnabled(true)
-        Logger.d(TAG, "初见推荐已启用：Web 首页推荐接口将不携带 Cookie")
+        PlatformLog.d(TAG, "初见推荐已启用：Web 首页推荐接口将不携带 Cookie")
     }
 
     override suspend fun onDisable() {
         HomeFeedAnonymizerRuntime.setEnabled(false)
-        Logger.d(TAG, "初见推荐已禁用：Web 首页推荐接口恢复登录 Cookie")
+        PlatformLog.d(TAG, "初见推荐已禁用：Web 首页推荐接口恢复登录 Cookie")
     }
 
     @Composable
@@ -183,9 +179,7 @@ fun buildHomeFeedAnonymizerCreditRows(): List<HomeFeedAnonymizerInfoRow> {
 }
 
 private fun formatHomeFeedAnonymizerTime(epochMs: Long): String {
-    return Instant.ofEpochMilli(epochMs)
-        .atZone(ZoneId.systemDefault())
-        .format(HOME_FEED_ANONYMIZER_TIME_FORMATTER)
+    return formatEpochMillis(epochMs, "yyyy-MM-dd HH:mm:ss")
 }
 
 @Composable

@@ -6,7 +6,7 @@ import com.android.purebilibili.feature.video.subtitle.SubtitleCue
  * 将 B 站视频字幕（原生 CC 字幕或 AI 语音生成字幕）转换为音乐播放器通用的 [LyricDocument]。
  * 支持主副双语字幕时间轴对齐，并保持与传统音乐歌词完全一致的滚动、毛玻璃虚化与高亮渲染。
  */
-internal object BiliSubtitleLyricsPolicy {
+object BiliSubtitleLyricsPolicy {
 
     /**
      * 将给定的字幕条目列表转换为 [LyricDocument]。

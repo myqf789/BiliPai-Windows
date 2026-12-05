@@ -3,6 +3,7 @@ package com.android.purebilibili.core.ui.transition
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.findRootCoordinates
+import kotlin.math.abs
 
 /**
  * 转场落点使用完整布局边界，不能把滚动容器裁掉的部分当作封面的真实尺寸。
@@ -11,3 +12,7 @@ import androidx.compose.ui.layout.findRootCoordinates
  */
 fun LayoutCoordinates.videoCardSourceBoundsInRoot(): Rect =
     findRootCoordinates().localBoundingBoxOf(this, clipBounds = false)
+
+fun sameVideoCardBounds(first: Rect, second: Rect): Boolean =
+    abs(first.left - second.left) <= 1f && abs(first.top - second.top) <= 1f &&
+        abs(first.right - second.right) <= 1f && abs(first.bottom - second.bottom) <= 1f

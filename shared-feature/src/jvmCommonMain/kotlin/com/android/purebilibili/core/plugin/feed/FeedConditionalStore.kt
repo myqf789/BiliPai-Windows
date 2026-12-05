@@ -6,18 +6,11 @@ import com.android.purebilibili.core.platform.appScopeContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
-
-@Serializable
-data class FeedConditionalValidators(
-    val etag: String? = null,
-    val lastModified: String? = null,
-)
 
 /** Per-URL HTTP validators (ETag / Last-Modified) that let feed refreshes take the 304 fast path. */
 object FeedConditionalStore {

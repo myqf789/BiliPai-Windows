@@ -1,7 +1,6 @@
 package com.android.purebilibili.core.plugin.js
 
-import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
+import com.android.purebilibili.core.platform.platformRandomUuid
 
 data class ExternalMediaLaunchRequest(
     val launchId: String,
@@ -15,21 +14,21 @@ data class ExternalMediaLaunchRequest(
 
 object ExternalMediaLaunchStore {
     private const val MAX_CACHED_LAUNCH_REQUESTS = 16
+    private val lock = Any()
     private val requests = object : LinkedHashMap<String, ExternalMediaLaunchRequest>(16, 0.75f, true) {
         override fun removeEldestEntry(
             eldest: MutableMap.MutableEntry<String, ExternalMediaLaunchRequest>?
         ): Boolean = size > MAX_CACHED_LAUNCH_REQUESTS
     }
 
-    @Synchronized
     fun put(
         title: String,
         coverUrl: String?,
         streams: List<BiliPaiJsMediaStream>,
         selectedStreamIndex: Int = 0,
         danmakuPluginId: String? = null
-    ): String {
-        val launchId = UUID.randomUUID().toString()
+    ): String = synchronized(lock) {
+        val launchId = platformRandomUuid()
         requests[launchId] = ExternalMediaLaunchRequest(
             launchId = launchId,
             title = title,
@@ -38,16 +37,14 @@ object ExternalMediaLaunchStore {
             selectedStreamIndex = selectedStreamIndex.coerceIn(0, streams.lastIndex.coerceAtLeast(0)),
             danmakuPluginId = danmakuPluginId
         )
-        return launchId
+        launchId
     }
 
-    @Synchronized
-    fun get(launchId: String): ExternalMediaLaunchRequest? {
-        return requests[launchId]
+    fun get(launchId: String): ExternalMediaLaunchRequest? = synchronized(lock) {
+        requests[launchId]
     }
 
-    @Synchronized
-    fun remove(launchId: String) {
+    fun remove(launchId: String) = synchronized(lock) {
         requests.remove(launchId)
     }
 

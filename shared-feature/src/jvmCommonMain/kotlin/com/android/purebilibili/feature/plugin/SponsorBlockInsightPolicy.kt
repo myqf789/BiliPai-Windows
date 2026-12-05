@@ -17,7 +17,7 @@ private const val SPONSOR_BLOCK_HISTORY_STORE_NAME = "skip_history"
 private const val SPONSOR_BLOCK_HISTORY_LIMIT = 100
 
 @Serializable
-internal enum class SponsorBlockSkipTrigger {
+enum class SponsorBlockSkipTrigger {
     AUTO,
     MANUAL
 }
@@ -34,7 +34,7 @@ data class SponsorBlockVideoSnapshot(
 )
 
 @Serializable
-internal data class SponsorBlockSkipRecord(
+data class SponsorBlockSkipRecord(
     val segmentId: String,
     val videoTitle: String,
     val bvid: String,
@@ -63,7 +63,7 @@ internal data class SponsorBlockSkipRecord(
         }
 }
 
-internal data class SponsorBlockInsightSummary(
+data class SponsorBlockInsightSummary(
     val totalSkipCount: Int,
     val totalSavedMs: Long,
     val todaySavedMs: Long,
@@ -80,7 +80,7 @@ internal data class SponsorBlockInsightSummary(
         get() = formatSponsorBlockSavedDuration(todaySavedMs)
 }
 
-internal data class SponsorBlockPeriodStat(
+data class SponsorBlockPeriodStat(
     val label: String,
     val skipCount: Int,
     val uniqueVideoCount: Int,
@@ -90,20 +90,20 @@ internal data class SponsorBlockPeriodStat(
         get() = formatSponsorBlockSavedDuration(savedMs)
 }
 
-internal data class SponsorBlockTopVideo(
+data class SponsorBlockTopVideo(
     val title: String,
     val bvid: String,
     val skipCount: Int
 )
 
-internal data class SponsorBlockTopUp(
+data class SponsorBlockTopUp(
     val name: String,
     val mid: Long,
     val skipCount: Int,
     val uniqueVideoCount: Int
 )
 
-internal data class SponsorBlockDailySummaryNotification(
+data class SponsorBlockDailySummaryNotification(
     val title: String,
     val body: String
 )
@@ -152,7 +152,7 @@ fun buildSponsorBlockSkipRecord(
     )
 }
 
-internal fun resolveSponsorBlockInsightSummary(
+fun resolveSponsorBlockInsightSummary(
     records: List<SponsorBlockSkipRecord>,
     dayStartMs: Long,
     nowMs: Long = System.currentTimeMillis(),
@@ -180,7 +180,7 @@ internal fun resolveSponsorBlockInsightSummary(
     )
 }
 
-internal fun buildSponsorBlockInsightShareText(summary: SponsorBlockInsightSummary): String {
+fun buildSponsorBlockInsightShareText(summary: SponsorBlockInsightSummary): String {
     val periodText = summary.periodStats.joinToString("\n") { stat ->
         "${stat.label}: ${stat.skipCount} 次 / ${stat.uniqueVideoCount} 个视频 / 节省 ${stat.savedText}"
     }
@@ -250,7 +250,7 @@ private fun resolveSponsorBlockTopUp(records: List<SponsorBlockSkipRecord>): Spo
         }
 }
 
-internal fun buildSponsorBlockDailySummaryNotification(
+fun buildSponsorBlockDailySummaryNotification(
     config: SponsorBlockConfig,
     records: List<SponsorBlockSkipRecord>,
     dayStartMs: Long
@@ -268,7 +268,7 @@ internal fun buildSponsorBlockDailySummaryNotification(
     )
 }
 
-internal fun buildSponsorBlockTestNotification(
+fun buildSponsorBlockTestNotification(
     config: SponsorBlockConfig
 ): SponsorBlockDailySummaryNotification {
     val prefix = config.dailySummaryNotificationPrefix.ifBlank {

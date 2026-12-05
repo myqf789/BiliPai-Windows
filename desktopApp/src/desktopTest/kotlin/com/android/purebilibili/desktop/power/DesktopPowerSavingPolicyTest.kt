@@ -67,7 +67,7 @@ class DesktopPowerSavingPolicyTest {
     }
 
     @Test
-    fun `chrome backdrop recording pauses during video playback, list scroll, solid mode, and background`() {
+    fun `chrome backdrop recording pauses automatically during video playback, list scroll, and background`() {
         val idle = DesktopPowerSavingState()
         assertTrue(idle.chromeBackdropRecordingAllowed)
         assertFalse(idle.idleAnimationsPaused)
@@ -79,10 +79,6 @@ class DesktopPowerSavingPolicyTest {
         val scrollingList = idle.copy(isListScrolling = true)
         assertFalse(scrollingList.chromeBackdropRecordingAllowed)
 
-        val solidMode = idle.copy(powerSavingSolidMode = true)
-        assertFalse(solidMode.chromeBackdropRecordingAllowed)
-        assertTrue(solidMode.idleAnimationsPaused)
-
         val inTray = idle.copy(isForegroundActive = false)
         assertFalse(inTray.chromeBackdropRecordingAllowed)
         assertTrue(inTray.idleAnimationsPaused)
@@ -90,7 +86,7 @@ class DesktopPowerSavingPolicyTest {
     }
 
     @Test
-    fun `power saving solid mode disables haze blur and liquid glass globally`() {
+    fun `automatic power saving pauses haze blur on scroll or playback and disables glass in background`() {
         val richConfig = AppThemeConfig(
             headerBlurEnabled = true,
             bottomBarBlurEnabled = true,
@@ -105,18 +101,18 @@ class DesktopPowerSavingPolicyTest {
             nowPlayingGlassEnabled = true,
         )
 
-        val resolvedSolid = DesktopPowerSavingPolicy.resolvePowerSavingThemeConfig(
+        val resolvedBackground = DesktopPowerSavingPolicy.resolvePowerSavingThemeConfig(
             base = richConfig,
-            state = DesktopPowerSavingState(powerSavingSolidMode = true),
+            state = DesktopPowerSavingState(isForegroundActive = false),
         )
-        assertFalse(resolvedSolid.headerBlurEnabled)
-        assertFalse(resolvedSolid.bottomBarBlurEnabled)
-        assertFalse(resolvedSolid.progressiveTopBlurEnabled)
-        assertFalse(resolvedSolid.liquidGlassEnabled)
-        assertFalse(resolvedSolid.playerGlassEnabled)
-        assertFalse(resolvedSolid.popupGlassEnabled)
-        assertFalse(resolvedSolid.nowPlayingGlassEnabled)
-        assertFalse(resolvedSolid.uiEntranceAnimationEnabled)
+        assertFalse(resolvedBackground.headerBlurEnabled)
+        assertFalse(resolvedBackground.bottomBarBlurEnabled)
+        assertFalse(resolvedBackground.progressiveTopBlurEnabled)
+        assertFalse(resolvedBackground.liquidGlassEnabled)
+        assertFalse(resolvedBackground.playerGlassEnabled)
+        assertFalse(resolvedBackground.popupGlassEnabled)
+        assertFalse(resolvedBackground.nowPlayingGlassEnabled)
+        assertFalse(resolvedBackground.uiEntranceAnimationEnabled)
 
         val resolvedScrolling = DesktopPowerSavingPolicy.resolvePowerSavingThemeConfig(
             base = richConfig,
@@ -125,6 +121,14 @@ class DesktopPowerSavingPolicyTest {
         assertFalse(resolvedScrolling.headerBlurEnabled)
         assertFalse(resolvedScrolling.bottomBarBlurEnabled)
         assertFalse(resolvedScrolling.progressiveTopBlurEnabled)
+
+        val resolvedVideoPlaying = DesktopPowerSavingPolicy.resolvePowerSavingThemeConfig(
+            base = richConfig,
+            state = DesktopPowerSavingState(isVideoPlaying = true),
+        )
+        assertFalse(resolvedVideoPlaying.headerBlurEnabled)
+        assertFalse(resolvedVideoPlaying.bottomBarBlurEnabled)
+        assertFalse(resolvedVideoPlaying.progressiveTopBlurEnabled)
     }
 
     @Test
@@ -172,8 +176,9 @@ class DesktopPowerSavingPolicyTest {
     }
 
     @Test
-    fun `coil memory cache cap stays within 48 to 64 MB and trim executes safely`() {
-        assertTrue(DesktopCoilConfig.DEFAULT_MEMORY_CACHE_MAX_BYTES in (48L * 1024L * 1024L)..(64L * 1024L * 1024L))
+    fun `coil memory cache uses 128 to 256 MB bounds and soft trim executes safely`() {
+        assertEquals(128L * 1024L * 1024L, DesktopCoilConfig.DEFAULT_MEMORY_CACHE_MAX_BYTES)
+        assertEquals(256L * 1024L * 1024L, DesktopCoilConfig.MAX_ALLOWED_MEMORY_CACHE_BYTES)
         val before = DesktopCoilConfig.trimCount()
         val after = DesktopCoilConfig.trimMemoryCacheOnMinimize()
         assertEquals(before + 1, after)

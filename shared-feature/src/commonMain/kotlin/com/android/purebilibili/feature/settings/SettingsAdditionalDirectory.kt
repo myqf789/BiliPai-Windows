@@ -28,6 +28,8 @@ internal fun homeCardBackgroundModeLabelKey(mode: HomeCardBackgroundMode): Strin
 
 internal const val HAPTIC_TEXTURE_SETTING_ID = "animation.haptic_texture"
 internal const val HAPTIC_TEXTURE_TITLE = "触感质感"
+internal const val PROCESS_MEMORY_SETTING_ID = "diagnostics.process_memory"
+internal const val PROCESS_MEMORY_TITLE = "实时内存占用"
 
 internal val additionalSettingsDirectory = listOf(
     PlaybackSettingItem(
@@ -82,7 +84,7 @@ internal val additionalSettingsDirectory = listOf(
         SettingsRootCategory.PLAYBACK_QUALITY,
         "playback_nearby_handoff",
         { context ->
-            com.android.purebilibili.feature.nearby.NearbyHandoffRuntime.getInstance(context).enabled
+            com.android.purebilibili.feature.nearby.observeNearbyHandoffEnabled(context)
                 .map { if (it) "已开启" else "已关闭" }
         },
         aliases = listOf("接力续播", "跨设备播放", "平板联动", "手机平板", "局域网接力", "多设备"),
@@ -110,7 +112,7 @@ internal val additionalSettingsDirectory = listOf(
     PlaybackSettingItem("appearance.home_card_frosted_glass_enabled", "卡片背景模糊", SettingsRootCategory.ANIMATION_HAPTICS, "animation_glass", { context -> com.android.purebilibili.core.store.SettingsManager.getHomeCardFrostedGlassEnabled(context).map { if (it) "开启" else "关闭" } }, target = SettingsSearchTarget.ANIMATION),
     PlaybackSettingItem(
         "appearance.home_card_dynamic_tint_enabled", "视频卡片背景", SettingsRootCategory.HOME_RECOMMENDATION, "home_wallpaper",
-        { context -> SettingsManager.getHomeCardBackgroundMode(context).map { context.getString(homeCardBackgroundModeLabel(it)) } },
+        { context -> SettingsManager.getHomeCardBackgroundMode(context).map { featureString(homeCardBackgroundModeLabelKey(it), context = context) } },
         aliases = listOf("卡片跟随背景变色", "跟随取色", "固定高斯模糊"),
         target = SettingsSearchTarget.HOME_FEED,
     ),
@@ -177,7 +179,7 @@ internal val additionalSettingsDirectory = listOf(
         page = SettingsRootCategory.ANIMATION_HAPTICS,
         sectionKey = "animation_card",
         observeValue = { context ->
-            SettingsManager.getCardTransitionMethod(context).map { context.getString(cardTransitionMethodLabel(it)) }
+            SettingsManager.getCardTransitionMethod(context).map { featureString(cardTransitionMethodLabelKey(it), context = context) }
         },
         aliases = listOf("官方金标", "小米旧版", "OPPO", "vivo", "安卓共享元素", "共享元素", "转场接口"),
         target = SettingsSearchTarget.ANIMATION,
@@ -189,7 +191,7 @@ internal val additionalSettingsDirectory = listOf(
         sectionKey = "animation_card",
         observeValue = { context ->
             SettingsManager.getCardRemovalDissolveMode(context).map { mode ->
-                context.getString(cardRemovalDissolveModeLabel(mode))
+                featureString(cardRemovalDissolveModeLabelKey(mode), context = context)
             }
         },
         aliases = listOf("删除动画", "快速消散", "不感兴趣", "稍后再看移除"),

@@ -1,6 +1,6 @@
 package com.android.purebilibili.feature.web
 
-import com.android.purebilibili.core.util.Logger
+import com.android.purebilibili.core.platform.PlatformLog
 
 import com.android.purebilibili.core.util.BilibiliNavigationTarget
 import com.android.purebilibili.core.util.BilibiliNavigationTargetParser
@@ -144,7 +144,7 @@ internal fun convertDeepLinkToWebUrl(rawUrl: String): String? {
     if (pathSegments.isEmpty()) return null
     val host = pathSegments.first()
 
-    Logger.d("WebViewScreen", "🔗 Converting deep link: host=$host, segments=$pathSegments")
+    PlatformLog.d("WebViewScreen", "🔗 Converting deep link: host=$host, segments=$pathSegments")
 
     return when {
         host == "video" -> {
@@ -155,7 +155,7 @@ internal fun convertDeepLinkToWebUrl(rawUrl: String): String? {
                 } else {
                     val numericId = videoId.toLongOrNull()
                     if (numericId != null && numericId > 10_000_000_000L) {
-                        Logger.w("WebViewScreen", "⚠️ Blocking invalid video ID: $numericId")
+                        PlatformLog.w("WebViewScreen", "⚠️ Blocking invalid video ID: $numericId")
                         null
                     } else {
                         "https://m.bilibili.com/video/av$videoId"

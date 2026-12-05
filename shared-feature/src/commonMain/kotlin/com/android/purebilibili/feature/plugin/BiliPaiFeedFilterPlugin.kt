@@ -7,7 +7,7 @@ import com.android.purebilibili.core.store.ContentFilterReason
 
 import com.android.purebilibili.core.ui.AppContentColors
 
-import com.android.purebilibili.core.util.Logger
+import com.android.purebilibili.core.platform.PlatformLog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -76,12 +76,12 @@ class BiliPaiFeedFilterPlugin : BuiltinPlugin, FeedPlugin<VideoItem> {
         loadConfig(PluginManager.getContext())
         rebuildRegexes()
         com.android.purebilibili.core.store.ContentFilterRules.setKeywordFilteringEnabled(true)
-        Logger.d(TAG, "推荐流过滤已启用")
+        PlatformLog.d(TAG, "推荐流过滤已启用")
     }
 
     override suspend fun onDisable() {
         com.android.purebilibili.core.store.ContentFilterRules.setKeywordFilteringEnabled(false)
-        Logger.d(TAG, "推荐流过滤已禁用")
+        PlatformLog.d(TAG, "推荐流过滤已禁用")
     }
 
     // ==================== 过滤规则(还原 BiliPai RecommendFilter) ====================
@@ -99,10 +99,9 @@ class BiliPaiFeedFilterPlugin : BuiltinPlugin, FeedPlugin<VideoItem> {
             config = Json.decodeFromString(BiliPaiFeedFilterConfig.serializer(), it)
         }
         com.android.purebilibili.core.store.ContentFilterRules.migrateVideoPattern(context, config.banWordForRecommend)
-        val users = com.android.purebilibili.data.repository.BlockedUpRepository.getInstance(context)
-        val existing = users.getAllBlockedUps().first().mapTo(hashSetOf()) { it.mid }
+        val existing = observeBlockedUpSnapshotsBridge(context).first().mapTo(hashSetOf()) { it.mid }
         config.recommendBlockedMids.forEach { (mid, name) ->
-            if (mid > 0L && mid !in existing) users.blockUp(mid, name, "")
+            if (mid > 0L && mid !in existing) blockUpLocalBridge(context, mid, name, "")
         }
         if (config.banWordForRecommend.isNotEmpty() || config.recommendBlockedMids.isNotEmpty()) {
             config = config.copy(banWordForRecommend = "", recommendBlockedMids = emptyMap())

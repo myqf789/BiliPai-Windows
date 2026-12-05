@@ -1,8 +1,8 @@
 package com.android.purebilibili.desktop
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -19,8 +19,11 @@ import com.android.purebilibili.core.bridge.CoreFeatureRuntime
 import com.android.purebilibili.core.bridge.SharedFeatureInit
 import com.android.purebilibili.core.network.policy.GithubMirrorSettings
 import com.android.purebilibili.core.platform.AppRuntimeContext
+import com.android.purebilibili.core.platform.LocalPlatformContext
 import com.android.purebilibili.core.platform.PlatformContext
 import com.android.purebilibili.core.store.DEFAULT_PLAYBACK_SPEED_OPTIONS
+import com.android.purebilibili.core.store.SettingsManager
+import com.android.purebilibili.core.theme.PureBiliBiliTheme
 import com.android.purebilibili.desktop.player.DesktopPlayerSessionController
 import com.android.purebilibili.desktop.player.DesktopPlayerSmokeRunner
 import com.android.purebilibili.desktop.power.DesktopPowerController
@@ -29,6 +32,9 @@ import com.android.purebilibili.desktop.shell.DesktopShellScreen
 import com.android.purebilibili.desktop.shell.Win10NativeWindowSupport
 import com.android.purebilibili.desktop.shell.Win10SnapSide
 import com.android.purebilibili.desktop.tray.DesktopTrayController
+import com.android.purebilibili.feature.settings.AppThemeMode
+import com.android.purebilibili.feature.settings.DarkThemeStyle
+import com.android.purebilibili.feature.settings.Md3ColorSource
 import com.android.purebilibili.plugin.sdk.DesktopPluginPlatformContext
 import com.android.purebilibili.plugin.sdk.PluginPlatformContext
 import java.awt.Dimension
@@ -162,7 +168,7 @@ fun main(args: Array<String>) {
                 }
             }
 
-            MaterialTheme(colorScheme = darkColorScheme()) {
+            DesktopAppTheme {
                 Surface {
                     DesktopShellScreen(
                         controller = controller,
@@ -199,18 +205,69 @@ fun main(args: Array<String>) {
         }
 
         if (pipActive) {
-            DesktopPiPWindow(
-                controller = controller,
-                onRestoreToMainWindow = {
-                    pipActive = false
-                    if (!mainWindowVisible) {
-                        trayController.restoreFromTray()
-                    }
-                },
-                onClosePiP = {
-                    pipActive = false
-                },
-            )
+            DesktopAppTheme {
+                DesktopPiPWindow(
+                    controller = controller,
+                    onRestoreToMainWindow = {
+                        pipActive = false
+                        if (!mainWindowVisible) {
+                            trayController.restoreFromTray()
+                        }
+                    },
+                    onClosePiP = {
+                        pipActive = false
+                    },
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun DesktopAppTheme(
+    content: @Composable () -> Unit,
+) {
+    val platformContext = AppRuntimeContext.require()
+    val initialThemeSettings = remember(platformContext) {
+        SettingsManager.getInitialAppThemeSettings(platformContext)
+    }
+    val appThemeSettings by remember(platformContext) {
+        SettingsManager.getAppThemeSettings(platformContext)
+    }.collectAsState(initial = initialThemeSettings)
+    val useDarkTheme = when (appThemeSettings.themeMode) {
+        AppThemeMode.LIGHT -> false
+        AppThemeMode.DARK -> true
+        AppThemeMode.FOLLOW_SYSTEM -> true
+    }
+    CompositionLocalProvider(LocalPlatformContext provides platformContext) {
+        PureBiliBiliTheme(
+            uiStyle = appThemeSettings.uiStyle,
+            themeMode = appThemeSettings.themeMode,
+            darkTheme = useDarkTheme,
+            dynamicColor = false,
+            amoledDarkTheme = appThemeSettings.darkThemeStyle == DarkThemeStyle.AMOLED,
+            themeColorIndex = appThemeSettings.themeColorIndex,
+            md3ColorSource = if (appThemeSettings.md3ColorSource == Md3ColorSource.FOLLOW_WALLPAPER) {
+                Md3ColorSource.CUSTOM
+            } else {
+                appThemeSettings.md3ColorSource
+            },
+            md3CustomColorHex = appThemeSettings.md3CustomColorHex,
+            themeRoleOverrides = appThemeSettings.themeRoleOverrides,
+            wallpaperPaletteOverrides = appThemeSettings.wallpaperPaletteOverrides,
+            seedPaletteStyle = appThemeSettings.seedPaletteStyle,
+            colorStyle = appThemeSettings.colorStyle,
+            colorSpec = appThemeSettings.colorSpec,
+            colorContrast = appThemeSettings.colorContrast,
+            fontSizePreset = appThemeSettings.appFontSizePreset,
+            appFontWeightPreset = appThemeSettings.appFontWeightPreset,
+            appFontFileName = appThemeSettings.appFontFileName,
+            appIconStyle = appThemeSettings.appIconStyle,
+            appLineIconColor = appThemeSettings.appLineIconColor,
+            appListItemStyle = appThemeSettings.appListItemStyle,
+            liquidGlassEnabled = false,
+            themeTransitionEnabled = false,
+            content = content,
+        )
     }
 }

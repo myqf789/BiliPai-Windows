@@ -15,8 +15,8 @@ actual object WebDavAutoBackupScheduler {
             return
         }
         val scheduler = SharedTaskSchedulerBridge.default(context)
-        runBlocking {
-            scheduler.enqueueUniquePeriodic(
+        runBlocking<Unit> {
+            scheduler.enqueue(
                 BackgroundTaskRequest(
                     id = WORK_ID,
                     tag = TASK_TAG,
@@ -29,8 +29,8 @@ actual object WebDavAutoBackupScheduler {
 
     actual fun cancel(context: PlatformContext) {
         val scheduler = SharedTaskSchedulerBridge.default(context)
-        runBlocking {
-            scheduler.cancelById(WORK_ID)
+        runBlocking<Unit> {
+            scheduler.cancel(WORK_ID)
         }
     }
 }

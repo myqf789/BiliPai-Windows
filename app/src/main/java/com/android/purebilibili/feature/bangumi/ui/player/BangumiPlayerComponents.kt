@@ -124,11 +124,6 @@ import com.android.purebilibili.core.ui.AppShapes
 import com.android.purebilibili.core.ui.ContainerLevel
 
 /**
- * 手势模式枚举
- */
-enum class BangumiGestureMode { None, Brightness, Volume, Seek, SwipeToFullscreen }
-
-/**
  * 增强版播放器视图
  * 支持：左侧亮度调节、右侧音量调节、进度拖动、弹幕显示、倍速、弹幕设置
  */
@@ -1142,7 +1137,7 @@ fun BangumiPlayerView(
 }
 
 /**
- * 可拖动的迷你进度条（竖屏模式） - 紧凑样式
+ * 可拖动的迷你进度条（竖屏模式） - ExoPlayer 桥接层
  */
 @Composable
 fun BangumiMiniProgressBar(
@@ -1152,9 +1147,7 @@ fun BangumiMiniProgressBar(
     var progress by remember { mutableFloatStateOf(0f) }
     var bufferedProgress by remember { mutableFloatStateOf(0f) }
     var isDragging by remember { mutableStateOf(false) }
-    var dragProgress by remember { mutableFloatStateOf(0f) }
 
-    // 定期更新进度
     LaunchedEffect(player) {
         while (true) {
             if (player.duration > 0 && !isDragging) {
@@ -1165,246 +1158,14 @@ fun BangumiMiniProgressBar(
         }
     }
 
-    Box(
-        modifier = modifier
-            .height(12.dp)
-            .pointerInput(Unit) {
-                detectTapGestures { offset ->
-                    val fraction = (offset.x / size.width).coerceIn(0f, 1f)
-                    val seekPosition = (fraction * player.duration).toLong()
-                    player.seekTo(seekPosition)
-                }
-            }
-            .pointerInput(Unit) {
-                detectDragGestures(
-                    onDragStart = { offset ->
-                        isDragging = true
-                        dragProgress = (offset.x / size.width).coerceIn(0f, 1f)
-                    },
-                    onDragEnd = {
-                        val seekPosition = (dragProgress * player.duration).toLong()
-                        player.seekTo(seekPosition)
-                        isDragging = false
-                    },
-                    onDragCancel = { isDragging = false },
-                    onDrag = { _, dragAmount ->
-                        dragProgress = (dragProgress + dragAmount.x / size.width).coerceIn(0f, 1f)
-                    }
-                )
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        // 进度条容器 - 实际显示的细条
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(3.dp)
-                .background(MediaContrastPalette.Track)
-        ) {
-            // 缓冲进度
-            Box(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(bufferedProgress.coerceIn(0f, 1f))
-                    .background(Color.White.copy(alpha = 0.3f))
-            )
-            // 播放进度
-            Box(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth((if (isDragging) dragProgress else progress).coerceIn(0f, 1f))
-                    .background(AppContentColors.accent())
-            )
-        }
-    }
-}
-
-/**
- * 番剧画质选择菜单
- */
-@Composable
-fun BangumiQualityMenu(
-    qualities: List<String>,
-    qualityIds: List<Int>,
-    currentQualityId: Int,
-    onQualitySelected: (Int) -> Unit,
-    onDismiss: () -> Unit
-) {
-    fun getQualityTag(qn: Int): String? {
-        return when (qn) {
-            127, 126, 125, 120, 116, 112 -> "大会员"
-            else -> null
-        }
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.5f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) { onDismiss() },
-        contentAlignment = Alignment.Center
-    ) {
-        AppSurface(
-            modifier = Modifier
-                .widthIn(min = 200.dp, max = 280.dp)
-                .clip(AppShapes.container(ContainerLevel.Card))
-                .clickable(enabled = false) {},
-            color = AppSurfaceTokens.cardContainer(),
-            shape = AppShapes.container(ContainerLevel.Card),
-            tonalElevation = 8.dp
-        ) {
-            Column(modifier = Modifier.padding(vertical = 8.dp)) {
-                AppText(
-                    text = "画质选择",
-                    color = AppContentColors.primaryText(),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-                )
-                AppHorizontalDivider(color = AppSurfaceTokens.divider())
-
-                qualities.forEachIndexed { index, quality ->
-                    val qn = qualityIds.getOrNull(index) ?: 0
-                    val isSelected = qn == currentQualityId
-                    val tag = getQualityTag(qn)
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onQualitySelected(qn) }
-                            .background(if (isSelected) AppContentColors.accent().copy(alpha = 0.15f) else Color.Transparent)
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        AppText(
-                            text = quality,
-                            color = if (isSelected) AppContentColors.link() else AppContentColors.primaryText(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                        )
-
-                        if (tag != null) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            AppSurface(
-                                color = AppContentColors.accent(),
-                                shape = AppShapes.container(ContainerLevel.Tag)
-                            ) {
-                                AppText(
-                                    text = tag,
-                                    color = AppContentColors.onAccent(),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Medium,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.weight(1f))
-
-                        if (isSelected) {
-                            AppIcon(
-                                Icons.Outlined.Check,
-                                contentDescription = null,
-                                tint = AppContentColors.accent(),
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- *  [优化] 细进度条组件 - 参考普通视频播放器的 VideoProgressBar 样式
- * 3dp 高度的细进度条，带圆角和可拖动的圆点滑块
- */
-@Composable
-fun BangumiSlimProgressBar(
-    progress: Float,
-    onProgressChange: (Float) -> Unit,
-    onSeekFinished: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var isDragging by remember { mutableStateOf(false) }
-    var tempProgress by remember { mutableFloatStateOf(progress) }
-    val primaryColor = AppContentColors.accent()
-
-    // 同步外部进度
-    LaunchedEffect(progress) {
-        if (!isDragging) {
-            tempProgress = progress
-        }
-    }
-
-    val displayProgress = if (isDragging) tempProgress else progress
-
-    Box(
-        modifier = modifier
-            .height(48.dp)
-            .pointerInput(Unit) {
-                detectTapGestures { offset ->
-                    val newProgress = (offset.x / size.width).coerceIn(0f, 1f)
-                    onProgressChange(newProgress)
-                    onSeekFinished()
-                }
-            }
-            .pointerInput(Unit) {
-                detectDragGestures(
-                    onDragStart = { offset ->
-                        isDragging = true
-                        tempProgress = (offset.x / size.width).coerceIn(0f, 1f)
-                        onProgressChange(tempProgress)
-                    },
-                    onDrag = { change, _ ->
-                        change.consume()
-                        tempProgress = (change.position.x / size.width).coerceIn(0f, 1f)
-                        onProgressChange(tempProgress)
-                    },
-                    onDragEnd = {
-                        isDragging = false
-                        onSeekFinished()
-                    },
-                    onDragCancel = {
-                        isDragging = false
-                        tempProgress = progress
-                    }
-                )
-            },
-        contentAlignment = Alignment.CenterStart
-    ) {
-        // 背景轨道
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(3.dp)
-                .background(Color.White.copy(alpha = 0.3f), AppShapes.container(ContainerLevel.Micro))
-        )
-
-        // 当前进度
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(displayProgress.coerceIn(0f, 1f))
-                .height(3.dp)
-                .background(primaryColor, AppShapes.container(ContainerLevel.Micro))
-        )
-
-        // 滑块（圆点）- 拖动时放大
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(displayProgress.coerceIn(0f, 1f))
-        ) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .size(if (isDragging) 16.dp else 12.dp)
-                    .offset { IntOffset(x = (if (isDragging) 8.dp else 6.dp).roundToPx(), y = 0) }
-                    .background(primaryColor, androidx.compose.foundation.shape.CircleShape)
-            )
-        }
-    }
+    BangumiMiniProgressBar(
+        progress = progress,
+        bufferedProgress = bufferedProgress,
+        onSeekFraction = { fraction ->
+            val seekPosition = (fraction * player.duration).toLong()
+            player.seekTo(seekPosition)
+        },
+        onDraggingChanged = { isDragging = it },
+        modifier = modifier,
+    )
 }

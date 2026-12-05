@@ -1,6 +1,6 @@
 package com.android.purebilibili.feature.download
 
-internal fun resolveOfflineVideoNavigationTask(
+fun resolveOfflineVideoNavigationTask(
     tasks: Collection<DownloadTask>,
     bvid: String,
     cid: Long,

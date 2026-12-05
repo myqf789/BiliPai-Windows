@@ -4,7 +4,7 @@ import com.android.purebilibili.core.platform.KeyValueStoreFactory
 import com.android.purebilibili.core.platform.PlatformContext
 import com.android.purebilibili.core.platform.edit
 import com.android.purebilibili.core.platform.monotonicElapsedMs
-import com.android.purebilibili.core.util.Logger
+import com.android.purebilibili.core.platform.PlatformLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -213,7 +213,7 @@ internal class NearbySession(context: PlatformContext) {
                         try { withNearbySocket(socket) { acceptConnection(socket) } }
                         catch (cancelled: CancellationException) { throw cancelled }
                         catch (error: Exception) {
-                            Logger.w(TAG, "acceptConnection failed: ${error.javaClass.simpleName}: ${error.cause?.javaClass?.simpleName}")
+                            PlatformLog.w(TAG, "acceptConnection failed: ${error.javaClass.simpleName}: ${error.cause?.javaClass?.simpleName}")
                         }
                         finally { connections -= socket; socket.close(); slots.release() }
                     }
@@ -537,7 +537,7 @@ internal class NearbySession(context: PlatformContext) {
         } catch (cancelled: CancellationException) {
             socket.close(); connections -= socket; throw cancelled
         } catch (error: Exception) {
-            Logger.w(TAG, "connect($stage) failed: ${error.javaClass.simpleName}: ${error.cause?.javaClass?.simpleName}")
+            PlatformLog.w(TAG, "connect($stage) failed: ${error.javaClass.simpleName}: ${error.cause?.javaClass?.simpleName}")
             socket.close(); connections -= socket
             throw NearbyConnectionFailure(nearbyConnectionHint(error, stage), error)
         }

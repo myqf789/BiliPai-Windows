@@ -1,6 +1,6 @@
 package com.android.purebilibili.feature.login
 
-import com.android.purebilibili.core.util.Logger
+import com.android.purebilibili.core.platform.PlatformLog
 import java.security.KeyFactory
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
@@ -31,7 +31,7 @@ object RsaEncryption {
             val encryptedBytes = cipher.doFinal(value.toByteArray())
             Base64.getEncoder().encodeToString(encryptedBytes)
         } catch (e: Exception) {
-            Logger.e(TAG, "Failed to encrypt password", e)
+            PlatformLog.e(TAG, "Failed to encrypt password", e)
             null
         }
     }

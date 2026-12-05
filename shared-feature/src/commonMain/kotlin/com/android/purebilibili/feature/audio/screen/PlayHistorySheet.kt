@@ -40,7 +40,7 @@ import com.android.purebilibili.core.ui.components.AppIconButton
 import com.android.purebilibili.core.ui.components.AppText
 import com.android.purebilibili.core.platform.LocalPlatformContext
 import com.android.purebilibili.core.ui.components.PageAwareAsyncImage
-import com.android.purebilibili.core.util.FormatUtils
+import com.android.purebilibili.feature.audio.audioBuildSizedImageUrl
 
 /** 最近播放：按播放时间倒序展示，含播放次数。点击立即切歌。 */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -132,7 +132,7 @@ fun PlayHistorySheet(
                         contentType = { "play_history_entry" },
                     ) { entry ->
                         val sizedCoverUrl = remember(entry.cover) {
-                            FormatUtils.buildSizedImageUrl(entry.cover, width = 160, height = 160)
+                            audioBuildSizedImageUrl(entry.cover, widthPx = 160, heightPx = 160)
                         }
                         val subtitle = remember(entry.owner, entry.playCount) {
                             "${entry.owner.ifBlank { "未知 UP" }} · 播放 ${entry.playCount} 次"

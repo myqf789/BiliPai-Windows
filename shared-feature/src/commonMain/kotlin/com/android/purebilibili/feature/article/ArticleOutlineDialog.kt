@@ -28,7 +28,7 @@ internal fun ArticleOutlineDialog(
     onSelect: (ArticleOutlineEntry) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val listMaxHeight = (LocalWindowSizeClass.current.heightDp.value - 200).coerceIn(48, 420).dp
+    val listMaxHeight = (LocalWindowSizeClass.current.heightDp.value - 200f).coerceIn(48f, 420f).dp
     val listState = rememberLazyListState(
         initialFirstVisibleItemIndex = entries.indexOfFirst { it.blockIndex == currentBlock }.coerceAtLeast(0),
     )

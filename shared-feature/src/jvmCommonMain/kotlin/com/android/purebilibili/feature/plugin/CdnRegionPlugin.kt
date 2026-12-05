@@ -133,6 +133,11 @@ class CdnRegionPlugin : BuiltinPlugin, PlaybackCdnPlugin, CdnTransferControls {
     private val currentNetworkKey: String?
         get() = CdnSpeedTest.currentNetworkKey(PluginManager.getContext())
 
+    companion object {
+        @Volatile
+        var activeMediaUrlProvider: () -> String? = { null }
+    }
+
     override suspend fun onEnable() {
         val context = PluginManager.getContext()
         cache = withContext(Dispatchers.IO) { CdnRegionPluginStore.read(context) }
@@ -385,8 +390,7 @@ class CdnRegionPlugin : BuiltinPlugin, PlaybackCdnPlugin, CdnTransferControls {
         }
         LaunchedEffect(Unit) {
             while (currentCoroutineContext().isActive) {
-                val mediaUrl = com.android.purebilibili.feature.video.player.MiniPlayerManager
-                    .getInstanceOrNull()?.player?.currentMediaItem?.localConfiguration?.uri?.toString()
+                val mediaUrl = activeMediaUrlProvider()
                 mediaUrl?.let(CdnTransferRuntime::observeMediaUrl)
                 val session = activePlaybackSessionOrNull()
                 val observed = CdnTransferRuntime.recentMediaUrls().map { url ->

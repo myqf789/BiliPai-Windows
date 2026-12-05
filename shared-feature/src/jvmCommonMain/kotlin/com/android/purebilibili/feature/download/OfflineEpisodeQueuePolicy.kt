@@ -8,7 +8,7 @@ private val PAGE_LABEL_REGEX = Regex("""^\s*[Pp](\d+)\b""")
 private val CHINESE_EPISODE_REGEX = Regex("""第\s*(\d+)\s*[集话讲章回期]""")
 private val EP_PREFIX_REGEX = Regex("""\b[Ee][Pp]?\s*(\d+)\b""")
 
-internal fun resolveOfflineEpisodeQueue(
+fun resolveOfflineEpisodeQueue(
     tasks: Collection<DownloadTask>,
     currentTask: DownloadTask
 ): List<DownloadTask> {
@@ -33,7 +33,7 @@ internal fun resolveOfflineEpisodeQueue(
         )
 }
 
-internal fun resolveAllOfflinePlayableTasks(
+fun resolveAllOfflinePlayableTasks(
     tasks: Collection<DownloadTask>,
     isAudioOnly: Boolean,
     currentGroupKey: String? = null,
@@ -57,7 +57,7 @@ internal fun resolveAllOfflinePlayableTasks(
         )
 }
 
-internal fun resolveOfflineEpisodeSortIndex(task: DownloadTask): Int {
+fun resolveOfflineEpisodeSortIndex(task: DownloadTask): Int {
     if (task.episodeSortIndex > 0) return task.episodeSortIndex
     val candidates = listOf(task.episodeLabel.orEmpty(), task.title)
     for (text in candidates) {
@@ -69,7 +69,7 @@ internal fun resolveOfflineEpisodeSortIndex(task: DownloadTask): Int {
     return Int.MAX_VALUE
 }
 
-internal fun resolveOfflinePlayerDisplayTitle(task: DownloadTask): String {
+fun resolveOfflinePlayerDisplayTitle(task: DownloadTask): String {
     val groupTitle = task.groupTitle?.trim().orEmpty()
     val episode = task.episodeLabel?.trim().orEmpty()
     val rawTitle = task.title.trim()
@@ -86,7 +86,7 @@ internal fun resolveOfflinePlayerDisplayTitle(task: DownloadTask): String {
     }
 }
 
-internal fun resolveOfflineEpisodeAfterPlayback(
+fun resolveOfflineEpisodeAfterPlayback(
     queue: List<DownloadTask>,
     currentIndex: Int,
     behavior: PlaybackCompletionBehavior,

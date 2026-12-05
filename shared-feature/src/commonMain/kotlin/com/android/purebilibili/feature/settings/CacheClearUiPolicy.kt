@@ -1,5 +1,6 @@
 package com.android.purebilibili.feature.settings
 
+import com.android.purebilibili.core.platform.currentEpochMillis
 import com.android.purebilibili.core.store.SettingsManager
 import com.android.purebilibili.core.util.CacheClearTarget
 import com.android.purebilibili.core.util.CacheUtils
@@ -96,7 +97,7 @@ internal fun resolveAutoCacheClearStatusSummary(
     thresholdGb: Int,
     reclaimableDiskBytes: Long?,
     lastAutoClearAtMillis: Long,
-    nowMillis: Long = System.currentTimeMillis()
+    nowMillis: Long = currentEpochMillis()
 ): String = buildList {
     add(
         if (interval == SettingsManager.AutoCacheClearInterval.NEVER) {

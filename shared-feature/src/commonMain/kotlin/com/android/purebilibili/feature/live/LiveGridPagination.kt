@@ -7,10 +7,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 
-internal const val LIVE_GRID_LOAD_MORE_KEY = "live_grid_load_more"
+const val LIVE_GRID_LOAD_MORE_KEY = "live_grid_load_more"
 
 @Composable
-internal fun LiveGridPagination(
+fun LiveGridPagination(
     grid: LazyGridState,
     enabled: Boolean,
     nextPage: Int,

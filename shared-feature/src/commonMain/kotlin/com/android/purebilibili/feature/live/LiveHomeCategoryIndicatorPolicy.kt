@@ -2,7 +2,7 @@ package com.android.purebilibili.feature.live
 
 import com.android.purebilibili.core.ui.CompactCapsuleChromeSpec
 
-internal data class LiveCategorySegmentedControlSpec(
+data class LiveCategorySegmentedControlSpec(
     val itemWidthDp: Int?,
     val heightDp: Int,
     val indicatorHeightDp: Int,
@@ -12,7 +12,7 @@ internal data class LiveCategorySegmentedControlSpec(
     val edgeBufferDp: Int,
 )
 
-internal fun resolveLiveHomeCategorySelectedIndex(
+fun resolveLiveHomeCategorySelectedIndex(
     selectedAreaId: Int,
     areaIds: List<Int>
 ): Int {
@@ -21,7 +21,7 @@ internal fun resolveLiveHomeCategorySelectedIndex(
     return if (areaIndex >= 0) areaIndex + 1 else 0
 }
 
-internal fun resolveLiveHomeCategorySegmentedControlSpec(
+fun resolveLiveHomeCategorySegmentedControlSpec(
     compactChrome: CompactCapsuleChromeSpec,
 ): LiveCategorySegmentedControlSpec {
     return LiveCategorySegmentedControlSpec(
@@ -37,7 +37,7 @@ internal fun resolveLiveHomeCategorySegmentedControlSpec(
     )
 }
 
-internal fun resolveLiveHomeCategoryFollowScrollTarget(
+fun resolveLiveHomeCategoryFollowScrollTarget(
     indicatorPosition: Float,
     itemWidthPx: Float,
     itemCount: Int,
@@ -63,7 +63,7 @@ internal fun resolveLiveHomeCategoryFollowScrollTarget(
     return rawTarget.toInt().coerceIn(0, maxScrollPx.toInt())
 }
 
-internal fun resolveLiveAreaParentSegmentedControlSpec(
+fun resolveLiveAreaParentSegmentedControlSpec(
     compactChrome: CompactCapsuleChromeSpec,
 ): LiveCategorySegmentedControlSpec {
     return LiveCategorySegmentedControlSpec(

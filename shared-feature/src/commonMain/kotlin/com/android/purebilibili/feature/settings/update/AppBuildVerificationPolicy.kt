@@ -42,8 +42,8 @@ internal fun resolveAppBuildVerificationState(
     localApkSha256: String?,
     remoteRelease: AppUpdateCheckResult?
 ): AppBuildVerificationState {
-    val normalizedCurrentVersion = AppUpdateChecker.normalizeVersion(currentVersion)
-    val normalizedLocalTag = AppUpdateChecker.normalizeVersion(localReleaseTag)
+    val normalizedCurrentVersion = com.android.purebilibili.data.repository.ReleaseVersionPolicy.normalizeVersion(currentVersion)
+    val normalizedLocalTag = com.android.purebilibili.data.repository.ReleaseVersionPolicy.normalizeVersion(localReleaseTag)
     val hasEmbeddedProvenance = localBuildCommitSha.isNotBlank() &&
         !localBuildCommitSha.equals("local", ignoreCase = true) &&
         localWorkflowRunId.isNotBlank()
@@ -65,7 +65,7 @@ internal fun resolveAppBuildVerificationState(
     val metadataMatchesLocalBuild = if (remoteRelease?.buildMetadata != null) {
         remoteCommit == localBuildCommitSha &&
             remoteRunId == localWorkflowRunId &&
-            AppUpdateChecker.normalizeVersion(remoteTag.orEmpty()) == normalizedLocalTag
+            com.android.purebilibili.data.repository.ReleaseVersionPolicy.normalizeVersion(remoteTag.orEmpty()) == normalizedLocalTag
     } else {
         false
     }

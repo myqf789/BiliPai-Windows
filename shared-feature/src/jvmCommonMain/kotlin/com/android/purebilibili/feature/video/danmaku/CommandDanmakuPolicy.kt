@@ -4,8 +4,15 @@ import com.android.purebilibili.danmaku.parser.*
 import com.android.purebilibili.data.model.response.GradeDanmakuSummary
 import com.android.purebilibili.data.model.response.parseGradeDanmakuSummary
 
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
 
 enum class CommandDanmakuType {
     UP,
@@ -208,7 +215,7 @@ internal fun buildCommandDanmakuItem(cmd: DanmakuProto.CommandDm): CommandDanmak
             else -> text
         },
         startTimeMs = cmd.progress.coerceAtLeast(0).toLong(),
-        durationMs = attentionExtra?.optLong("duration", 0L)?.takeIf { it > 0L }
+        durationMs = attentionExtra?.jsonLong("duration", 0L)?.takeIf { it > 0L }
             ?: COMMAND_DANMAKU_OVERLAY_DURATION_MS,
         iconUrl = extractJsonString(extra, "icon").orEmpty(),
         linkAid = extractJsonLong(extra, "aid") ?: 0L,
@@ -217,9 +224,9 @@ internal fun buildCommandDanmakuItem(cmd: DanmakuProto.CommandDm): CommandDanmak
         posX = extractJsonFloat(extra, "posX") ?: 0f,
         posY = extractJsonFloat(extra, "posY") ?: 0f,
         attentionType = extractJsonLong(extra, "type")?.toInt() ?: 0,
-        positionXRatio = attentionExtra?.optDouble("posX_2", Double.NaN)
+        positionXRatio = attentionExtra?.jsonDouble("posX_2", Double.NaN)
             ?.takeIf { it.isFinite() }?.toFloat()?.div(100f)?.coerceIn(0f, 1f),
-        positionYRatio = attentionExtra?.optDouble("posY_2", Double.NaN)
+        positionYRatio = attentionExtra?.jsonDouble("posY_2", Double.NaN)
             ?.takeIf { it.isFinite() }?.toFloat()?.div(100f)?.coerceIn(0f, 1f)
     )
 }
@@ -267,16 +274,16 @@ private fun parseVoteDanmakuData(
 
     if (payloadJson != null) {
         voteId = if (kind == VoteDanmakuKind.GRADE) {
-            payloadJson.optString("grade_id", "").orEmpty()
-                .ifBlank { payloadJson.optString("id", "").orEmpty() }
+            payloadJson.jsonString("grade_id")
+                .ifBlank { payloadJson.jsonString("id") }
         } else {
-            payloadJson.optString("vote_id", "").orEmpty()
-                .ifBlank { payloadJson.optString("id", "").orEmpty() }
-                .ifBlank { payloadJson.optString("grade_id", "").orEmpty() }
+            payloadJson.jsonString("vote_id")
+                .ifBlank { payloadJson.jsonString("id") }
+                .ifBlank { payloadJson.jsonString("grade_id") }
         }
-        title = if (kind == VoteDanmakuKind.GRADE) payloadJson.optString("msg", "").orEmpty() else ""
-        title = title.ifBlank { payloadJson.optString("title", "").orEmpty() }
-            .ifBlank { payloadJson.optString("question", "").orEmpty() }
+        title = if (kind == VoteDanmakuKind.GRADE) payloadJson.jsonString("msg") else ""
+        title = title.ifBlank { payloadJson.jsonString("title") }
+            .ifBlank { payloadJson.jsonString("question") }
         options = parseVoteOptions(payloadJson, kind)
     }
 
@@ -310,11 +317,11 @@ private fun parseVoteDanmakuData(
             null
         },
         selectedIndex = if (kind != VoteDanmakuKind.GRADE) {
-            payloadJson?.optInt("my_vote", 0)?.takeIf { it > 0 }
+            payloadJson?.jsonInt("my_vote", 0)?.takeIf { it > 0 }
         } else {
             null
         },
-        durationMs = payloadJson?.optLong("duration", 0L)?.takeIf { it > 0L }
+        durationMs = payloadJson?.jsonLong("duration", 0L)?.takeIf { it > 0L }
             ?: VOTE_DANMAKU_OVERLAY_DURATION_MS
     )
 }
@@ -325,82 +332,98 @@ private fun parseVoteDanmakuData(
  * - 数组 of 字符串: ["A","B"]
  * - 对象 map: {"1":"A","2":"B"}
  */
-private fun parseVoteOptions(json: JSONObject, kind: VoteDanmakuKind): List<VoteOption>? {
-    val raw = json.opt("options") ?: json.opt("choices") ?: return null
+private fun parseVoteOptions(json: JsonObject, kind: VoteDanmakuKind): List<VoteOption>? {
+    val raw = json["options"] ?: json["choices"] ?: return null
     val result = mutableListOf<VoteOption>()
 
     when (raw) {
-        is JSONArray -> {
-            for (i in 0 until raw.length()) {
-                val element = raw.opt(i) ?: continue
+        is JsonArray -> {
+            raw.forEachIndexed { i, element ->
                 when (element) {
-                    is JSONObject -> {
+                    is JsonObject -> {
                         val optionIndex = if (kind == VoteDanmakuKind.GRADE) null else {
-                            element.optInt("idx", 0).takeIf { it > 0 }
-                                ?: element.optInt("opt_idx", 0).takeIf { it > 0 }
+                            element.jsonInt("idx", 0).takeIf { it > 0 }
+                                ?: element.jsonInt("opt_idx", 0).takeIf { it > 0 }
                                 ?: (i + 1)
                         }
-                        val id = element.optString("id", "").orEmpty()
-                            .ifBlank { element.optString("value", "").orEmpty() }
+                        val id = element.jsonString("id")
+                            .ifBlank { element.jsonString("value") }
                             .ifBlank { optionIndex?.toString() ?: i.toString() }
-                        val score = element.optInt("score", -1).takeIf { it >= 0 }
-                        val label = element.optString("title", "").orEmpty()
-                            .ifBlank { element.optString("name", "").orEmpty() }
-                            .ifBlank { element.optString("text", "").orEmpty() }
-                            .ifBlank { element.optString("label", "").orEmpty() }
-                            .ifBlank { element.optString("desc", "").orEmpty() }
-                            .ifBlank { element.optString("opt_desc", "").orEmpty() }
+                        val score = element.jsonInt("score", -1).takeIf { it >= 0 }
+                        val label = element.jsonString("title")
+                            .ifBlank { element.jsonString("name") }
+                            .ifBlank { element.jsonString("text") }
+                            .ifBlank { element.jsonString("label") }
+                            .ifBlank { element.jsonString("desc") }
+                            .ifBlank { element.jsonString("opt_desc") }
                             // 打分弹幕选项可能只有 id+score，用分数兜底做可读标签
                             .ifBlank { score?.toString().orEmpty() }
                         if (label.isNotBlank()) {
                             result.add(VoteOption(id = id, label = label, score = score, optionIndex = optionIndex))
                         }
                     }
-                    is String -> {
-                        if (element.isNotBlank()) {
+                    is JsonPrimitive -> {
+                        val intVal = element.intOrNull
+                        val textVal = element.contentOrNull.orEmpty()
+                        if (element.isString) {
+                            if (textVal.isNotBlank()) {
+                                result.add(VoteOption(
+                                    id = i.toString(),
+                                    label = textVal,
+                                    optionIndex = if (kind == VoteDanmakuKind.GRADE) null else i + 1
+                                ))
+                            }
+                        } else if (intVal != null) {
                             result.add(VoteOption(
-                                id = i.toString(),
-                                label = element,
+                                id = textVal,
+                                label = textVal,
+                                score = intVal,
                                 optionIndex = if (kind == VoteDanmakuKind.GRADE) null else i + 1
                             ))
                         }
                     }
-                    is Number -> {
-                        result.add(VoteOption(
-                            id = element.toString(),
-                            label = element.toString(),
-                            score = element.toInt(),
-                            optionIndex = if (kind == VoteDanmakuKind.GRADE) null else i + 1
-                        ))
-                    }
+                    else -> Unit
                 }
             }
         }
-        is JSONObject -> {
-            val keys = raw.keys()
-            while (keys.hasNext()) {
-                val key = keys.next()
-                val value = raw.optString(key, "").orEmpty()
+        is JsonObject -> {
+            for ((key, valueEl) in raw.entries) {
+                val value = (valueEl as? JsonPrimitive)?.contentOrNull.orEmpty()
                 if (value.isNotBlank()) {
                     result.add(VoteOption(
                         id = key,
                         label = value,
                         optionIndex = if (kind == VoteDanmakuKind.GRADE) null else {
-                            key.toIntOrNull()?.takeIf { it > 0 } ?: result.size + 1
+                            key.toIntOrNull()?.takeIf { it > 0 } ?: (result.size + 1)
                         }
                     ))
                 }
             }
         }
+        else -> Unit
     }
 
     return result.takeIf { it.isNotEmpty() }
 }
 
-private fun parseJsonObject(raw: String): JSONObject? {
+private fun JsonObject.jsonString(key: String): String =
+    (this[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
+
+private fun JsonObject.jsonInt(key: String, default: Int): Int =
+    (this[key] as? JsonPrimitive)?.intOrNull ?: default
+
+private fun JsonObject.jsonLong(key: String, default: Long): Long =
+    (this[key] as? JsonPrimitive)?.longOrNull ?: default
+
+private fun JsonObject.jsonDouble(key: String, default: Double): Double =
+    (this[key] as? JsonPrimitive)?.doubleOrNull ?: default
+
+private fun parseJsonObject(raw: String): JsonObject? {
     return try {
         val trimmed = raw.trim()
-        if (trimmed.startsWith("{") && trimmed.endsWith("}")) JSONObject(trimmed) else null
+        if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+            Json.parseToJsonElement(trimmed) as? JsonObject
+        } else null
     } catch (_: Exception) {
         null
     }
@@ -456,16 +479,16 @@ private fun extractTextFromJson(rawJson: String): String? {
     }?.let { return it }
 
     return try {
-        val json = JSONObject(rawJson)
+        val json = Json.parseToJsonElement(rawJson).jsonObject
 
         TEXT_FIELD_CANDIDATES.firstNotNullOfOrNull { key ->
-            sanitizeText(json.optString(key).orEmpty())
+            sanitizeText(json.jsonString(key))
         } ?: run {
-            val nested = json.optJSONObject("data")
-                ?: json.optJSONObject("extra")
+            val nested = (json["data"] as? JsonObject)
+                ?: (json["extra"] as? JsonObject)
             nested?.let { nestedJson ->
                 TEXT_FIELD_CANDIDATES.firstNotNullOfOrNull { key ->
-                    sanitizeText(nestedJson.optString(key).orEmpty())
+                    sanitizeText(nestedJson.jsonString(key))
                 }
             }
         }

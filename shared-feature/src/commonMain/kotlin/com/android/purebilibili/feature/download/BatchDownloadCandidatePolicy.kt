@@ -4,7 +4,7 @@ import com.android.purebilibili.data.model.response.BangumiDetail
 import com.android.purebilibili.data.model.response.BangumiEpisode
 import com.android.purebilibili.data.model.response.ViewInfo
 
-internal data class BatchDownloadCandidate(
+data class BatchDownloadCandidate(
     val id: String,
     val bvid: String,
     val cid: Long,
@@ -25,7 +25,7 @@ internal data class BatchDownloadCandidate(
     val ownerFace: String = "",
 )
 
-internal fun resolveBatchDownloadCandidates(
+fun resolveBatchDownloadCandidates(
     info: ViewInfo,
     detailsByBvid: Map<String, ViewInfo> = emptyMap(),
 ): List<BatchDownloadCandidate> {
@@ -134,7 +134,7 @@ internal fun resolveBatchDownloadCandidates(
     return emptyList()
 }
 
-internal fun resolveBatchDownloadCandidate(
+fun resolveBatchDownloadCandidate(
     info: ViewInfo,
     targetBvid: String,
     targetCid: Long
@@ -143,7 +143,7 @@ internal fun resolveBatchDownloadCandidate(
         .firstOrNull { it.bvid == targetBvid && it.cid == targetCid }
 }
 
-internal fun buildBangumiBatchDownloadCandidates(
+fun buildBangumiBatchDownloadCandidates(
     detail: BangumiDetail,
     episodes: List<BangumiEpisode>,
     isCourse: Boolean,
@@ -200,7 +200,7 @@ internal fun buildBangumiBatchDownloadCandidates(
 }
 
 
-internal fun regroupCompletedDownloadCandidates(
+fun regroupCompletedDownloadCandidates(
     tasks: Map<String, DownloadTask>,
     group: DownloadListEntry.MultiPartGroup,
     candidates: List<BatchDownloadCandidate>,

@@ -8,7 +8,7 @@ import com.android.purebilibili.feature.video.ui.components.PiliPlusDanmakuGlyph
 
 /** 直播弹幕入口复用普通视频字形，保留独立的开启与关闭状态。 */
 @Composable
-internal fun LiveDanmakuControlIcon(
+fun LiveDanmakuControlIcon(
     enabled: Boolean = true,
     tint: Color = Color.White,
     modifier: Modifier = Modifier,

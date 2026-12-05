@@ -3,7 +3,7 @@ package com.android.purebilibili.feature.video.playback.next
 import com.android.purebilibili.data.model.response.ViewInfo
 
 /** An immutable, clickable snapshot. Looking ahead never advances the playback queue. */
-internal data class NextWatchSuggestion(
+data class NextWatchSuggestion(
     val sourceBvid: String,
     val sourceCid: Long,
     val bvid: String,
@@ -15,17 +15,17 @@ internal data class NextWatchSuggestion(
     val playlistIndex: Int? = null,
 )
 
-internal fun isNextWatchWindow(durationMs: Long, positionMs: Long): Boolean =
+fun isNextWatchWindow(durationMs: Long, positionMs: Long): Boolean =
     durationMs > 5_000 && positionMs >= 0 && durationMs - positionMs in 1..5_000
 
 /** Media seconds, rounded up so the hint never shows zero before playback ends. */
-internal fun nextWatchRemainingSeconds(durationMs: Long, positionMs: Long): Int? {
+fun nextWatchRemainingSeconds(durationMs: Long, positionMs: Long): Int? {
     if (!isNextWatchWindow(durationMs, positionMs)) return null
     return ((durationMs - positionMs + 999) / 1_000).toInt()
 }
 
 /** Same-video CID navigation, independent of collection membership. */
-internal fun resolvePageWatchTarget(
+fun resolvePageWatchTarget(
     info: ViewInfo,
     forward: Boolean = true
 ): NextWatchSuggestion? {
@@ -41,7 +41,7 @@ internal fun resolvePageWatchTarget(
 }
 
 /** Cross-video collection navigation; external queues must never select this target. */
-internal fun resolveSeasonWatchTarget(
+fun resolveSeasonWatchTarget(
     info: ViewInfo,
     forward: Boolean = true,
     loopAtEnd: Boolean = false,

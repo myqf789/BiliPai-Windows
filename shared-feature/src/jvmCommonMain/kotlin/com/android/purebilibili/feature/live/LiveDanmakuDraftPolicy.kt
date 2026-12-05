@@ -6,7 +6,7 @@ import com.android.purebilibili.data.repository.LiveEmoticonItem
 import com.android.purebilibili.data.repository.appendLiveTextEmoticon
 
 /** 替换选中文本，插入后光标位于表情标记之后，取消旧的输入法组合范围。 */
-internal fun insertLiveTextEmoticon(
+fun insertLiveTextEmoticon(
     draft: TextFieldValue,
     item: LiveEmoticonItem,
     maxLength: Int,

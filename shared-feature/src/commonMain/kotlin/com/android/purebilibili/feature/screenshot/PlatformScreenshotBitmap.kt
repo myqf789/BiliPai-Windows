@@ -20,12 +20,12 @@ expect suspend fun captureCurrentAppWindow(context: PlatformContext): PlatformSc
 
 expect suspend fun captureAndSaveAppScreenshot(
     context: PlatformContext,
-    timestampMs: Long = System.currentTimeMillis(),
+    timestampMs: Long = com.android.purebilibili.core.platform.currentEpochMillis(),
 ): AppScreenshotResult
 
 expect suspend fun captureAndSaveAppScreenshotImage(
     context: PlatformContext,
-    timestampMs: Long = System.currentTimeMillis(),
+    timestampMs: Long = com.android.purebilibili.core.platform.currentEpochMillis(),
     includeBrandWatermark: Boolean = false,
     isDarkTheme: Boolean = false,
     watermarkContext: AppScreenshotWatermarkContext? = null,
@@ -55,7 +55,7 @@ expect suspend fun composeAppScreenshotWithTopWatermark(
 expect suspend fun cacheWatermarkedScreenshotForShare(
     context: PlatformContext,
     bitmap: PlatformScreenshotBitmap,
-    timestampMs: Long = System.currentTimeMillis(),
+    timestampMs: Long = com.android.purebilibili.core.platform.currentEpochMillis(),
 ): String?
 
 expect fun renderAppIconScreenshotBitmap(context: PlatformContext, sizePx: Int): PlatformScreenshotBitmap?

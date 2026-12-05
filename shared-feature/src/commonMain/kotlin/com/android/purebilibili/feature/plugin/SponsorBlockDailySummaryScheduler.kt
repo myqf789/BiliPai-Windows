@@ -1,6 +1,7 @@
 package com.android.purebilibili.feature.plugin
 
 import com.android.purebilibili.core.platform.PlatformContext
+import kotlin.concurrent.Volatile
 
 const val SPONSOR_BLOCK_DAILY_SUMMARY_TAG = "sponsor_block_daily_summary"
 

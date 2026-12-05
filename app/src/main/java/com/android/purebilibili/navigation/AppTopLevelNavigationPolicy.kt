@@ -23,7 +23,6 @@ internal data class BottomPagerRenderBudget(
 )
 
 internal const val BOTTOM_TAB_RENDER_BUDGET_HOLD_MILLIS = 220L
-internal const val BOTTOM_BAR_MAX_VISIBLE_ITEMS = 5
 internal const val OFFICIAL_VIDEO_CHILD_STALE_TIMEOUT_MS = 1_000L
 
 internal fun shouldAllowBottomPagerBackgroundWork(
@@ -180,16 +179,6 @@ internal fun shouldResetNavigation3BackStackForBottomPager(
     // secondary destination; rebuilding an existing MainHost invalidates the
     // composable that currently owns the pager mutation.
     return currentStack.size != 1 || currentStack.singleOrNull() != BiliPaiNavKey.MainHost
-}
-
-internal fun resolveVisibleBottomBarItems(
-    orderedVisibleTabIds: List<String>
-): List<BottomNavItem> {
-    return orderedVisibleTabIds
-        .mapNotNull { id -> BottomNavItem.entries.find { it.name == id } }
-        .distinct()
-        .take(BOTTOM_BAR_MAX_VISIBLE_ITEMS)
-        .ifEmpty { listOf(BottomNavItem.HOME) }
 }
 
 internal fun resolveActiveBottomTabRoute(

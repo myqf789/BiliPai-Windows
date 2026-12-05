@@ -1,0 +1,53 @@
+package com.android.purebilibili.feature.video.playback.next
+
+import com.android.purebilibili.data.model.response.UgcEpisode
+import com.android.purebilibili.data.model.response.UgcSeason
+import com.android.purebilibili.data.model.response.ViewInfo
+
+internal fun UgcEpisode.publishTimestamp(): Long? =
+    arc?.pubdate?.takeIf { it > 0L } ?: arc?.ctime?.takeIf { it > 0L }
+
+// Equal or missing timestamps retain their relative order from the collection response.
+internal fun List<UgcEpisode>.inPublishOrder(): List<UgcEpisode> =
+    sortedBy { it.publishTimestamp() ?: Long.MAX_VALUE }
+
+internal fun UgcSeason.episodesInPublishOrder(): List<UgcEpisode> =
+    sections.flatMap { it.episodes }.inPublishOrder()
+
+/** Shared by displayed episode order, lookahead, autoplay, and explicit previous/next. */
+internal object PiliPlaybackOrder {
+    private const val MAX_REVERSED_ENTRIES = 128
+    private val reversed = linkedMapOf<String, Boolean>()
+
+    private fun key(seasonId: Long, bvid: String): String =
+        if (seasonId > 0) "season:$seasonId" else "video:$bvid"
+
+    @Synchronized
+    fun setReversed(seasonId: Long, bvid: String, value: Boolean) {
+        val targetKey = key(seasonId, bvid)
+        reversed.remove(targetKey)
+        if (value) {
+            reversed[targetKey] = true
+            while (reversed.size > MAX_REVERSED_ENTRIES) {
+                reversed.remove(reversed.keys.first())
+            }
+        }
+    }
+
+    fun pageStep(bvid: String): Int = step(0L, bvid)
+
+    fun seasonStep(info: ViewInfo): Int {
+        val season = info.ugc_season
+        val id = season?.id?.takeIf { it > 0 }
+            ?: season?.sections?.firstOrNull { it.season_id > 0 }?.season_id ?: 0L
+        return step(id, info.bvid)
+    }
+
+    @Synchronized
+    private fun step(seasonId: Long, bvid: String): Int {
+        val targetKey = key(seasonId, bvid)
+        val value = reversed.remove(targetKey) ?: return 1
+        reversed[targetKey] = value
+        return if (value) -1 else 1
+    }
+}

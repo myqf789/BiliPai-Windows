@@ -262,81 +262,8 @@ import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.blur.Backdrop as MiuixBackdrop
 import com.android.purebilibili.core.ui.blur.rememberChromeBackdropSource
 
-internal enum class MusicGlassMaterialMode {
-    LIQUID,
-    FROSTED,
-    SURFACE,
-}
-
-internal data class MusicPlayerMaterial(
-    val mode: MusicGlassMaterialMode,
-    val backdropColor: Color,
-    val surfaceColor: Color,
-    val contentColor: Color,
-    val accentColor: Color,
-    val borderColor: Color,
-    val shadowColor: Color,
-    val likeColor: Color,
-)
-
-internal val LocalMusicPlayerMaterial = staticCompositionLocalOf {
-    MusicPlayerMaterial(
-        mode = MusicGlassMaterialMode.SURFACE,
-        backdropColor = Color.Unspecified,
-        surfaceColor = Color.Unspecified,
-        contentColor = Color.Unspecified,
-        accentColor = Color.Unspecified,
-        borderColor = Color.Unspecified,
-        shadowColor = Color.Unspecified,
-        likeColor = Color.Unspecified,
-    )
-}
-
-/** 当前听视频页前景色（随封面色板明暗切换，保证可读）。 */
-internal val MusicContentColor: Color
-    @Composable
-    @ReadOnlyComposable
-    get() = LocalMusicPlayerMaterial.current.contentColor
-
-/** 与视频播放器一致的主题强调色（控件高亮、进度、选中态）。 */
-internal val MusicAccentColor: Color
-    @Composable
-    @ReadOnlyComposable
-    get() = LocalMusicPlayerMaterial.current.accentColor
-
-internal val MusicLikeColor: Color
-    @Composable
-    @ReadOnlyComposable
-    get() = LocalMusicPlayerMaterial.current.likeColor
-
-internal val MusicShadowColor: Color
-    @Composable
-    @ReadOnlyComposable
-    get() = LocalMusicPlayerMaterial.current.shadowColor
-
-/**
- * 听视频/音乐页正文色：按背景亮度在可读 token 间切换，并确保高对比度。
- *
- * - 亮底 → [onLightBackground]（对应高对比暗色字）
- * - 暗底 → [onDarkBackground]（对应高对比亮色字）
- */
-internal fun resolveMusicPlayerContentColor(
-    backgroundColor: Color,
-    onLightBackground: Color,
-    onDarkBackground: Color,
-    lightLuminanceThreshold: Float = 0.45f,
-): Color {
-    val isLightBackground = backgroundColor.luminance() >= lightLuminanceThreshold
-    val target = if (isLightBackground) onLightBackground else onDarkBackground
-    val alternate = if (isLightBackground) onDarkBackground else onLightBackground
-    val targetContrast = calculateContrastRatio(target, backgroundColor)
-    val alternateContrast = calculateContrastRatio(alternate, backgroundColor)
-    return if (targetContrast >= alternateContrast) {
-        target
-    } else {
-        alternate
-    }
-}
+// MusicGlassMaterialMode, MusicPlayerMaterial, LocalMusicPlayerMaterial, MusicContentColor,
+// MusicAccentColor, MusicLikeColor, MusicShadowColor, resolveMusicPlayerContentColor live in :shared-feature's MusicPlayerThemeLocals.kt.
 
 internal fun resolveMusicPlayerThemeContentColors(
     colorScheme: ColorScheme,
@@ -364,38 +291,6 @@ internal fun resolveMusicImmersivePanelColor(
     fraction = darkOverlayFraction.coerceIn(0f, 1f),
 )
 
-/** Frosted glass container tint adapting to background color and dark/light environment. */
-@Composable
-internal fun resolveMusicGlassContainerColor(
-    glassTintColor: Color,
-    isDark: Boolean
-): Color {
-    val materialColor = LocalMusicPlayerMaterial.current.surfaceColor
-    if (materialColor != Color.Unspecified) return materialColor
-    val base = glassTintColor.takeOrElse { MaterialTheme.colorScheme.surface }
-    val tonalTarget = if (isDark) {
-        MaterialTheme.colorScheme.surfaceBright
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerLow
-    }
-    return lerp(base, tonalTarget, if (isDark) 0.24f else 0.40f)
-        .copy(alpha = if (isDark) 0.28f else 0.42f)
-}
-
-/** Frosted glass subtle border adapting to dark/light environment. */
-@Composable
-internal fun resolveMusicGlassBorderColor(
-    glassTintColor: Color,
-    isDark: Boolean
-): Color {
-    val materialColor = LocalMusicPlayerMaterial.current.borderColor
-    if (materialColor != Color.Unspecified) return materialColor
-    val base = glassTintColor.takeOrElse { MaterialTheme.colorScheme.surface }
-    val edge = if (isDark) AppContentColors.primaryText() else MaterialTheme.colorScheme.outline
-    return lerp(base, edge, if (isDark) 0.42f else 0.28f)
-        .copy(alpha = if (isDark) 0.30f else 0.22f)
-}
-
 /** Pick a theme accent that remains readable in the player controls and lyrics area. */
 internal fun resolveMusicPlayerAccentColor(primary: Color, inversePrimary: Color): Color {
     val brightestFloor = Color(0xFF4D4D4D)
@@ -412,8 +307,7 @@ internal val MusicArtworkScrimColors = listOf(
     Color.Black.copy(alpha = 0.50f),
 )
 
-internal val LocalMusicPlaybackPositionState =
-    staticCompositionLocalOf<androidx.compose.runtime.State<Long>?> { null }
+// LocalMusicPlaybackPositionState lives in :shared-feature's MusicPlayerThemeLocals.kt.
 
 internal val LocalMusicPlaybackPlayer =
     staticCompositionLocalOf<Player?> { null }
@@ -522,6 +416,7 @@ internal fun MusicPlayerContent(
     val themeSurfaceColor = com.android.purebilibili.feature.audio.lyrics.halcyon.PlayerPalette.Default.middle
     val adaptiveInfo = LocalAppWindowAdaptiveInfo.current
     val density = LocalDensity.current
+    EnsureAndroidPodcastListenPageBridge()
     var paletteColor by remember(themeSurfaceColor) { mutableStateOf(themeSurfaceColor) }
     var artworkBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
     var showQueue by remember { mutableStateOf(false) }
@@ -5829,91 +5724,6 @@ private fun MusicTopBar(
 }
 
 @Composable
-internal fun MusicBackButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    glassEnabled: Boolean = false,
-    miuixBackdrop: MiuixBackdrop? = null,
-    liquidGlassTuning: LiquidGlassTuning = resolveLiquidGlassTuning(progress = 0.5f),
-    glassTintColor: Color = Color.Unspecified,
-    isDarkEnvironment: Boolean = true,
-    iconTint: Color = Color.Unspecified,
-) {
-    GlassIconButton(
-        icon = rememberAppBackIcon(),
-        description = "返回",
-        glassEnabled = glassEnabled,
-        miuixBackdrop = miuixBackdrop,
-        liquidGlassTuning = liquidGlassTuning,
-        glassTintColor = glassTintColor,
-        isDarkEnvironment = isDarkEnvironment,
-        iconTint = iconTint,
-        modifier = modifier,
-        onClick = onClick,
-    )
-}
-
-@Composable
-private fun GlassIconButton(
-    icon: ImageVector,
-    description: String,
-    glassEnabled: Boolean,
-    miuixBackdrop: MiuixBackdrop?,
-    liquidGlassTuning: LiquidGlassTuning,
-    glassTintColor: Color = Color.Unspecified,
-    isDarkEnvironment: Boolean = true,
-    iconTint: Color = Color.Unspecified,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    val elasticState = rememberAppElasticPressState(visualSize = 48.dp)
-    val useLiquidGlass = glassEnabled && miuixBackdrop != null
-    val resolvedIconTint = if (iconTint != Color.Unspecified) iconTint else MusicContentColor
-    // This control owns its backdrop and press transform; native chrome must stay transparent.
-    CompositionLocalProvider(
-        LocalAppTopBarIconDecorationEnabled provides false,
-    ) {
-        AppIconButton(
-            onClick = onClick,
-            colors = AppIconButtonDefaults.colors(
-                containerColor = Color.Transparent,
-                disabledContainerColor = Color.Transparent,
-            ),
-            modifier = modifier
-                .size(48.dp)
-                .appElasticPress(state = elasticState, transformInBackdrop = useLiquidGlass)
-                .biliPaiFloatingDockShell(
-                    backdrop = miuixBackdrop,
-                    interactionLayerBlock = elasticState.layerBlock.takeIf { useLiquidGlass },
-                    interactionState = elasticState.takeIf { useLiquidGlass },
-                    containerColor = if (useLiquidGlass) {
-                        resolveBiliPaiBottomBarContainerColor(
-                            darkTheme = isDarkEnvironment,
-                            liquidGlassTuning = liquidGlassTuning,
-                        )
-                    } else resolveMusicGlassContainerColor(glassTintColor, isDarkEnvironment),
-                    pressProgress = 0f,
-                    shape = CircleShape,
-                    enabled = glassEnabled,
-                    blurEnabled = !glassEnabled,
-                    liquidGlassTuning = liquidGlassTuning,
-                )
-                .then(if (useLiquidGlass) Modifier else Modifier.border(
-                    width = 0.5.dp,
-                    color = resolveMusicGlassBorderColor(glassTintColor, isDarkEnvironment),
-                    shape = CircleShape
-                ))
-        ) {
-            AppIcon(
-                icon,
-                contentDescription = description,
-                tint = resolvedIconTint,
-            )
-        }
-    }
-}
-
-@Composable
 private fun GlassTextButton(
     label: String,
     glassEnabled: Boolean,
@@ -6586,7 +6396,4 @@ private suspend fun loadMusicArtwork(
     }.getOrNull()
 }
 
-internal fun formatMusicTime(ms: Long): String {
-    val totalSeconds = ms.coerceAtLeast(0L) / 1000L
-    return "%02d:%02d".format(totalSeconds / 60L, totalSeconds % 60L)
-}
+// formatMusicTime lives in :shared-feature's MusicPlayerThemeLocals.kt.

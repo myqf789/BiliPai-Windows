@@ -8,9 +8,9 @@ import com.android.purebilibili.feature.video.viewmodel.SubReplyPageRequest
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
-internal data class SubReplyPageChunk(val request: SubReplyPageRequest, val data: ReplyData)
+data class SubReplyPageChunk(val request: SubReplyPageRequest, val data: ReplyData)
 
-internal fun subReplyPagingSource(
+fun subReplyPagingSource(
     initialRequest: SubReplyPageRequest = SubReplyPageRequest(1, null),
     loadPage: suspend (SubReplyPageRequest) -> ReplyData,
 ): PagingSource<SubReplyPageRequest, SubReplyPageChunk> {

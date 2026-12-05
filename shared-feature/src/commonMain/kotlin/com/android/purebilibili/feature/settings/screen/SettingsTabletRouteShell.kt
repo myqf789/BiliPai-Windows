@@ -1,9 +1,6 @@
 package com.android.purebilibili.feature.settings.screen
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
-import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import com.android.purebilibili.core.util.AppFoldPosture
 import com.android.purebilibili.core.util.AppHingeOrientation
 import com.android.purebilibili.core.util.LocalAppWindowAdaptiveInfo
@@ -28,14 +25,11 @@ private fun rememberSettingsHasVerticalSeparatingHinge(): Boolean {
 }
 
 /** 与设置脚手架使用相同的窗口和铰链条件，避免单栏退化时误禁用页面导航。 */
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 fun settingsHasPersistentPanes(): Boolean {
-    val directive = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2())
     val windowWidthDp = LocalWindowSizeClass.current.widthDp.value.toInt()
     val hasVerticalHinge = rememberSettingsHasVerticalSeparatingHinge()
     return shouldUseSettingsSplitLayout(windowWidthDp, hasVerticalHinge) &&
-        directive.maxHorizontalPartitions > 1 &&
         LocalAppWindowAdaptiveInfo.current.posture != AppFoldPosture.Tabletop
 }
 

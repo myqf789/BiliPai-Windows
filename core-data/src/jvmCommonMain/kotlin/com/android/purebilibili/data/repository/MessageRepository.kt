@@ -47,7 +47,7 @@ object MessageRepository {
     private val api = NetworkModule.messageApi
     private val bilibiliApi = NetworkModule.api
     private val _readEvents = MutableSharedFlow<MessageReadEvent>()
-    internal val readEvents = _readEvents.asSharedFlow()
+    val readEvents = _readEvents.asSharedFlow()
 
     internal suspend fun notifyReadStateChanged(event: MessageReadEvent = MessageReadEvent.Changed) {
         _readEvents.emit(event)

@@ -181,25 +181,6 @@ object FeatureDrawableIcons {
             )
         }.build()
     }
-    val ic_dynamic_comment_bubble_24: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "ic_dynamic_comment_bubble_24",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f,
-        ).apply {
-            addPath(
-                pathData = PathParser().parsePathString("M5.19,15.8A8.9,7.3 0,1 1,8.3 17.86C6.8,18.8 5.0,19.5 3.3,19.6C4.1,18.4 4.7,17.1 5.19,15.8Z").toNodes(),
-                pathFillType = PathFillType.NonZero,
-                fill = SolidColor(Color.Black),
-                stroke = SolidColor(Color.Black),
-                strokeLineWidth = 1.9f,
-                strokeLineCap = StrokeCap.Round,
-                strokeLineJoin = StrokeJoin.Round,
-            )
-        }.build()
-    }
     val ic_home_nav_live_filled: ImageVector by lazy {
         ImageVector.Builder(
             name = "ic_home_nav_live_filled",
@@ -254,25 +235,6 @@ object FeatureDrawableIcons {
                 strokeLineWidth = 0f,
                 strokeLineCap = StrokeCap.Butt,
                 strokeLineJoin = StrokeJoin.Miter,
-            )
-        }.build()
-    }
-    val ic_settings_nearby_handoff_24: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "ic_settings_nearby_handoff_24",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f,
-        ).apply {
-            addPath(
-                pathData = PathParser().parsePathString("M8,13 L8,5 Q8,3 10,3 L19,3 Q21,3 21,5 L21,17 Q21,19 19,19 L15,19 M4,10 L10,10 Q11,10 11,11 L11,20 Q11,21 10,21 L4,21 Q3,21 3,20 L3,11 Q3,10 4,10 M13,10 L18,10 M16,8 L18,10 L16,12").toNodes(),
-                pathFillType = PathFillType.NonZero,
-                fill = SolidColor(Color.Black),
-                stroke = SolidColor(Color.Black),
-                strokeLineWidth = 1.8f,
-                strokeLineCap = StrokeCap.Round,
-                strokeLineJoin = StrokeJoin.Round,
             )
         }.build()
     }

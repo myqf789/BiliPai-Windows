@@ -207,7 +207,7 @@ private class DefaultVideoEngagementActions(
 class VideoEngagementViewModel(
     private val actions: VideoEngagementActions = DefaultVideoEngagementActions(),
     private val coinBalanceLoader: VideoCoinBalanceLoader = DefaultVideoCoinBalanceLoader,
-    private val tripleJumpEnabled: suspend (Context?) -> Boolean = { context ->
+    private val tripleJumpEnabled: suspend (PlatformContext?) -> Boolean = { context ->
         context != null && SettingsManager.getTripleJumpEnabled(context).first()
     }
 ) : ViewModel() {

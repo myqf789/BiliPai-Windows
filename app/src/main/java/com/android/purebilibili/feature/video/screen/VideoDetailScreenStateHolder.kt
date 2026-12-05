@@ -3672,7 +3672,7 @@ internal fun VideoDetailScreenStateHolder(
             }
             VideoDetailLocalBackTarget.NAVIGATE_BACK_KEEP_LANDSCAPE -> {
                 preserveLandscapeOnNavigationBack = true
-                activity?.let(com.android.purebilibili.feature.video.VideoActivityLauncher::keepLandscapeForBack)
+                activity?.let { VideoActivityLauncher.keepLandscapeForBack(it) }
                 handleBack()
                 true
             }

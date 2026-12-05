@@ -40,7 +40,7 @@ fun CircularGesturePercentText(
     val numeralStyle = textStyle.copy(fontFeatureSettings = "tnum")
 
     LaunchedEffect(target) {
-        val motion = motionTracker.update(target, SystemClock.uptimeMillis())
+        val motion = motionTracker.update(target, monotonicElapsedMs())
             ?: return@LaunchedEffect
         // Retarget from the current display value; cancellation never queues old numbers.
         launch {

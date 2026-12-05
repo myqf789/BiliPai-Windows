@@ -37,7 +37,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.platform.LocalUriHandler
 import com.android.purebilibili.core.platform.LocalPlatformContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,7 +61,7 @@ import com.android.purebilibili.core.ui.components.AppSurface
 import com.android.purebilibili.core.ui.components.AppSwitch
 import com.android.purebilibili.core.ui.AppShapes
 import com.android.purebilibili.core.ui.ContainerLevel
-import com.android.purebilibili.core.util.Logger
+import com.android.purebilibili.core.platform.PlatformLog
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -117,11 +116,11 @@ fun SplashWallpaperPickerSheet(
             importScope.launch {
                 try {
                     val file = if (target == WallpaperPickerTarget.HOME) importWallpaperMedia(
-                        context, uri, File(AppPaths.cacheDir, "wallpaper_imports"),
+                        context, uri, File(AppPaths.cacheDir(context, "wallpaper_imports")),
                     ) else importWallpaperImage(
                         context = context,
-                        source = uri,
-                        destinationDirectory = File(AppPaths.cacheDir, "wallpaper_imports"),
+                        sourceUri = uri,
+                        destinationDirectory = File(AppPaths.cacheDir(context, "wallpaper_imports")),
                     )
                     importedWallpaper = file
                     selectedUrl = file.toURI().toString()
@@ -131,7 +130,7 @@ fun SplashWallpaperPickerSheet(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
-                    Logger.w("SplashWallpaperPicker", "Unable to import selected wallpaper", error)
+                    PlatformLog.w("SplashWallpaperPicker", "Unable to import selected wallpaper", error)
                     PlatformToastBridge.show(context, "无法导入壁纸，请确认文件已下载到本机且格式受支持")
                 } finally {
                     isImportingWallpaper = false
@@ -339,7 +338,7 @@ fun SplashWallpaperPickerSheet(
                                 title = item.title.ifEmpty { "未命名" },
                             ) {
                                 AsyncImage(
-                                    model = ImageRequest.Builder(LocalPlatformContext.current)
+                                    model = ImageRequest.Builder(coil3.compose.LocalPlatformContext.current)
                                         .data(imageUrl)
                                         .crossfade(true)
                                         .build(),

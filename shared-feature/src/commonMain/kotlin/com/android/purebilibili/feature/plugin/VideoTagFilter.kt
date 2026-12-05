@@ -1,10 +1,13 @@
 package com.android.purebilibili.feature.plugin
 
+import com.android.purebilibili.core.platform.PlatformTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -12,14 +15,15 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal class VideoTagFilter(
     private val loadTags: suspend (String) -> List<String>,
     private val onFailure: (String, Exception) -> Unit = { _, _ -> },
-    private val nowMs: () -> Long = System::currentTimeMillis,
+    private val nowMs: () -> Long = { PlatformTime.currentTimeMillis() },
     private val maxCacheEntries: Int = 512,
     private val cacheTtlMs: Long = 30 * 60 * 1000L,
     private val batchTimeoutMs: Long = 4_000L,
 ) {
     private data class Entry(val tags: List<String>, val loadedAtMs: Long)
 
-    private val cache = LinkedHashMap<String, Entry>(16, 0.75f, true)
+    private val cache = LinkedHashMap<String, Entry>()
+    private val cacheMutex = Mutex()
     private val requests = Semaphore(4)
 
     suspend fun <T> filter(
@@ -58,12 +62,16 @@ internal class VideoTagFilter(
         }
     }
 
-    private fun cachedTags(bvid: String): List<String>? = synchronized(cache) {
-        val entry = cache[bvid] ?: return@synchronized null
+    private suspend fun cachedTags(bvid: String): List<String>? = cacheMutex.withLock {
+        val entry = cache[bvid] ?: return@withLock null
         if (nowMs() - entry.loadedAtMs >= cacheTtlMs) {
             cache.remove(bvid)
             null
-        } else entry.tags
+        } else {
+            cache.remove(bvid)
+            cache[bvid] = entry
+            entry.tags
+        }
     }
 
     private suspend fun tagsFor(bvid: String): List<String> {
@@ -79,7 +87,8 @@ internal class VideoTagFilter(
                 onFailure(bvid, error)
                 return@withPermit emptyList()
             }
-            synchronized(cache) {
+            cacheMutex.withLock {
+                cache.remove(bvid)
                 cache[bvid] = Entry(tags, nowMs())
                 while (cache.size > maxCacheEntries) {
                     val oldest = cache.entries.iterator()

@@ -17,7 +17,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 @androidx.compose.runtime.Immutable
-internal data class LiveMatchUiState(
+data class LiveMatchUiState(
     val date: LocalDate = LocalDate.now(),
     val gameId: Int = 0,
     val games: List<LiveMatchGame> = emptyList(),
@@ -32,17 +32,7 @@ internal data class LiveMatchUiState(
     val hasMore: Boolean = false,
 )
 
-internal fun liveMatchPlaybackBvid(url: String): String? =
-    Regex("(?:^|/)BV[0-9A-Za-z]{10}(?=$|[/?#])").find(url)?.value?.substringAfterLast('/')
-
-internal fun liveMatchImageUrl(url: String): String = when {
-    url.startsWith("//") -> "https:$url"
-    url.startsWith("/") -> "https://i0.hdslb.com$url"
-    url.startsWith("http://") -> "https://" + url.removePrefix("http://")
-    else -> url
-}
-
-internal class LiveMatchViewModel : ViewModel() {
+class LiveMatchViewModel : ViewModel() {
     private val mutableState = MutableStateFlow(LiveMatchUiState())
     val state = mutableState.asStateFlow()
     private var request: Job? = null

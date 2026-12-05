@@ -2,10 +2,40 @@ package com.android.purebilibili.feature.video.ui.overlay
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
+import com.android.purebilibili.core.player.resolveProgressFraction as resolveSharedProgressFraction
 import com.android.purebilibili.data.model.response.ViewPoint
 import com.android.purebilibili.feature.video.progress.PbpRidgeSample
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+
+fun resolveSeekDragCommitPositionMs(
+    dragStartPositionMs: Long,
+    latestDragPositionMs: Long
+): Long {
+    return if (latestDragPositionMs >= 0L) {
+        latestDragPositionMs
+    } else {
+        dragStartPositionMs.coerceAtLeast(0L)
+    }
+}
+
+fun resolveProgressFraction(
+    positionMs: Long,
+    durationMs: Long
+): Float {
+    return resolveSharedProgressFraction(positionMs, durationMs)
+}
+
+fun resolveSeekPositionFromTouch(
+    touchX: Float,
+    containerWidthPx: Float,
+    durationMs: Long
+): Long {
+    if (durationMs <= 0L || containerWidthPx <= 0f) return 0L
+    val fraction = (touchX / containerWidthPx).coerceIn(0f, 1f)
+    return (durationMs.toFloat() * fraction).roundToInt().toLong().coerceIn(0L, durationMs)
+}
 
 @Immutable
 internal data class VideoProgressScrubbingConfig(

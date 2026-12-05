@@ -68,7 +68,7 @@ internal fun resolveDebugThemeValues(
     }
 }
 
-internal fun flattenSettingsShareSections(
+fun flattenSettingsShareSections(
     sections: SettingsShareSections
 ): Map<String, JsonElement> {
     return buildMap {

@@ -2,13 +2,13 @@ package com.android.purebilibili.feature.audio.screen
 
 import kotlin.math.roundToInt
 
-internal fun resolveAudioNowPlayingCoverSizeDp(mergeProgress: Float, searchProgress: Float): Float =
+fun resolveAudioNowPlayingCoverSizeDp(mergeProgress: Float, searchProgress: Float): Float =
     32f - 4f * mergeProgress.coerceIn(0f, 1f) * (1f - searchProgress.coerceIn(0f, 1f))
 
-internal fun resolveAudioNowPlayingBarHeightDp(mergeProgress: Float, searchProgress: Float): Float =
+fun resolveAudioNowPlayingBarHeightDp(mergeProgress: Float, searchProgress: Float): Float =
     resolveAudioNowPlayingCoverSizeDp(mergeProgress, searchProgress) + 14f
 
-internal data class AudioNowPlayingBarRowMetrics(
+data class AudioNowPlayingBarRowMetrics(
     val coverPx: Int,
     val horizontalPaddingPx: Int,
     val spacerPx: Int,
@@ -20,21 +20,21 @@ internal data class AudioNowPlayingBarRowMetrics(
     val controlHeightPx: Int,
 )
 
-internal fun resolveAudioNowPlayingPrimaryProgress(searchProgress: Float): Float =
+fun resolveAudioNowPlayingPrimaryProgress(searchProgress: Float): Float =
     1f - searchProgress.coerceIn(0f, 1f)
 
-internal fun resolveAudioNowPlayingSupplementalProgress(
+fun resolveAudioNowPlayingSupplementalProgress(
     mergeProgress: Float,
     searchProgress: Float,
 ): Float = (1f - mergeProgress.coerceIn(0f, 1f)) *
     resolveAudioNowPlayingPrimaryProgress(searchProgress)
 
-internal fun resolveAudioNowPlayingPrimaryAlpha(searchProgress: Float): Float {
+fun resolveAudioNowPlayingPrimaryAlpha(searchProgress: Float): Float {
     val primary = resolveAudioNowPlayingPrimaryProgress(searchProgress)
     return ((primary - 0.12f) / 0.88f).coerceIn(0f, 1f)
 }
 
-internal fun resolveAudioNowPlayingSupplementalAlpha(
+fun resolveAudioNowPlayingSupplementalAlpha(
     mergeProgress: Float,
     searchProgress: Float,
 ): Float {
@@ -42,7 +42,7 @@ internal fun resolveAudioNowPlayingSupplementalAlpha(
     return ((supplemental - 0.15f) / 0.85f).coerceIn(0f, 1f)
 }
 
-internal fun resolveAudioNowPlayingBarRowMetrics(
+fun resolveAudioNowPlayingBarRowMetrics(
     maxWidthPx: Int,
     mergeProgress: Float,
     searchProgress: Float,

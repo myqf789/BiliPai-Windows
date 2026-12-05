@@ -31,7 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
+import com.android.purebilibili.core.util.LocalWindowSizeClass
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -133,9 +133,9 @@ private fun RestReminderDialog(
     onSnooze: () -> Unit,
     onRest: () -> Unit
 ) {
-    val configuration = LocalConfiguration.current
-    val layoutPolicy = remember(configuration.screenHeightDp) {
-        resolveEyeReminderDialogLayoutPolicy(screenHeightDp = configuration.screenHeightDp)
+    val screenHeightDp = LocalWindowSizeClass.current.heightDp.value.toInt()
+    val layoutPolicy = remember(screenHeightDp) {
+        resolveEyeReminderDialogLayoutPolicy(screenHeightDp = screenHeightDp)
     }
     val accent = AppContentColors.accent()
     AppAlertDialog(

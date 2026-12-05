@@ -23,7 +23,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.purebilibili.core.ui.AppChromeSizeTokens
-import com.android.purebilibili.core.util.FormatUtils
 import com.android.purebilibili.feature.home.components.BottomBarLiquidSegmentedControl
 import com.android.purebilibili.feature.home.components.LocalFloatingBottomBarSingleDragRecoil
 import com.android.purebilibili.feature.video.viewmodel.CommentSortMode
@@ -127,7 +126,7 @@ internal fun CommentListTitle(
         )
         Spacer(modifier = Modifier.width(6.dp))
         AppText(
-            text = FormatUtils.formatStat(count.toLong()),
+            text = formatEpisodeStatCount(count.toLong()),
             style = countStyle,
             fontWeight = FontWeight.Normal,
             color = appearance.secondaryTextColor,

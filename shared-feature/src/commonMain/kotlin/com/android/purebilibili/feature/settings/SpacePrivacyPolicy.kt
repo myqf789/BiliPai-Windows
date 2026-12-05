@@ -1,12 +1,12 @@
 package com.android.purebilibili.feature.settings
 
-internal enum class SpacePrivacyGroup(val title: String) {
+enum class SpacePrivacyGroup(val title: String) {
     CONTENT("内容与列表"),
     PROFILE("资料与勋章"),
     SUBMISSIONS("投稿列表展示"),
 }
 
-internal enum class SpacePrivacyOption(
+enum class SpacePrivacyOption(
     val field: String,
     val title: String,
     val group: SpacePrivacyGroup,

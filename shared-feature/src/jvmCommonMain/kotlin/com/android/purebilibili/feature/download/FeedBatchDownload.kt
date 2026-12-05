@@ -52,15 +52,15 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
-internal data class FeedDownloadVideo(val bvid: String, val title: String)
+data class FeedDownloadVideo(val bvid: String, val title: String)
 
-internal data class FeedDownloadFailure(val title: String, val reason: String)
+data class FeedDownloadFailure(val title: String, val reason: String)
 
-internal fun VideoItem.supportsBatchVideoDownload(): Boolean =
+fun VideoItem.supportsBatchVideoDownload(): Boolean =
     bvid.startsWith("BV", ignoreCase = true) &&
         contentType != "bangumi" && contentType != "picture" && episodeId <= 0L
 
-internal data class FeedBatchDownloadInput(
+data class FeedBatchDownloadInput(
     val candidates: List<BatchDownloadCandidate>,
     val qualities: List<Pair<Int, String>>,
     val preferredQuality: Int,
@@ -68,14 +68,14 @@ internal data class FeedBatchDownloadInput(
     val collectionInfo: ViewInfo? = null,
 )
 
-internal data class FeedBatchDownloadReport(
+data class FeedBatchDownloadReport(
     val result: BatchDownloadQueueResult,
     val failures: List<FeedDownloadFailure>,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun FeedBatchDownloadModalHost(
+fun FeedBatchDownloadModalHost(
     request: List<FeedDownloadVideo>?,
     onDismissRequest: () -> Unit,
     onCompleted: (FeedBatchDownloadReport) -> Unit,
@@ -227,7 +227,7 @@ private fun BatchDownloadQueueingDialog() {
 }
 
 @Composable
-internal fun BatchDownloadReportDialog(
+fun BatchDownloadReportDialog(
     report: FeedBatchDownloadReport,
     onDismiss: () -> Unit,
     confirmLabel: String = "确定",
@@ -261,13 +261,13 @@ internal fun BatchDownloadReportDialog(
     )
 }
 
-internal data class PgcSupplementContext(
+data class PgcSupplementContext(
     val detail: BangumiDetail,
     val episodes: List<BangumiEpisode>,
     val isCourse: Boolean,
 )
 
-internal data class GroupSupplementInput(
+data class GroupSupplementInput(
     val title: String,
     val candidates: List<BatchDownloadCandidate>,
     val qualities: List<Pair<Int, String>>,
@@ -277,7 +277,7 @@ internal data class GroupSupplementInput(
     val pgcContext: PgcSupplementContext? = null,
 )
 
-internal suspend fun resolveBangumiEpisodeDownloadTask(
+suspend fun resolveBangumiEpisodeDownloadTask(
     detail: BangumiDetail,
     episode: BangumiEpisode,
     episodeSortIndex: Int,
@@ -446,7 +446,7 @@ private suspend fun enqueueBangumiBatchDownload(
 private fun BatchDownloadCandidate.forSupplementGroup(group: DownloadListEntry.MultiPartGroup): BatchDownloadCandidate =
     copy(groupKey = group.groupKey, groupTitle = group.groupTitle.ifBlank { groupTitle })
 
-internal suspend fun loadGroupSupplementInput(
+suspend fun loadGroupSupplementInput(
     group: DownloadListEntry.MultiPartGroup,
     existingDownloadedIds: Set<String>,
 ): Result<GroupSupplementInput> {
@@ -597,7 +597,7 @@ internal suspend fun loadGroupSupplementInput(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun DownloadGroupSupplementModalHost(
+fun DownloadGroupSupplementModalHost(
     targetGroup: DownloadListEntry.MultiPartGroup?,
     onDismissRequest: () -> Unit,
     onCompleted: (FeedBatchDownloadReport) -> Unit,
@@ -699,7 +699,7 @@ private data class FeedDownloadDetails(
     val failure: FeedDownloadFailure? = null,
 )
 
-internal suspend fun loadFeedBatchDownloadInput(
+suspend fun loadFeedBatchDownloadInput(
     videos: List<FeedDownloadVideo>,
     groupKeyOverride: String? = null,
     groupTitleOverride: String? = null,
@@ -804,7 +804,7 @@ private fun PlayUrlData.downloadQualities(): List<Pair<Int, String>> =
                 ?: "${id} 档")
         }
 
-internal suspend fun enqueueFeedBatchDownload(
+suspend fun enqueueFeedBatchDownload(
     quality: Pair<Int, String>,
     options: DownloadOptions,
     candidates: List<BatchDownloadCandidate>,

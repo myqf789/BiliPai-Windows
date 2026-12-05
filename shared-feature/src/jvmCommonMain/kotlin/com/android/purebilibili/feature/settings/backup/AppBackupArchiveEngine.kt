@@ -208,7 +208,7 @@ internal class AppBackupArchiveEngine(
 
     fun createArchive(
         scopes: Set<AppBackupScope> = AppBackupScope.entries.toSet(),
-        nowEpochMs: Long = System.currentTimeMillis(),
+        nowEpochMs: Long = com.android.purebilibili.core.platform.currentEpochMillis(),
     ): ByteArray {
         val activeScopes = scopes.ifEmpty { AppBackupScope.entries.toSet() }
         val sources = collectSourceEntries(activeScopes)

@@ -20,7 +20,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
@@ -36,6 +35,8 @@ import coil3.compose.rememberAsyncImagePainter
 import coil3.compose.rememberConstraintsSizeResolver
 import coil3.request.ImageRequest
 import com.android.purebilibili.core.ui.components.rememberContentImageDimFilter
+import com.android.purebilibili.feature.common.argbBufferToImageBitmap
+import com.android.purebilibili.feature.common.coilImageToArgbBuffer
 import kotlin.math.roundToInt
 
 internal data class VideoDetailCoverDrawGeometry(val size: Size, val offset: Offset)
@@ -97,8 +98,8 @@ internal fun VideoDetailReturnCoverImage(
         onSuccess = { success ->
             onDecoded()
             if (onCoverImageDecoded != null) {
-                val bitmap = (success.result.image as? BitmapImage)?.bitmap
-                if (bitmap != null) onCoverImageDecoded(bitmap.asImageBitmap())
+                val bitmap = (success.result.image as? BitmapImage)?.let(::coilImageToArgbBuffer)?.let(::argbBufferToImageBitmap)
+                if (bitmap != null) onCoverImageDecoded(bitmap)
             }
         },
     )

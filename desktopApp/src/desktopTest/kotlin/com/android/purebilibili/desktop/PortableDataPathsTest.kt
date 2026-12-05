@@ -35,6 +35,78 @@ class PortableDataPathsTest {
         }
     }
 
+    @OptIn(ExperimentalPathApi::class)
+    @Test
+    fun `explicit portable marker keeps data strictly adjacent to executable even when writable check differs`() {
+        val buildTmp = Paths.get("build", "tmp").toAbsolutePath().normalize()
+        Files.createDirectories(buildTmp)
+        val tempDir = Files.createTempDirectory(buildTmp, "bilipai-marker-test")
+        try {
+            Files.createDirectories(tempDir.resolve("data"))
+            Files.writeString(tempDir.resolve("data").resolve(".portable"), "portable=true\n")
+            assertTrue(PortableDataPaths.isPortableMode(tempDir))
+
+            val resolved = PortableDataPaths.resolve(
+                overrideDataDir = null,
+                baseDir = tempDir,
+                userHome = tempDir.resolve("fakeHome").toString(),
+            )
+            assertTrue(resolved.portableMode)
+            assertEquals(tempDir.resolve("data"), resolved.rootDir)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @OptIn(ExperimentalPathApi::class)
+    @Test
+    fun `non-portable msi install in program files or appdata or read-only dir falls back to writable user folder`() {
+        val buildTmp = Paths.get("build", "tmp").toAbsolutePath().normalize()
+        Files.createDirectories(buildTmp)
+        val tempDir = Files.createTempDirectory(buildTmp, "bilipai-msi-test")
+        try {
+            val fakeHome = tempDir.resolve("UserHome")
+            Files.createDirectories(fakeHome)
+
+            // 1. Program Files install path never forces C:\Program Files writes
+            val programFilesDir = Paths.get("C:\\Program Files\\BiliPai")
+            val fromProgramFiles = PortableDataPaths.resolve(
+                overrideDataDir = null,
+                baseDir = programFilesDir,
+                userHome = fakeHome.toString(),
+                isWritableCheck = { path -> path.startsWith(fakeHome) },
+            )
+            assertFalse(fromProgramFiles.portableMode)
+            assertEquals(fakeHome.resolve("BiliPai").resolve("data"), fromProgramFiles.rootDir)
+
+            // 2. Per-user MSI install inside AppData\Local\BiliPai does not crash and stays outside AppData
+            val perUserMsiDir = fakeHome.resolve("AppData").resolve("Local").resolve("BiliPai")
+            val fromPerUserMsi = PortableDataPaths.resolve(
+                overrideDataDir = null,
+                baseDir = perUserMsiDir,
+                userHome = fakeHome.toString(),
+                isWritableCheck = { path -> !path.toString().contains("Program Files") },
+            )
+            assertFalse(fromPerUserMsi.portableMode)
+            assertEquals(fakeHome.resolve("BiliPai").resolve("data"), fromPerUserMsi.rootDir)
+            assertFalse(fromPerUserMsi.rootDir.toString().contains("AppData", ignoreCase = true))
+
+            // 3. Non-writable custom install path falls back cleanly
+            val readOnlyInstall = tempDir.resolve("ReadOnlyInstall")
+            Files.createDirectories(readOnlyInstall)
+            val fromReadOnly = PortableDataPaths.resolve(
+                overrideDataDir = null,
+                baseDir = readOnlyInstall,
+                userHome = fakeHome.toString(),
+                isWritableCheck = { path -> path.startsWith(fakeHome) },
+            )
+            assertFalse(fromReadOnly.portableMode)
+            assertEquals(fakeHome.resolve("BiliPai").resolve("data"), fromReadOnly.rootDir)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
     @Test
     fun `portable data root rejects user AppData directory`() {
         val userHome = System.getProperty("user.home")

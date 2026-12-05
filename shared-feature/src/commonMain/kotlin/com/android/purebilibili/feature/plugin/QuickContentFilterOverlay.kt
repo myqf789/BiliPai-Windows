@@ -61,7 +61,6 @@ import com.android.purebilibili.core.ui.components.AppText
 import com.android.purebilibili.core.ui.components.AppTextButton
 import com.android.purebilibili.core.ui.components.LocalAppBulletinController
 import com.android.purebilibili.core.ui.components.appVerticalScroll as verticalScroll
-import com.android.purebilibili.data.repository.BlockedUpRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -414,7 +413,8 @@ fun QuickContentFilterSheet(
                                 summaryParts.add(if (added > 0) "已新增 $added 个屏蔽词" else "已更新屏蔽词范围")
                             }
                             if (blockAuthor && target.authorMid > 0L) {
-                                BlockedUpRepository.getInstance(context).blockUpWithBilibiliSync(
+                                blockUpWithSyncBridge(
+                                    context = context,
                                     mid = target.authorMid,
                                     name = target.authorName,
                                     face = target.authorFace,

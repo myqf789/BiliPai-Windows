@@ -694,14 +694,14 @@ private fun AppleMusicRenderWord.karaokeProgress(positionMs: Long, active: Boole
  * Soft trailing feather ≈ 2–3 English letters as a fraction of em.
  * Latin advance ≈ 0.5em, so 2.5 letters ≈ 1.25em at the active lyric font size.
  */
-internal const val QzKaraokeSoftEdgeChars = 2.5f
-internal const val QzKaraokeLatinAdvanceEm = 0.5f
+const val QzKaraokeSoftEdgeChars = 2.5f
+const val QzKaraokeLatinAdvanceEm = 0.5f
 /** Soft-edge width in em (= SoftEdgeChars × LatinAdvanceEm). */
-internal const val QzKaraokeSoftEdgeEm = QzKaraokeSoftEdgeChars * QzKaraokeLatinAdvanceEm
+const val QzKaraokeSoftEdgeEm = QzKaraokeSoftEdgeChars * QzKaraokeLatinAdvanceEm
 /** Unsung dim when experimental QZ-style trail is on (raised from 0.20 toward video match). */
-internal const val QzKaraokeDimAlphaFactor = 0.35f
-internal const val DefaultKaraokeDimAlphaFactor = 0.36f
-internal const val DefaultKaraokeFeather = 0.15f
+const val QzKaraokeDimAlphaFactor = 0.35f
+const val DefaultKaraokeDimAlphaFactor = 0.36f
+const val DefaultKaraokeFeather = 0.15f
 
 /**
  * Trail feather width as a fraction of the painted span.
@@ -739,7 +739,7 @@ val LyricSpectrumRainbowColors: List<Color> = listOf(
 )
 
 /** Lyricon-style HDR highlight brightness ratio (BasicStyle hdrBrightnessRatio default). */
-internal const val LyricHdrBrightnessRatio: Float = 1.5f
+const val LyricHdrBrightnessRatio: Float = 1.5f
 
 /**
  * Sample a continuous 七彩 spectrum at position t in 0..1.

@@ -29,7 +29,6 @@ enum class DesktopTrayMenuAction {
     TOGGLE_PLAY_PAUSE,
     SHOW_MAIN_WINDOW,
     TOGGLE_PIP,
-    TOGGLE_POWER_SAVING,
     EXIT_APP,
 }
 
@@ -39,7 +38,6 @@ data class DesktopTrayState(
     val minimizedToTray: Boolean = false,
     val nowPlayingTitle: String = "BiliPai Desktop",
     val isPlaying: Boolean = false,
-    val powerSavingSolidMode: Boolean = false,
     val deliveredNotifications: Int = 0,
     val lastNotificationTitle: String? = null,
 )
@@ -54,7 +52,6 @@ interface DesktopTrayAdapter : AutoCloseable {
     fun updateState(
         title: String,
         playing: Boolean,
-        powerSavingSolidMode: Boolean,
     )
 
     fun displayNotification(title: String, body: String)
@@ -67,7 +64,6 @@ class AwtDesktopTrayAdapter : DesktopTrayAdapter {
     private var trayIcon: TrayIcon? = null
     private var titleItem: MenuItem? = null
     private var playPauseItem: MenuItem? = null
-    private var powerSavingItem: MenuItem? = null
 
     override fun install(
         tooltip: String,
@@ -86,9 +82,6 @@ class AwtDesktopTrayAdapter : DesktopTrayAdapter {
             val pipItem = MenuItem("切换置顶小窗 (PiP)").apply {
                 addActionListener { onAction(DesktopTrayMenuAction.TOGGLE_PIP) }
             }
-            val powerItem = MenuItem("极简省电模式: 关").apply {
-                addActionListener { onAction(DesktopTrayMenuAction.TOGGLE_POWER_SAVING) }
-            }
             val exitItem = MenuItem("退出 BiliPai").apply {
                 addActionListener { onAction(DesktopTrayMenuAction.EXIT_APP) }
             }
@@ -99,7 +92,6 @@ class AwtDesktopTrayAdapter : DesktopTrayAdapter {
                 add(playItem)
                 add(showItem)
                 add(pipItem)
-                add(powerItem)
                 addSeparator()
                 add(exitItem)
             }
@@ -112,7 +104,6 @@ class AwtDesktopTrayAdapter : DesktopTrayAdapter {
             trayIcon = icon
             titleItem = statusItem
             playPauseItem = playItem
-            powerSavingItem = powerItem
             true
         }.getOrDefault(false)
     }
@@ -120,7 +111,6 @@ class AwtDesktopTrayAdapter : DesktopTrayAdapter {
     override fun updateState(
         title: String,
         playing: Boolean,
-        powerSavingSolidMode: Boolean,
     ) {
         val icon = trayIcon ?: return
         val shortTitle = title.trim().ifBlank { "BiliPai Desktop" }.take(40)
@@ -129,7 +119,6 @@ class AwtDesktopTrayAdapter : DesktopTrayAdapter {
                 icon.toolTip = "BiliPai - $shortTitle"
                 titleItem?.label = shortTitle
                 playPauseItem?.label = if (playing) "暂停播放" else "继续播放"
-                powerSavingItem?.label = if (powerSavingSolidMode) "极简省电模式: 开" else "极简省电模式: 关"
             }
         }
     }
@@ -152,7 +141,6 @@ class AwtDesktopTrayAdapter : DesktopTrayAdapter {
         trayIcon = null
         titleItem = null
         playPauseItem = null
-        powerSavingItem = null
         runCatching {
             SystemTray.getSystemTray().remove(icon)
         }
@@ -217,34 +205,18 @@ class DesktopTrayController(
         }
         if (syncJob == null) {
             syncJob = scope.launch {
-                launch {
-                    playerController.uiState.collect { ui ->
-                        val playing = ui.engineState.playing
-                        mutableState.update {
-                            it.copy(
-                                nowPlayingTitle = ui.title,
-                                isPlaying = playing,
-                            )
-                        }
-                        adapter.updateState(
-                            title = ui.title,
-                            playing = playing,
-                            powerSavingSolidMode = powerController.state.value.powerSavingSolidMode,
+                playerController.uiState.collect { ui ->
+                    val playing = ui.engineState.playing
+                    mutableState.update {
+                        it.copy(
+                            nowPlayingTitle = ui.title,
+                            isPlaying = playing,
                         )
                     }
-                }
-                launch {
-                    powerController.state.collect { power ->
-                        mutableState.update {
-                            it.copy(powerSavingSolidMode = power.powerSavingSolidMode)
-                        }
-                        val ui = playerController.uiState.value
-                        adapter.updateState(
-                            title = ui.title,
-                            playing = ui.engineState.playing,
-                            powerSavingSolidMode = power.powerSavingSolidMode,
-                        )
-                    }
+                    adapter.updateState(
+                        title = ui.title,
+                        playing = playing,
+                    )
                 }
             }
         }
@@ -271,9 +243,6 @@ class DesktopTrayController(
                     restoreFromTray()
                 }
                 onTogglePiP()
-            }
-            DesktopTrayMenuAction.TOGGLE_POWER_SAVING -> {
-                powerController.togglePowerSavingSolidMode()
             }
             DesktopTrayMenuAction.EXIT_APP -> onExitApp()
         }

@@ -33,7 +33,7 @@ actual suspend fun renderShareImages(
     footer: Boolean,
     isDarkTheme: Boolean,
 ): List<RenderedSharePage> = withContext(Dispatchers.IO) {
-    val directory = File(AppPaths.cacheDir, "shared_images").apply { mkdirs() }
+    val directory = File(AppPaths.cacheDir(context, "shared_images")).apply { mkdirs() }
     directory.listFiles()
         ?.filter { it.name.startsWith("content_") && System.currentTimeMillis() - it.lastModified() > 86400000L }
         ?.forEach { it.delete() }
@@ -208,20 +208,28 @@ actual suspend fun saveShareImagePages(
     if (pages.size == 1) {
         val file = File(pages.first().path)
         val bytes = runCatching { file.readBytes() }.getOrNull() ?: return@withContext false
-        return@withContext PlatformFilePicker.saveFile(
-            context,
-            SaveFileRequest("BiliPai_${file.name}", "image/png", bytes),
-        ) != null
+        val target = PlatformFilePicker.pickSaveTarget(
+            SaveFileRequest("BiliPai_${file.name}", "image/png", listOf("png")),
+        ) ?: return@withContext false
+        return@withContext runCatching {
+            File(target).apply { parentFile?.mkdirs() }.writeBytes(bytes)
+            true
+        }.getOrElse { false }
     }
     var savedCount = 0
     for (page in pages) {
         val file = File(page.path)
         val bytes = runCatching { file.readBytes() }.getOrNull() ?: continue
-        val saved = PlatformFilePicker.saveFile(
-            context,
-            SaveFileRequest("BiliPai_${file.name}", "image/png", bytes),
+        val target = PlatformFilePicker.pickSaveTarget(
+            SaveFileRequest("BiliPai_${file.name}", "image/png", listOf("png")),
         )
-        if (saved != null) savedCount++
+        if (target != null && runCatching {
+                File(target).apply { parentFile?.mkdirs() }.writeBytes(bytes)
+                true
+            }.getOrElse { false }
+        ) {
+            savedCount++
+        }
     }
     savedCount == pages.size
 }
@@ -245,7 +253,7 @@ actual suspend fun cacheCapturedShareBuffer(
     context: PlatformContext,
     buffer: RasterPixelBuffer,
 ): RenderedSharePage = withContext(Dispatchers.IO) {
-    val directory = File(AppPaths.cacheDir, "shared_images").apply { mkdirs() }
+    val directory = File(AppPaths.cacheDir(context, "shared_images")).apply { mkdirs() }
     val png = encodeArgbBufferToPngBytes(buffer) ?: error("保存图片失败")
     val file = File(directory, "content_${UUID.randomUUID()}.png")
     file.writeBytes(png)

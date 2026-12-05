@@ -14,15 +14,17 @@ import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicInteger
 
 object DesktopCoilConfig {
-    // Bounded to 48-64 MB per AGENTS.md low-overhead redline.
-    const val DEFAULT_MEMORY_CACHE_MAX_BYTES: Long = 48L * 1024L * 1024L
-    const val MAX_ALLOWED_MEMORY_CACHE_BYTES: Long = 64L * 1024L * 1024L
+    // 8 GB+ PC friendly memory cache defaults (128 MB default, 256 MB cap) with component pixel downsampling.
+    const val DEFAULT_MEMORY_CACHE_MAX_BYTES: Long = 128L * 1024L * 1024L
+    const val MAX_ALLOWED_MEMORY_CACHE_BYTES: Long = 256L * 1024L * 1024L
+    const val DEFAULT_MINIMIZE_RETAIN_BYTES: Long = 64L * 1024L * 1024L
     const val DEFAULT_DISK_CACHE_MAX_BYTES: Long = 256L * 1024L * 1024L
 
     @Volatile
     private var configured = false
 
     private val trimInvocations = AtomicInteger(0)
+    private val clearInvocations = AtomicInteger(0)
 
     fun configure(imageCacheDir: Path) {
         if (configured) return
@@ -78,15 +80,49 @@ object DesktopCoilConfig {
             .build()
     }
 
-    fun trimMemoryCacheOnMinimize(): Int {
+    /**
+     * Soft-trims excess memory cache on window minimize without wiping recently viewed cover
+     * bitmaps, avoiding thumbnail reload flicker on quick window restore.
+     */
+    fun trimMemoryCacheOnMinimize(): Int = trimMemoryCacheOnMinimize(
+        imageLoader = if (configured) {
+            runCatching { SingletonImageLoader.get(PlatformContext.INSTANCE) }.getOrNull()
+        } else {
+            null
+        },
+    )
+
+    fun trimMemoryCacheOnMinimize(imageLoader: ImageLoader?): Int {
         val count = trimInvocations.incrementAndGet()
-        if (configured) {
+        val memoryCache = imageLoader?.memoryCache
+        if (memoryCache != null) {
             runCatching {
-                SingletonImageLoader.get(PlatformContext.INSTANCE).memoryCache?.clear()
+                val retainBytes = maxOf(DEFAULT_MINIMIZE_RETAIN_BYTES, memoryCache.maxSize / 2L)
+                    .coerceAtMost(memoryCache.maxSize)
+                memoryCache.trimToSize(retainBytes)
             }
         }
         return count
     }
 
+    /** Explicitly wipes all in-memory decoded bitmaps when a full cache clear is triggered. */
+    fun clearMemoryCache(): Int = clearMemoryCache(
+        imageLoader = if (configured) {
+            runCatching { SingletonImageLoader.get(PlatformContext.INSTANCE) }.getOrNull()
+        } else {
+            null
+        },
+    )
+
+    fun clearMemoryCache(imageLoader: ImageLoader?): Int {
+        val count = clearInvocations.incrementAndGet()
+        runCatching {
+            imageLoader?.memoryCache?.clear()
+        }
+        return count
+    }
+
     internal fun trimCount(): Int = trimInvocations.get()
+
+    internal fun clearCount(): Int = clearInvocations.get()
 }

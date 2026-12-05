@@ -59,7 +59,7 @@ internal data class HomeFeedSourceCursors(
 }
 
 @Serializable
-internal data class HomeStartupFeedKey(
+data class HomeStartupFeedKey(
     val mainAccountMid: Long?,
     val recommendationScope: String,
     val source: String,

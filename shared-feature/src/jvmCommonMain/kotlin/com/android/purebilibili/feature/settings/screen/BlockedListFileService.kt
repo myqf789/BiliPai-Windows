@@ -26,6 +26,8 @@ internal class BlockedListFileService(private val context: PlatformContext) {
     }
 }
 
-internal fun buildBlockedListJsonFileName(epochMs: Long = System.currentTimeMillis()): String {
+internal fun buildBlockedListJsonFileName(
+    epochMs: Long = com.android.purebilibili.core.platform.currentEpochMillis(),
+): String {
     return "bilipai-blocked-ups-$epochMs.json"
 }

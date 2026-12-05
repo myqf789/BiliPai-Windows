@@ -8,7 +8,7 @@ import com.android.purebilibili.data.model.response.TimelineEpisode
 
 private val bangumiYearRangeLabel = Regex("""^(\d{4})\s*[-–~至]\s*(\d{4})(年?)$""")
 
-internal fun resolveBangumiIndexChoiceDisplayLabel(
+fun resolveBangumiIndexChoiceDisplayLabel(
     group: BangumiIndexFilterGroupUi,
     choice: BangumiIndexChoice,
     liquidGlassEnabled: Boolean,

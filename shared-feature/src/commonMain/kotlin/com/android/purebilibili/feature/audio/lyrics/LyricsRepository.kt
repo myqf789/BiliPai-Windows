@@ -1,5 +1,6 @@
 package com.android.purebilibili.feature.audio.lyrics
 
+import com.android.purebilibili.core.platform.currentEpochMillis
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -8,16 +9,16 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withTimeoutOrNull
 
-internal const val LYRIC_PROVIDER_TIMEOUT_MS = 5_000L
-internal const val LYRIC_TOTAL_TIMEOUT_MS = 6_000L
+const val LYRIC_PROVIDER_TIMEOUT_MS = 5_000L
+const val LYRIC_TOTAL_TIMEOUT_MS = 6_000L
 
-internal data class RawLyrics(
+data class RawLyrics(
     val primary: String,
     val translation: String? = null,
     val romanization: String? = null
 )
 
-internal interface LyricsProvider {
+interface LyricsProvider {
     val source: LyricSource
 
     suspend fun search(query: LyricQuery): List<LyricCandidate>
@@ -25,13 +26,13 @@ internal interface LyricsProvider {
     suspend fun fetch(candidate: LyricCandidate): RawLyrics
 }
 
-internal interface LyricsCache {
+interface LyricsCache {
     suspend fun read(key: String): LyricDocument?
 
     suspend fun write(key: String, document: LyricDocument)
 }
 
-internal sealed interface LyricsLoadResult {
+sealed interface LyricsLoadResult {
     data class Found(val document: LyricDocument) : LyricsLoadResult
     data object NotFound : LyricsLoadResult
     data object Failed : LyricsLoadResult
@@ -42,10 +43,10 @@ private data class ProviderSearchResult(
     val completedProviderCount: Int
 )
 
-internal class LyricsRepository(
+class LyricsRepository(
     private val providers: List<LyricsProvider>,
     private val cache: LyricsCache,
-    private val nowMs: () -> Long = System::currentTimeMillis,
+    private val nowMs: () -> Long = ::currentEpochMillis,
     private val providerTimeoutMs: Long = LYRIC_PROVIDER_TIMEOUT_MS,
     private val totalTimeoutMs: Long = LYRIC_TOTAL_TIMEOUT_MS
 ) {

@@ -54,7 +54,7 @@ import com.android.purebilibili.core.ui.LocalSharedTransitionScope
 import com.android.purebilibili.core.ui.transition.liveCoverSharedElementKey
 import com.android.purebilibili.core.ui.rememberAppTopChromePolicy
 
-internal data class LiveRoomCardUiModel(
+data class LiveRoomCardUiModel(
     val roomId: Long,
     val title: String,
     val coverUrl: String,
@@ -67,7 +67,7 @@ internal data class LiveRoomCardUiModel(
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-internal fun LiveRoomCard(
+fun LiveRoomCard(
     model: LiveRoomCardUiModel,
     onClick: () -> Unit,
     onLongPress: (() -> Unit)? = null,
@@ -240,7 +240,7 @@ internal fun LiveRoomCard(
 }
 
 @Composable
-internal fun LiveRoomCover(
+fun LiveRoomCover(
     modifier: Modifier = Modifier,
     sharedElementModifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,

@@ -5,7 +5,7 @@ import com.android.purebilibili.data.model.response.splitLiveMessageEmotes
 import com.android.purebilibili.data.repository.LiveEmoticonPackage
 
 /** 只预览会作为文字标记发送的表情，独立大表情继续使用直接发送流程。 */
-internal fun liveDraftEmoteResources(packages: List<LiveEmoticonPackage>): Map<String, LiveMessageEmote> =
+fun liveDraftEmoteResources(packages: List<LiveEmoticonPackage>): Map<String, LiveMessageEmote> =
     buildMap {
         packages.forEach { pack ->
             pack.items.forEach { item ->
@@ -16,5 +16,5 @@ internal fun liveDraftEmoteResources(packages: List<LiveEmoticonPackage>): Map<S
         }
     }
 
-internal fun liveDraftPreviewSegments(text: String, resources: Map<String, LiveMessageEmote>): List<Pair<String, Boolean>> =
+fun liveDraftPreviewSegments(text: String, resources: Map<String, LiveMessageEmote>): List<Pair<String, Boolean>> =
     splitLiveMessageEmotes(text, resources.keys)

@@ -30,7 +30,7 @@ import com.android.purebilibili.core.plugin.PluginEffectHintBus
 import com.android.purebilibili.core.plugin.PluginManager
 import com.android.purebilibili.core.plugin.PluginStore
 import com.android.purebilibili.core.plugin.resolveDanmakuFilterEffectHint
-import com.android.purebilibili.core.util.Logger
+import com.android.purebilibili.core.platform.PlatformLog
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -128,12 +128,12 @@ class DanmakuEnhancePlugin : BuiltinPlugin, DanmakuPluginApi {
         filteredCount = 0
         loadConfig(PluginManager.getContext())
         com.android.purebilibili.core.store.ContentFilterRules.setDanmakuFilteringEnabled(config.enableFilter)
-        Logger.d(TAG, " 弹幕增强已启用")
+        PlatformLog.d(TAG, " 弹幕增强已启用")
     }
 
     override suspend fun onDisable() {
         com.android.purebilibili.core.store.ContentFilterRules.setDanmakuFilteringEnabled(false)
-        Logger.d(TAG, "🔴 弹幕增强已禁用，本次过滤了 $filteredCount 条弹幕")
+        PlatformLog.d(TAG, "🔴 弹幕增强已禁用，本次过滤了 $filteredCount 条弹幕")
         filteredCount = 0
     }
 

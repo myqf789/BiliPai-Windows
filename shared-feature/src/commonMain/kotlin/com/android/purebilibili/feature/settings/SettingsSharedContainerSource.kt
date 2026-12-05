@@ -22,7 +22,7 @@ import com.android.purebilibili.navigation3.BiliPaiNavKey
 import com.android.purebilibili.navigation3.SettingsSharedContainerBounds
 import kotlin.math.abs
 
-internal class SettingsSharedContainerOrigin(
+class SettingsSharedContainerOrigin(
     val owner: BiliPaiNavKey,
     color: Color,
     val sourceIdentity: Any? = null,
@@ -50,7 +50,7 @@ internal class SettingsSharedContainerOrigin(
  * 被覆盖父页在过渡期间会围绕宿主中心缩放（> 1f），这里按实测缩放比反算静止落点，
  * 同时避免卡片按压缩放（< 1f）偏移左上角。
  */
-internal fun resolveUnscaledSharedSourceRectInHost(
+fun resolveUnscaledSharedSourceRectInHost(
     coordinates: LayoutCoordinates,
     hostOrigin: Offset,
     hostSize: IntSize,
@@ -87,7 +87,7 @@ internal fun resolveUnscaledSharedSourceRectInHost(
  * - 实时节点已卸载时，仅允许在宿主尺寸未变化（未发生旋转、分屏拖拽或折叠形态切换）且仍在视口内时沿用捕获矩形，
  *   跨方向直退时返回 null，交由容器退化为干净原地淡出。
  */
-internal fun resolveValidatedSharedSourceRectInHost(
+fun resolveValidatedSharedSourceRectInHost(
     liveRect: Rect?,
     capturedRect: Rect?,
     capturedHostSize: IntSize,
@@ -112,7 +112,7 @@ internal fun resolveValidatedSharedSourceRectInHost(
  * 放大态下改为基于反算后的静止宿主矩形判定可见性，避免返回中途误判 available=false 导致 sharedBounds 闪跳；
  * 静止态保持完整可见边界校验不变。
  */
-internal fun isSettingsSharedContainerAvailableInHost(
+fun isSettingsSharedContainerAvailableInHost(
     boundsInRoot: Rect,
     rowSize: IntSize,
     hostOrigin: Offset,
@@ -209,7 +209,7 @@ class SettingsSharedContainerSources(
 }
 
 val LocalSettingsContainerSources = staticCompositionLocalOf<SettingsSharedContainerSources?> { null }
-internal val LocalSettingsContainerOwner = staticCompositionLocalOf<BiliPaiNavKey?> { null }
+val LocalSettingsContainerOwner = staticCompositionLocalOf<BiliPaiNavKey?> { null }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 val LocalSettingsContainerSharedScope = staticCompositionLocalOf<SharedTransitionScope?> { null }

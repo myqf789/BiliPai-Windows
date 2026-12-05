@@ -31,8 +31,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -45,14 +43,38 @@ import com.android.purebilibili.core.ui.AppTopBar
 import com.android.purebilibili.core.ui.AdaptiveLoadingIndicator
 import com.android.purebilibili.core.ui.components.*
 import com.android.purebilibili.data.model.response.*
+import com.android.purebilibili.data.repository.AicuDataSource
+import com.android.purebilibili.data.repository.AicuQueueEventDecoder
+import com.android.purebilibili.data.repository.AicuRequestException
+import com.android.purebilibili.data.repository.aicuHttpFailure
+import com.android.purebilibili.data.repository.aicuLong
+import com.android.purebilibili.data.repository.aicuText
+import com.android.purebilibili.data.repository.buildAicuClient
+import com.android.purebilibili.data.repository.buildAicuQueryUrl
+import com.android.purebilibili.data.repository.decodeAicuEnvelope
+import com.android.purebilibili.data.repository.decodeAicuPage
 import com.android.purebilibili.data.repository.CommentRepository
-import com.android.purebilibili.data.repository.AicuRepository
 import com.android.purebilibili.feature.video.ui.components.RichCommentText
 import com.android.purebilibili.navigation3.BiliPaiNavKey
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 @Composable
 internal fun AicuRoute(
@@ -63,18 +85,14 @@ internal fun AicuRoute(
     onOpenLink: (String) -> Unit,
 ) {
     val context = LocalPlatformContext.current
-    val factory = remember(context) {
-        object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                AicuViewModel(
-                    AicuRepository(),
-                    DataStoreAicuConsentStore(context),
-                    trendingLoader = { AicuRepository().getTrending() },
-                ) as T
-        }
+    val dataSource = remember { SharedAicuDataSource() }
+    val model: AicuViewModel = viewModel {
+        AicuViewModel(
+            dataSource,
+            DataStoreAicuConsentStore(context),
+            trendingLoader = { dataSource.getTrending() },
+        )
     }
-    val model: AicuViewModel = viewModel(factory = factory)
     val state by model.state.collectAsStateWithLifecycle()
     var emoteMap by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val renderEmoteMap = remember(emoteMap) {
@@ -503,3 +521,125 @@ private val aicuTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss
 private fun formatAicuTime(seconds: Long?): String = seconds?.let {
     runCatching { Instant.ofEpochSecond(it).atZone(ZoneId.systemDefault()).format(aicuTimeFormatter) }.getOrNull()
 } ?: "时间未知"
+
+private class SharedAicuDataSource(
+    private val client: OkHttpClient = buildAicuClient(),
+) : AicuDataSource {
+    suspend fun getTrending(limit: Int = 10): List<AicuTrendingEntry> {
+        val safeLimit = limit.coerceIn(1, 20)
+        val url = "https://online.aicu.cc/api/community/trending".toHttpUrl()
+            .newBuilder().addQueryParameter("limit", safeLimit.toString()).build()
+        return request(Request.Builder().url(url).build()) { response ->
+            val payload = Json { ignoreUnknownKeys = true }
+                .decodeFromString<AicuTrendingResponse>(readJson(response))
+            if (payload.code != 0) throw AicuRequestException(
+                payload.message.ifBlank { "Aicu 热搜加载失败（${payload.code}）" }
+            )
+            payload.data?.hot_searches.orEmpty().filter {
+                it.uid.matches(Regex("[1-9]\\d{0,19}")) &&
+                    it.display_name.isNotBlank() && it.avatar.isNotBlank() &&
+                    it.search_count >= 0 && it.hot_value >= 0 &&
+                    it.trend in setOf("up", "down", "stable")
+            }.take(safeLimit)
+        }
+    }
+
+    override suspend fun query(query: AicuQuery, onQueuePosition: (Int?) -> Unit): AicuPage {
+        query.filter.timestamps()
+        var ticket: String? = null
+        var consumed = false
+        try {
+            val queued = request(queueRequest("enqueue", post = true)) { decodeAicuEnvelope(readJson(it)) }
+            ticket = queued.aicuText("ticket").takeIf { it.isNotBlank() }
+                ?: throw AicuRequestException("未能取得排队凭据，请稍后重试。")
+            if (queued.aicuText("status") != "ready") {
+                onQueuePosition(((queued.aicuLong("position") ?: 1) - 1).coerceAtLeast(0).toInt())
+                request(queueRequest("stream", ticket)) { response ->
+                    if (!response.header("Content-Type").orEmpty().contains("text/event-stream")) {
+                        throw AicuRequestException("排队服务返回了无效响应，可能需要安全验证。")
+                    }
+                    val decoder = AicuQueueEventDecoder()
+                    val source = response.body.source()
+                    var ready = false
+                    while (!ready && !source.exhausted()) {
+                        val line = source.readUtf8LineStrict(65536).removeSuffix("\r")
+                        val event = decoder.accept(line) ?: continue
+                        when (event.type) {
+                            "ready" -> ready = true
+                            "position" -> {
+                                val data = runCatching { Json.parseToJsonElement(event.data) as? JsonObject }.getOrNull()
+                                data?.let {
+                                    onQueuePosition((it.aicuLong("ahead") ?: ((it.aicuLong("position") ?: 1) - 1))
+                                        .coerceIn(0, Int.MAX_VALUE.toLong()).toInt())
+                                }
+                            }
+                            "expired" -> throw AicuRequestException("排队已超时，请重新查询。")
+                            "error" -> throw AicuRequestException("排队服务暂不可用，请重新查询。")
+                        }
+                    }
+                    if (!ready) throw AicuRequestException("排队连接已中断，请重新查询。")
+                }
+            }
+            onQueuePosition(null)
+            val result = request(Request.Builder().url(buildAicuQueryUrl(query, ticket)).build()) {
+                decodeAicuPage(decodeAicuEnvelope(readJson(it)), query)
+            }
+            consumed = true
+            return result
+        } finally {
+            if (!consumed) ticket?.let(::cancelTicket)
+        }
+    }
+
+    private fun queueRequest(action: String, ticket: String? = null, post: Boolean = false): Request =
+        Request.Builder().url("https://api.aicu.cc/api/v4/queue/$action".toHttpUrl().newBuilder()
+            .apply { ticket?.let { addQueryParameter("ticket", it) } }.build())
+            .apply {
+                if (post) post(ByteArray(0).toRequestBody())
+                if (action == "stream") header("Accept", "text/event-stream")
+            }.build()
+
+    private fun cancelTicket(ticket: String) {
+        val call = client.newCall(queueRequest("cancel", ticket, post = true))
+        call.timeout().timeout(5, TimeUnit.SECONDS)
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) = Unit
+            override fun onResponse(call: Call, response: Response) { response.close() }
+        })
+    }
+
+    private fun readJson(response: Response): String {
+        val source = response.body.source()
+        if (source.request(8L * 1024 * 1024 + 1)) throw AicuRequestException("查询响应过大，请缩小日期范围。")
+        return source.readUtf8()
+    }
+
+    private suspend fun <T> request(request: Request, read: (Response) -> T): T = suspendCancellableCoroutine { continuation ->
+        val call = client.newCall(request)
+        val openResponse = AtomicReference<Response?>()
+        continuation.invokeOnCancellation {
+            call.cancel()
+            openResponse.getAndSet(null)?.close()
+        }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                if (continuation.isActive) continuation.resumeWithException(e)
+            }
+            override fun onResponse(call: Call, response: Response) {
+                openResponse.set(response)
+                response.use {
+                    try {
+                        if (!continuation.isActive) return
+                        if (!response.isSuccessful) throw aicuHttpFailure(response.code, response.header("Retry-After"))
+                        val result = read(response)
+                        if (continuation.isActive) continuation.resume(result)
+                    } catch (error: Exception) {
+                        if (continuation.isActive) continuation.resumeWithException(error)
+                    } finally {
+                        openResponse.compareAndSet(response, null)
+                    }
+                }
+            }
+        })
+    }
+}

@@ -9,8 +9,6 @@ import com.android.purebilibili.feature.common.FeatureDrawableIcons
 import com.android.purebilibili.feature.common.rememberFeatureImagePickerLauncher
 
 import com.android.purebilibili.navigation3.NavigationControlMotionGroup
-import com.android.purebilibili.core.player.withDynamicScheduling
-import com.android.purebilibili.feature.video.state.withCompactPreviewLoadControl
 import com.android.purebilibili.core.util.animateScrollToTop
 
 import com.android.purebilibili.core.util.responsiveContentWidth
@@ -29,7 +27,6 @@ import com.android.purebilibili.core.ui.components.videoListBoundsAnimation
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.runtime.key
 import coil3.request.crossfade
-import coil3.request.placeholder
 import com.android.purebilibili.core.ui.resolveFilledButtonContainerColor
 import com.android.purebilibili.core.ui.resolveFilledButtonContentColor
 import com.android.purebilibili.core.ui.components.AppIcon
@@ -101,15 +98,12 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import com.android.purebilibili.core.util.LocalWindowSizeClass
 import com.android.purebilibili.core.platform.LocalPlatformContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -118,16 +112,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.purebilibili.core.ui.transition.LocalDynamicImagePreviewTextVisible
 import com.android.purebilibili.core.ui.rememberNativeCardContainerTransition
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.media3.common.MediaItem
-import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
 import coil3.compose.AsyncImage
-import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.size.Scale
 import java.io.File
@@ -367,7 +356,7 @@ internal fun resolveProfileLightStatusBars(
 
 internal fun shouldPinProfileTopBarOnScroll(useSplitLayout: Boolean): Boolean = true
 
-internal fun shouldShowProfileHistoryService(bottomBarVisibleTabIds: Collection<String>): Boolean {
+fun shouldShowProfileHistoryService(bottomBarVisibleTabIds: Collection<String>): Boolean {
     return bottomBarVisibleTabIds.none { it.equals("HISTORY", ignoreCase = true) }
 }
 
@@ -383,7 +372,7 @@ internal fun resolveProfileSkinBackgroundImagePath(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ProfileScreen(
+fun ProfileScreen(
     viewModel: ProfileViewModel = viewModel(),
     avatarEntrance: ProfileAvatarEntrance? = null,
     isCurrentPage: Boolean = true,
@@ -514,7 +503,6 @@ private fun ProfileScreenContent(
     val accountIdentity by com.android.purebilibili.core.store.TokenManager.accountIdentity.collectAsStateWithLifecycle()
     val playbackAccountMid by viewModel.playbackAccountMid.collectAsStateWithLifecycle()
     val purposeAccountMids by viewModel.purposeAccountMids.collectAsStateWithLifecycle()
-    val view = LocalView.current
     var showAccountSwitchDialog by remember { mutableStateOf(false) }
     var accountPopupSource by remember { mutableStateOf<com.android.purebilibili.core.ui.components.AppGlassMenuSource?>(null) }
     val windowSizeClass = LocalWindowSizeClass.current
@@ -598,41 +586,11 @@ private fun ProfileScreenContent(
         }
     }
 
-    //  设置沉浸式状态栏和导航栏（进入时修改，离开时恢复）
-    DisposableEffect(shouldControlSystemBars, lightStatusBars) {
-        val window = (context as? Activity)?.window
-        val insetsController = if (window != null) {
-            WindowInsetsControllerCompat(window, view)
-        } else null
-
-        // 保存原始配置
-        val originalStatusBarColor = window?.let {
-            com.android.purebilibili.core.ui.getWindowStatusBarColor(it)
-        } ?: android.graphics.Color.TRANSPARENT
-        val originalNavBarColor = window?.let {
-            com.android.purebilibili.core.ui.getWindowNavigationBarColor(it)
-        } ?: android.graphics.Color.TRANSPARENT
-        val originalLightStatusBars = insetsController?.isAppearanceLightStatusBars ?: true
-        val originalLightNavigationBars = insetsController?.isAppearanceLightNavigationBars ?: true
-
-        if (shouldControlSystemBars && window != null) {
-            com.android.purebilibili.core.ui.AppWindowSystemUiController.ensureEdgeToEdge(window)
-            com.android.purebilibili.core.ui.setWindowStatusBarColor(window, Color.Transparent.toArgb())
-            com.android.purebilibili.core.ui.setWindowNavigationBarColor(window, Color.Transparent.toArgb())
-            insetsController?.isAppearanceLightStatusBars = lightStatusBars
-            insetsController?.isAppearanceLightNavigationBars = lightStatusBars
-        }
-
-        onDispose {
-            // 离开时恢复原始配置
-            if (shouldControlSystemBars && window != null && insetsController != null) {
-                com.android.purebilibili.core.ui.setWindowStatusBarColor(window, originalStatusBarColor)
-                com.android.purebilibili.core.ui.setWindowNavigationBarColor(window, originalNavBarColor)
-                insetsController.isAppearanceLightStatusBars = originalLightStatusBars
-                insetsController.isAppearanceLightNavigationBars = originalLightNavigationBars
-            }
-        }
-    }
+    ProfileImmersiveSystemBarsEffect(
+        context = context,
+        shouldControlSystemBars = shouldControlSystemBars,
+        lightStatusBars = lightStatusBars,
+    )
 
     val profileDataWorkActive = isCurrentPage && com.android.purebilibili.core.ui.rememberVisualWorkActive()
     DisposableEffect(viewModel, profileDataWorkActive) {
@@ -654,7 +612,7 @@ private fun ProfileScreenContent(
 
     LaunchedEffect(Unit) {
         //  [埋点] 页面浏览追踪
-        com.android.purebilibili.core.util.AnalyticsHelper.logScreenView("ProfileScreen")
+        com.android.purebilibili.core.bridge.AnalyticsTelemetryHooks.logScreenView("ProfileScreen", null)
     }
 
     if (showAccountSwitchDialog) {
@@ -1183,12 +1141,13 @@ private fun BoxScope.ProfileBackground(
             density = density.density
         )
     }
+    val coilContext = coil3.compose.LocalPlatformContext.current
     val wallpaperModel = remember(user.topPhoto) {
         File(user.topPhoto).takeIf(File::isAbsolute) ?: user.topPhoto
     }
     val usesAccountHeader = accountHeaderPhoto != null
-    val wallpaperRequest = remember(context, wallpaperModel, wallpaperDecodeSize, usesAccountHeader) {
-        val builder = ImageRequest.Builder(context)
+    val wallpaperRequest = remember(coilContext, wallpaperModel, wallpaperDecodeSize, usesAccountHeader) {
+        val builder = ImageRequest.Builder(coilContext)
             .data(wallpaperModel)
             .size(wallpaperDecodeSize.first, wallpaperDecodeSize.second)
             .scale(Scale.FILL)
@@ -1301,9 +1260,9 @@ private fun BoxScope.ProfileBackground(
 
 internal fun resolveProfileSkinVideoRepeatMode(playMode: String?): Int {
     return if (playMode?.trim()?.equals("once", ignoreCase = true) == true) {
-        Player.REPEAT_MODE_OFF
+        0 // Player.REPEAT_MODE_OFF
     } else {
-        Player.REPEAT_MODE_ONE
+        1 // Player.REPEAT_MODE_ONE
     }
 }
 
@@ -1729,6 +1688,7 @@ private fun ProfileSpaceContent(
                 PhoneDockPlacement.Left -> true
                 PhoneDockPlacement.Right -> false
                 PhoneDockPlacement.Horizontal, null -> null
+                else -> null
             }
             val safeEdgeDp = when (dockOnLeft) {
                 true -> with(density) { dockEdges.getLeft(density, layoutDirection).toDp().value }
@@ -1761,7 +1721,7 @@ private fun ProfileSpaceContent(
             val useVerticalHingePanes = tabletAdaptiveInfo.shouldAvoidHinge &&
                 tabletAdaptiveInfo.foldingFeature.hingeOrientation == AppHingeOrientation.Vertical
             val (railMinWidthDp, railMaxWidthDp) = resolveProfileTabletRailWidthBoundsDp(
-                windowWidthDp = photoConfiguration.screenWidthDp,
+                windowWidthDp = _photoWindowSize.widthDp.value.toInt(),
             )
             val topFeedPadding = if (hasWallpaper) tabletWallpaperRevealHeight else 12.dp
             val tabletSurfaceChrome = remember(
@@ -4167,7 +4127,7 @@ private fun ProfileDynamicMajorContent(item: SpaceDynamicItem, onVideoClick: (St
         if (cover.isNotBlank()) {
             val coverSourceHidden = isImagePreviewSourceHidden(sourceRect)
             AsyncImage(
-                model = ImageRequest.Builder(context)
+                model = ImageRequest.Builder(coil3.compose.LocalPlatformContext.current)
                     .data(cover)
                     .memoryCacheKey(resolveImagePreviewPlaceholderCacheKey(cover) ?: cover)
                     // This image participates in the Hero flight; don't add a second fade
@@ -5042,10 +5002,11 @@ fun GuestProfileContent(
                 shadowElevation = 16.dp,
                 modifier = Modifier.size(100.dp)
             ) {
-                val logoContext = LocalPlatformContext.current
-                val logoRequest = remember(logoContext) {
+                val logoContext = coil3.compose.LocalPlatformContext.current
+                val logoModel = com.android.purebilibili.feature.common.rememberFeatureBinaryDrawableModel("ic_launcher_3d")
+                val logoRequest = remember(logoContext, logoModel) {
                     ImageRequest.Builder(logoContext)
-                        .data(com.android.purebilibili.R.mipmap.ic_launcher_3d)
+                        .data(logoModel)
                         .size(256, 256)
                         .crossfade(true)
                         .build()
@@ -5128,7 +5089,7 @@ fun UserInfoSection(
         horizontalArrangement = if (centered) Arrangement.Center else Arrangement.Start
     ) {
         // 自身头像与评论区头像对齐：右下角叠加认证/大会员角标（对齐 PiliPlus 我的页）。
-        val avatarContext = LocalPlatformContext.current
+        val avatarContext = coil3.compose.LocalPlatformContext.current
         val avatarRequest = remember(avatarContext, user.face) {
             ImageRequest.Builder(avatarContext)
                 .data(FormatUtils.fixImageUrl(user.face))
@@ -5247,14 +5208,14 @@ private fun ProfileWallpaperActionSheet(
             if (onAccountHeaderClick != null) {
                 ProfileWallpaperSheetActionRow(
                     title = featureString("profile_view_account_space_header", "profile_view_account_space_header"),
-                    icon = if (com.android.purebilibili.core.ui.LocalAppThemeConfig.current.iconStyle == com.android.purebilibili.core.theme.AppIconStyle.MATERIAL) FeatureDrawableIcons.ms_photo_library_24 else FeatureDrawableIcons.ph_images_24,
+                    icon = if (com.android.purebilibili.core.theme.LocalAppUiStyle.current == com.android.purebilibili.core.theme.AppUiStyle.MATERIAL3 || com.android.purebilibili.core.ui.LocalAppIconStyle.current == com.android.purebilibili.core.ui.AppIconStyle.MD3_STANDARD) FeatureDrawableIcons.ms_photo_library_24 else FeatureDrawableIcons.ph_images_24,
                     onClick = onAccountHeaderClick,
                 )
             }
             if (onToggleSkinBackground != null) {
                 ProfileWallpaperSheetActionRow(
                     title = if (preferSkinBackground) featureString("profile_disable_skin_background", "恢复账号空间头图背景") else featureString("profile_use_skin_background", "使用当前皮肤背景"),
-                    icon = if (com.android.purebilibili.core.ui.LocalAppThemeConfig.current.iconStyle == com.android.purebilibili.core.theme.AppIconStyle.MATERIAL) FeatureDrawableIcons.ms_palette_24 else FeatureDrawableIcons.ph_palette_24,
+                    icon = if (com.android.purebilibili.core.theme.LocalAppUiStyle.current == com.android.purebilibili.core.theme.AppUiStyle.MATERIAL3 || com.android.purebilibili.core.ui.LocalAppIconStyle.current == com.android.purebilibili.core.ui.AppIconStyle.MD3_STANDARD) FeatureDrawableIcons.ms_palette_24 else FeatureDrawableIcons.ph_palette_24,
                     onClick = onToggleSkinBackground,
                 )
             }
@@ -6311,7 +6272,7 @@ private fun ProfileFavoriteFolderMoreChip(
 }
 
 @Composable
-internal fun AccountSwitchDialog(
+fun AccountSwitchDialog(
     accounts: List<StoredAccountSession>,
     activeAccountMid: Long?,
     playbackAccountMid: Long?,

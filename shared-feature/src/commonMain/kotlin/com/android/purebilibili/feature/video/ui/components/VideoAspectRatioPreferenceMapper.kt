@@ -2,7 +2,7 @@ package com.android.purebilibili.feature.video.ui.components
 
 import com.android.purebilibili.core.store.FullscreenAspectRatio
 
-internal fun FullscreenAspectRatio.toVideoAspectRatio(): VideoAspectRatio {
+fun FullscreenAspectRatio.toVideoAspectRatio(): VideoAspectRatio {
     return when (this) {
         FullscreenAspectRatio.FIT -> VideoAspectRatio.FIT
         FullscreenAspectRatio.FILL -> VideoAspectRatio.FILL
@@ -16,7 +16,7 @@ internal fun FullscreenAspectRatio.toVideoAspectRatio(): VideoAspectRatio {
     }
 }
 
-internal fun VideoAspectRatio.toFullscreenAspectRatio(): FullscreenAspectRatio {
+fun VideoAspectRatio.toFullscreenAspectRatio(): FullscreenAspectRatio {
     return when (this) {
         VideoAspectRatio.FIT -> FullscreenAspectRatio.FIT
         VideoAspectRatio.FILL -> FullscreenAspectRatio.FILL

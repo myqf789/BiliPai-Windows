@@ -1,7 +1,7 @@
 package com.android.purebilibili.feature.live
 
 /** Main-thread request ownership for a single list, independent of transport cancellation. */
-internal class LiveBrowseRequestPolicy {
+class LiveBrowseRequestPolicy {
     class Request internal constructor(val page: Int, val append: Boolean)
 
     private var active: Request? = null

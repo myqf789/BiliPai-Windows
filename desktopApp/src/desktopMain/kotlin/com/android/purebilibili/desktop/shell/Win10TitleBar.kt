@@ -48,7 +48,6 @@ fun Win10TitleBar(
     windowState: WindowState,
     powerState: DesktopPowerSavingState,
     pipActive: Boolean,
-    onTogglePowerSavingMode: () -> Unit,
     onTogglePiP: () -> Unit,
     onMinimizeToTray: () -> Unit,
     onMinimizeWindow: () -> Unit,
@@ -64,7 +63,7 @@ fun Win10TitleBar(
     var dragStartMouseX by remember { mutableStateOf(0) }
     var dragStartMouseY by remember { mutableStateOf(0) }
 
-    val bgColor = if (powerState.powerSavingSolidMode) Color(0xFF121419) else Color(0xFF151821)
+    val bgColor = Color(0xFF151821)
     val borderColor = Color(0xFF262C38)
 
     Row(
@@ -174,14 +173,6 @@ fun Win10TitleBar(
                 maxLines = 1,
             )
         }
-
-        // Power-Saving Solid Mode toggle ("极简省电模式")
-        TitleBarChipButton(
-            label = if (powerState.powerSavingSolidMode) "极简省电: 开" else "极简省电模式",
-            highlighted = powerState.powerSavingSolidMode,
-            highlightColor = Color(0xFF2E7D32),
-            onClick = onTogglePowerSavingMode,
-        )
 
         // PiP Toggle
         TitleBarChipButton(

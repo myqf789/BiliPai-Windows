@@ -1,6 +1,6 @@
 package com.android.purebilibili.feature.settings
 
-internal enum class AppUpdateDownloadStatus {
+enum class AppUpdateDownloadStatus {
     IDLE,
     QUEUED,
     DOWNLOADING,
@@ -8,7 +8,7 @@ internal enum class AppUpdateDownloadStatus {
     FAILED
 }
 
-internal data class AppUpdateDownloadState(
+data class AppUpdateDownloadState(
     val status: AppUpdateDownloadStatus = AppUpdateDownloadStatus.IDLE,
     val progress: Float = 0f,
     val downloadedBytes: Long = 0L,
@@ -19,7 +19,7 @@ internal data class AppUpdateDownloadState(
     val usedGitHubFallback: Boolean = false,
 )
 
-internal fun startAppUpdateDownload(totalBytes: Long): AppUpdateDownloadState {
+fun startAppUpdateDownload(totalBytes: Long): AppUpdateDownloadState {
     return AppUpdateDownloadState(
         status = AppUpdateDownloadStatus.DOWNLOADING,
         progress = 0f,
@@ -28,7 +28,7 @@ internal fun startAppUpdateDownload(totalBytes: Long): AppUpdateDownloadState {
     )
 }
 
-internal fun updateAppUpdateDownloadProgress(
+fun updateAppUpdateDownloadProgress(
     current: AppUpdateDownloadState,
     downloadedBytes: Long
 ): AppUpdateDownloadState {

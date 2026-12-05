@@ -29,7 +29,7 @@ import com.android.purebilibili.core.ui.components.AppSegmentOption
 import com.android.purebilibili.core.ui.components.AppSwitch
 import com.android.purebilibili.core.ui.components.AppText
 import com.android.purebilibili.feature.settings.AppSegmentedControl
-import java.util.Locale
+import kotlin.math.roundToLong
 
 /** Plain native UI: no network, player or storage access inside this section. */
 @Composable
@@ -302,5 +302,12 @@ private fun CdnMetric(label: String, value: String, modifier: Modifier = Modifie
     }
 }
 
-private fun cdnSpeed(bytesPerSecond: Long): String = String.format(Locale.ROOT, "%.1f Mbps", bytesPerSecond * 8.0 / 1_000_000)
-private fun cdnBytes(bytes: Long): String = String.format(Locale.ROOT, "%.1f MiB", bytes / 1_048_576.0)
+private fun formatOneDecimal(value: Double): String {
+    val tenths = (value * 10.0).roundToLong()
+    val sign = if (tenths < 0L) "-" else ""
+    val absTenths = kotlin.math.abs(tenths)
+    return "$sign${absTenths / 10}.${absTenths % 10}"
+}
+
+private fun cdnSpeed(bytesPerSecond: Long): String = "${formatOneDecimal(bytesPerSecond * 8.0 / 1_000_000.0)} Mbps"
+private fun cdnBytes(bytes: Long): String = "${formatOneDecimal(bytes / 1_048_576.0)} MiB"

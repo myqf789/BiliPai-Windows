@@ -17,7 +17,7 @@ import com.android.purebilibili.core.ui.ProvideAppContentColors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 直播间保留深色播放配色，菜单材质跟随用户液态玻璃开关。 */
-internal fun liveRoomThemeConfig(appConfig: AppThemeConfig): AppThemeConfig = appConfig.copy(
+fun liveRoomThemeConfig(appConfig: AppThemeConfig): AppThemeConfig = appConfig.copy(
     liquidControlsUseThemeColor = false,
     nativeMiuixPopupsEnabled = false,
     headerBlurEnabled = false,
@@ -27,7 +27,7 @@ internal fun liveRoomThemeConfig(appConfig: AppThemeConfig): AppThemeConfig = ap
 )
 
 @Composable
-internal fun LiveRoomTheme(
+fun LiveRoomTheme(
     uiStyle: AppUiStyle = AppUiStyle.MATERIAL3,
     iconStyle: AppIconStyle = AppIconStyle.MD3_STANDARD,
     content: @Composable () -> Unit,

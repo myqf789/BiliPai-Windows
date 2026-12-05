@@ -1,5 +1,6 @@
 package com.android.purebilibili.feature.live
 
+import com.android.purebilibili.core.platform.PlatformTime
 import com.android.purebilibili.data.model.response.LivePlayUrlData
 import com.android.purebilibili.data.model.response.Playurl
 import com.android.purebilibili.data.model.response.PlayurlInfo
@@ -21,7 +22,7 @@ private val liveRealtimeJson = Json {
     ignoreUnknownKeys = true
 }
 
-internal sealed interface LiveRealtimeAction {
+sealed interface LiveRealtimeAction {
     data object Ignore : LiveRealtimeAction
     data class RefreshPlayback(val playUrlData: LivePlayUrlData? = null) : LiveRealtimeAction
     data class RoomUnavailable(val liveStatus: Int, val message: String) : LiveRealtimeAction
@@ -37,10 +38,10 @@ internal sealed interface LiveRealtimeAction {
     data class UpdateVote(val vote: LiveVoteInfo, val announcement: LiveDanmakuItem) : LiveRealtimeAction
 }
 
-internal fun resolveLiveRealtimeAction(
+fun resolveLiveRealtimeAction(
     json: JsonObject,
     myMid: Long = 0L,
-    nowEpochSeconds: Long = System.currentTimeMillis() / 1_000L,
+    nowEpochSeconds: Long = PlatformTime.currentTimeMillis() / 1_000L,
 ): LiveRealtimeAction {
     val cmd = json.string("cmd")
     return when {

@@ -12,7 +12,6 @@ import androidx.compose.ui.geometry.Offset
 import com.android.purebilibili.core.platform.LocalPlatformContext
 import com.android.purebilibili.core.platform.appScopeContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -60,7 +59,7 @@ fun CountedPlayerAction(
     content: @Composable () -> Unit,
 ) {
     val textStyle = TextStyle(
-        platformStyle = PlatformTextStyle(includeFontPadding = false),
+        platformStyle = com.android.purebilibili.core.ui.appIconGlyphTextStyle().platformStyle,
         shadow = with(LocalDensity.current) {
             Shadow(
                 color = Color.Black.copy(alpha = 0.9f),

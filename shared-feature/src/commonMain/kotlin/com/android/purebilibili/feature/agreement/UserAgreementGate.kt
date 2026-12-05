@@ -54,6 +54,7 @@ import com.android.purebilibili.core.ui.ContainerLevel
 import com.android.purebilibili.core.ui.LocalSystemReduceMotion
 import com.android.purebilibili.core.ui.components.AppButton
 import com.android.purebilibili.core.ui.components.AppCard
+import com.android.purebilibili.core.ui.components.AppCardShape
 import com.android.purebilibili.core.ui.components.AppHorizontalDivider
 import com.android.purebilibili.core.ui.components.AppLazyColumn as LazyColumn
 import com.android.purebilibili.core.ui.components.AppSwitch
@@ -61,8 +62,8 @@ import com.android.purebilibili.core.ui.components.AppText
 import com.android.purebilibili.core.ui.components.AppTextButton
 import com.android.purebilibili.core.ui.components.appVerticalScroll as verticalScroll
 import com.android.purebilibili.core.ui.isAppInDarkTheme
+import com.android.purebilibili.core.bridge.AnalyticsTelemetryHooks
 import com.android.purebilibili.core.ui.motion.AppMotionTokens
-import com.android.purebilibili.core.util.AnalyticsHelper
 import com.android.purebilibili.feature.settings.FeatureResourceBridge
 import com.android.purebilibili.feature.settings.SettingsPlatformHostBridge
 import com.android.purebilibili.feature.settings.rememberFeatureString
@@ -116,7 +117,7 @@ fun UserAgreementGate(
                             SettingsManager.setAnalyticsEnabled(context, analyticsEnabled)
                             SettingsManager.setCrashTrackingConsentShown(context, true)
                             setPlatformCrashReportingEnabled(crashTrackingEnabled)
-                            AnalyticsHelper.setEnabled(analyticsEnabled)
+                            AnalyticsTelemetryHooks.setEnabled(analyticsEnabled)
                             SettingsPlatformHostBridge.onAgreementAccepted?.invoke()
                             onNewlyAgreed()
                             accepted = true
@@ -172,8 +173,7 @@ private fun UserAgreementGateScreen(
             )
             AppCard(
                 modifier = Modifier.widthIn(max = 560.dp).weight(1f).fillMaxWidth(),
-                shape = AppShapes.container(ContainerLevel.Card),
-                elevation = 0.dp,
+                shape = AppCardShape.Semantic(ContainerLevel.Card),
             ) {
                 UserAgreementBody(
                     modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -269,7 +269,7 @@ private fun TelemetrySwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(AppShapes.container(ContainerLevel.Row))
+            .clip(AppShapes.container(ContainerLevel.Field))
             .clickable(role = Role.Switch) { onCheckedChange(!checked) }
             .padding(vertical = 8.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -375,3 +375,6 @@ fun UserAgreementDialog(onDismiss: () -> Unit) {
         },
     )
 }
+
+@Composable
+fun UserAgreementReviewDialog(onDismiss: () -> Unit) = UserAgreementDialog(onDismiss = onDismiss)

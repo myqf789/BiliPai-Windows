@@ -30,7 +30,7 @@ import com.android.purebilibili.core.ui.components.AppSliderPreference
 import com.android.purebilibili.core.ui.components.AppSwitchPreference
 import com.android.purebilibili.core.ui.components.AppText
 import com.android.purebilibili.core.ui.components.AppTextButton
-import com.android.purebilibili.core.util.Logger
+import com.android.purebilibili.core.platform.PlatformLog
 import com.android.purebilibili.plugin.sdk.Anime4KConfig
 import com.android.purebilibili.plugin.sdk.Anime4KPreset
 import com.android.purebilibili.feature.anime4k.FSR_SHARPNESS_SLIDER_STEPS
@@ -85,7 +85,7 @@ class Anime4KPlugin : BuiltinPlugin, VideoEnhancementPluginApi {
 
     override suspend fun onEnable() {
         loadConfig()
-        Logger.d(TAG, "画质增强插件已启用")
+        PlatformLog.d(TAG, "画质增强插件已启用")
     }
 
     override fun setPreset(preset: Anime4KPreset) {
@@ -130,7 +130,7 @@ class Anime4KPlugin : BuiltinPlugin, VideoEnhancementPluginApi {
                     )
                 }
             }.onFailure { error ->
-                Logger.e(TAG, "保存画质增强配置失败", error)
+                PlatformLog.e(TAG, "保存画质增强配置失败", error)
             }
         }
     }
@@ -144,10 +144,10 @@ class Anime4KPlugin : BuiltinPlugin, VideoEnhancementPluginApi {
                 decodeVideoEnhancementConfig(raw)
             }
         }.onFailure { error ->
-            Logger.e(TAG, "读取画质增强配置失败", error)
+            PlatformLog.e(TAG, "读取画质增强配置失败", error)
         }.getOrDefault(Anime4KConfig())
         if (!configLoadGuard.shouldApplyLoadedConfig()) {
-            Logger.d(TAG, "保留本次进程中刚修改的画质增强配置")
+            PlatformLog.d(TAG, "保留本次进程中刚修改的画质增强配置")
             return
         }
         config = loadedConfig

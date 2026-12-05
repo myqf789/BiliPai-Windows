@@ -27,7 +27,7 @@ import com.android.purebilibili.feature.video.screen.videoDetailTransitionChrome
 
 /** 复用视频详情的播放器比例与侧栏宽度，选集保留在番剧简介中。 */
 @Composable
-internal fun BangumiLargeScreenLayout(
+fun BangumiLargeScreenLayout(
     windowWidthDp: Float,
     windowHeightDp: Float,
     modifier: Modifier = Modifier,

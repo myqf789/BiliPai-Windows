@@ -1,10 +1,7 @@
 package com.android.purebilibili.feature.personal
 
+import com.android.purebilibili.core.platform.formatEpochMillis
 import kotlinx.serialization.Serializable
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 @Serializable
 enum class CompletionKeepsakeKind(val badgeLabel: String) {
@@ -124,9 +121,6 @@ internal fun filterCompletionKeepsakes(
     }
 }
 
-private val KEEPSAKE_MONTH_KEY_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM", Locale.US)
-private val KEEPSAKE_MONTH_LABEL_FORMAT = DateTimeFormatter.ofPattern("yyyy年M月", Locale.getDefault())
-
 data class CompletionKeepsakeMonthGroup(
     val monthKey: String,
     val monthLabel: String,
@@ -135,7 +129,6 @@ data class CompletionKeepsakeMonthGroup(
 
 internal fun groupCompletionKeepsakesByMonth(
     records: List<CompletionKeepsakeRecord>,
-    zoneId: ZoneId = ZoneId.systemDefault(),
 ): List<CompletionKeepsakeMonthGroup> {
     if (records.isEmpty()) return emptyList()
     val grouped = linkedMapOf<String, MutableList<CompletionKeepsakeRecord>>()
@@ -143,9 +136,10 @@ internal fun groupCompletionKeepsakesByMonth(
     records
         .sortedByDescending { it.completedAtMs }
         .forEach { record ->
-            val zoned = Instant.ofEpochMilli(record.completedAtMs).atZone(zoneId)
-            val key = KEEPSAKE_MONTH_KEY_FORMAT.format(zoned)
-            labels.putIfAbsent(key, KEEPSAKE_MONTH_LABEL_FORMAT.format(zoned))
+            val key = formatEpochMillis(record.completedAtMs, "yyyy-MM", rootLocale = true)
+            if (!labels.containsKey(key)) {
+                labels[key] = formatEpochMillis(record.completedAtMs, "yyyy年M月", rootLocale = false)
+            }
             grouped.getOrPut(key) { mutableListOf() }.add(record)
         }
     return grouped.map { (key, list) ->

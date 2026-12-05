@@ -310,8 +310,7 @@ fun BpxDetailCompanionStrip(
                                     AppTextButton(
                                         onClick = {
                                             if (!btn.copyText.isNullOrBlank()) {
-                                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                                cm.setPrimaryClip(ClipData.newPlainText(btn.label, btn.copyText))
+                                                PlatformShareBridge.copyToClipboard(context, btn.label, btn.copyText)
                                                 PlatformToastBridge.show(context, "已复制：${btn.label}")
                                             } else if (!btn.openUri.isNullOrBlank()) {
                                                 runCatching {

@@ -253,7 +253,7 @@ object BiliPaiTransferContent {
 
 
     private fun jsonRuleFiles(context: PlatformContext): List<BiliPaiTransferredFile> {
-        val directory = File(AppPaths.filesDir, "json_plugins")
+        val directory = File(AppPaths.filesDir(context, "json_plugins"))
         if (!directory.exists()) return emptyList()
         require(directory.isDirectory) { "JSON 规则目录不可用" }
         val files = directory.listFiles { file -> file.isFile && file.extension == "json" }

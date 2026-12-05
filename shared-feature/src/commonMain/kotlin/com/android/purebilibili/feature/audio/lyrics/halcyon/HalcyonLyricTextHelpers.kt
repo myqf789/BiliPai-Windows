@@ -1,7 +1,7 @@
 package com.android.purebilibili.feature.audio.lyrics.halcyon
 
 /** Ported Halcyon `String.needsPhoneticAnnotation`. */
-internal fun String.needsPhoneticAnnotation(): Boolean {
+fun String.needsPhoneticAnnotation(): Boolean {
     var index = 0
     while (index < length) {
         val codePoint = codePointAt(index)
@@ -13,7 +13,7 @@ internal fun String.needsPhoneticAnnotation(): Boolean {
 }
 
 /** Ported Halcyon `String.isRtlText`. */
-internal fun String.isRtlText(): Boolean {
+fun String.isRtlText(): Boolean {
     var rtlCount = 0
     var ltrCount = 0
     var i = 0
@@ -30,7 +30,7 @@ internal fun String.isRtlText(): Boolean {
 }
 
 /** Ported Halcyon `Char.isCjkChar`. */
-internal fun Char.isCjkChar(): Boolean =
+fun Char.isCjkChar(): Boolean =
     Character.UnicodeBlock.of(this) in setOf(
         Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS,
         Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS_EXTENSION_A,
@@ -41,7 +41,7 @@ internal fun Char.isCjkChar(): Boolean =
         Character.UnicodeBlock.HANGUL_SYLLABLES,
     )
 
-internal fun Char.isCjkIdeograph(): Boolean =
+fun Char.isCjkIdeograph(): Boolean =
     Character.UnicodeBlock.of(this) in setOf(
         Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS,
         Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS_EXTENSION_A,
@@ -49,10 +49,10 @@ internal fun Char.isCjkIdeograph(): Boolean =
         Character.UnicodeBlock.CJK_COMPATIBILITY_IDEOGRAPHS,
     )
 
-internal fun String.hasCjk(): Boolean = any { it.isCjkChar() }
+fun String.hasCjk(): Boolean = any { it.isCjkChar() }
 
 /** Ported Halcyon `Char.isKanjiOrHangul`. */
-internal fun Char.isKanjiOrHangul(): Boolean =
+fun Char.isKanjiOrHangul(): Boolean =
     Character.UnicodeBlock.of(this) in setOf(
         Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS,
         Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS_EXTENSION_A,

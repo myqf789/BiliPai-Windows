@@ -17,7 +17,7 @@ import com.android.purebilibili.core.platform.PushNotificationPayload
 import com.android.purebilibili.core.platform.monotonicElapsedMs
 import com.android.purebilibili.core.store.AccountSessionIdentity
 import com.android.purebilibili.core.store.TokenManager
-import com.android.purebilibili.core.util.Logger
+import com.android.purebilibili.core.platform.PlatformLog
 import com.android.purebilibili.data.model.response.SessionItem
 import com.android.purebilibili.data.repository.MessageCenterUnread
 import com.android.purebilibili.data.repository.MessageRepository
@@ -108,12 +108,12 @@ fun ForegroundMessageSyncHost(
                             if (error !is IOException || TokenManager.accountIdentity.value != identity) {
                                 false
                             } else {
-                                Logger.w("MessageBroadcast", "连接中断，15 秒后重新订阅：${error.javaClass.simpleName}")
+                                PlatformLog.w("MessageBroadcast", "连接中断，15 秒后重新订阅：${error.javaClass.simpleName}")
                                 delay(15_000L)
                                 true
                             }
                         }
-                        .catch { error -> Logger.e("MessageBroadcast", "消息订阅失败，前台定期同步继续运行", error) }
+                        .catch { error -> PlatformLog.e("MessageBroadcast", "消息订阅失败，前台定期同步继续运行", error) }
                         .collect { refreshSignals.trySend(Unit) }
                 }
                 var previous: MessageCenterUnread? = null

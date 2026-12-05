@@ -1,3 +1,5 @@
+@file:JvmName("VideoSurfaceCompatibilityAndroidKt")
+
 package com.android.purebilibili.core.util
 
 import android.os.Build

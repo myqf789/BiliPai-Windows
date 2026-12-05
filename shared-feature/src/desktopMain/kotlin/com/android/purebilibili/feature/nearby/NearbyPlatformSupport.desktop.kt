@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import com.android.purebilibili.core.platform.AppPaths
+import com.android.purebilibili.core.platform.AppRuntimeContext
 import com.android.purebilibili.core.platform.PlatformContext
 import kotlinx.serialization.Serializable
 import java.io.ByteArrayInputStream
@@ -152,7 +153,7 @@ internal actual class NearbyDiscovery actual constructor(
 
 /** 桌面端使用自签名 EC (secp256r1) X.509 身份并持久化到应用配置目录，兼容 TLS 双向 PIN 校验。 */
 internal actual class NearbyIdentity actual constructor() {
-    private val keyFile = File(AppPaths.configDir, "nearby_ec_identity.dat")
+    private val keyFile = File(AppPaths.configFile(AppRuntimeContext.require(), "nearby_ec_identity.dat"))
     private val keyPair: KeyPair
     private val certificate: X509Certificate
 

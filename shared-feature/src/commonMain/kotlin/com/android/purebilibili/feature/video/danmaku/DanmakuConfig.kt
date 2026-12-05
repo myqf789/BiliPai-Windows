@@ -213,7 +213,7 @@ fun resolveDanmakuVisibleLineCount(
     val budgetedLines = requestedLines.coerceAtMost(maxLinesByBudget)
 
     return budgetedLines.also {
-        PlatformLog.i(
+        PlatformLog.d(
             "DanmakuConfig",
             "DisplayArea: visibleHeight=$visibleHeightPx, estimatedLineHeight=$estimatedLineHeight, " +
                 "lineHeight=$engineLineHeight, " +

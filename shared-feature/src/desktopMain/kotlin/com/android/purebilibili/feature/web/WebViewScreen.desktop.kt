@@ -231,8 +231,8 @@ private fun dispatchDesktopNativeTarget(
     fallbackUrl: String,
 ): Boolean {
     return when (target) {
-        is BilibiliNavigationTarget.Video -> if (onVideoClick != null && target.bvid != null) {
-            onVideoClick(target.bvid!!); true
+        is BilibiliNavigationTarget.Video -> if (onVideoClick != null && target.videoId.isNotBlank()) {
+            onVideoClick(target.videoId); true
         } else false
         is BilibiliNavigationTarget.Space -> if (onSpaceClick != null) {
             onSpaceClick(target.mid); true
@@ -243,8 +243,11 @@ private fun dispatchDesktopNativeTarget(
         is BilibiliNavigationTarget.Dynamic -> if (onDynamicClick != null) {
             onDynamicClick(target.dynamicId); true
         } else false
-        is BilibiliNavigationTarget.Bangumi -> if (onBangumiClick != null) {
-            onBangumiClick(target.seasonId ?: 0L, target.epId ?: 0L, target.mediaId ?: 0L); true
+        is BilibiliNavigationTarget.BangumiSeason -> if (onBangumiClick != null) {
+            onBangumiClick(target.seasonId, 0L, target.mediaId); true
+        } else false
+        is BilibiliNavigationTarget.BangumiEpisode -> if (onBangumiClick != null) {
+            onBangumiClick(0L, target.epId, 0L); true
         } else false
         is BilibiliNavigationTarget.Music -> if (onMusicClick != null) {
             onMusicClick(target.musicId); true

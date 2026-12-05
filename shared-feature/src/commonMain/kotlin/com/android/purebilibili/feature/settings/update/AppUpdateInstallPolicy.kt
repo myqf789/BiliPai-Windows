@@ -1,11 +1,11 @@
 package com.android.purebilibili.feature.settings
 
-internal enum class AppUpdateInstallAction {
+enum class AppUpdateInstallAction {
     START_INSTALL,
     OPEN_UNKNOWN_SOURCES_SETTINGS
 }
 
-internal fun resolveAppUpdateInstallAction(
+fun resolveAppUpdateInstallAction(
     sdkInt: Int,
     canRequestPackageInstalls: Boolean
 ): AppUpdateInstallAction {

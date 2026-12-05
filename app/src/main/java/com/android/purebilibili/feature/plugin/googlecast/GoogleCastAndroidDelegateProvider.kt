@@ -4,6 +4,7 @@ import com.android.purebilibili.core.platform.PlatformContext
 import com.android.purebilibili.plugin.sdk.CastPluginMediaRequest
 import com.android.purebilibili.plugin.sdk.CastPluginPlaybackState
 import com.android.purebilibili.plugin.sdk.CastPluginRoute
+import com.android.purebilibili.plugin.sdk.CastSessionAction
 import kotlinx.coroutines.flow.StateFlow
 
 object GoogleCastAndroidDelegateProvider {
@@ -39,6 +40,11 @@ object GoogleCastAndroidDelegateProvider {
             override suspend fun pause(): Result<Unit> = Media3CastPlaybackController.pause()
 
             override suspend fun seek(positionMs: Long): Result<Unit> = Media3CastPlaybackController.seek(positionMs)
+
+            override suspend fun controlSession(
+                sessionId: String,
+                action: CastSessionAction,
+            ): Result<Unit> = Media3CastPlaybackController.controlSession(sessionId, action)
 
             override suspend fun releaseOnDisable() {
                 Media3CastPlaybackController.release()

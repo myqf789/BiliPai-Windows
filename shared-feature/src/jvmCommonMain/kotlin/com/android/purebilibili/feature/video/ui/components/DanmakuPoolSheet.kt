@@ -353,9 +353,7 @@ fun DanmakuPoolSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    val clip = ClipData.newPlainText("danmaku", item.text.orEmpty())
-                                    clipboard.setPrimaryClip(clip)
+                                    PlatformShareBridge.copyToClipboard(context, "danmaku", item.text.orEmpty())
                                     PlatformToastBridge.show(context, "已复制弹幕内容", isLong = false)
                                     selectedItemForAction = null
                                 }

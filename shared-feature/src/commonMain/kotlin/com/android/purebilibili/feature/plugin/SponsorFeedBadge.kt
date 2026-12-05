@@ -2,6 +2,7 @@
 package com.android.purebilibili.feature.plugin
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -15,7 +16,6 @@ import com.android.purebilibili.core.ui.components.LocalPageImageLoadingAllowed
 import com.android.purebilibili.core.ui.rememberVisualWorkActive
 import com.android.purebilibili.data.model.response.SponsorCategory
 import com.android.purebilibili.data.model.response.SponsorSegment
-import com.android.purebilibili.data.repository.SponsorBlockRepository
 import com.android.purebilibili.feature.home.components.cards.LocalHomeCardAuxiliaryWorkAllowed
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -37,6 +37,11 @@ fun resolveSponsorFeedBadgeLabel(segments: List<SponsorSegment>): String? {
     }
 }
 
+internal expect suspend fun fetchSponsorFeedBadgeSegments(
+    bvid: String,
+    baseUrl: String,
+): List<SponsorSegment>
+
 internal object SponsorFeedBadgeStore {
     private const val CACHE_LIMIT = 256
     private const val CACHE_TTL_MS = 30 * 60 * 1000L
@@ -44,9 +49,10 @@ internal object SponsorFeedBadgeStore {
     private data class CachedFeedBadge(val label: String?, val expiresAtMs: Long)
 
     private val cache = LinkedHashMap<String, CachedFeedBadge>()
+    private val cacheMutex = Mutex()
     private val requests = Mutex()
 
-    private fun cachedBadge(bvid: String): CachedFeedBadge? = synchronized(cache) {
+    private suspend fun cachedBadge(bvid: String): CachedFeedBadge? = cacheMutex.withLock {
         cache[bvid]?.takeIf { it.expiresAtMs > monotonicElapsedMs() }?.also {
             cache.remove(bvid)
             cache[bvid] = it
@@ -63,14 +69,13 @@ internal object SponsorFeedBadgeStore {
 
     private suspend fun queryBadgeLabel(context: PlatformContext, bvid: String): String? {
         val label = resolveSponsorFeedBadgeLabel(
-            SponsorBlockRepository.getSegments(
+            fetchSponsorFeedBadgeSegments(
                 bvid = bvid,
-                categories = listOf(SponsorCategory.SPONSOR),
                 baseUrl = loadSponsorBlockConfig(context).serverBaseUrl,
             )
         )
         currentCoroutineContext().ensureActive()
-        synchronized(cache) {
+        cacheMutex.withLock {
             cache.remove(bvid)
             cache[bvid] = CachedFeedBadge(label, monotonicElapsedMs() + CACHE_TTL_MS)
             while (cache.size > CACHE_LIMIT) {

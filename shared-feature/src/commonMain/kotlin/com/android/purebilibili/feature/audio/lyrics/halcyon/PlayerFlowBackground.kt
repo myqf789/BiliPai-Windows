@@ -22,7 +22,7 @@ import androidx.compose.ui.graphics.drawscope.translate
  * Used as an optional layer under immersive lyrics chrome.
  */
 @Composable
-internal fun PlayerFlowBackground(
+fun PlayerFlowBackground(
     palette: PlayerPalette,
     animate: Boolean = true,
     modifier: Modifier = Modifier,

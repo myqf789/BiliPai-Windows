@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 
 /** Fixed media and live-status colors that must not follow ordinary page surfaces. */
-internal object LiveStatusPalette {
+object LiveStatusPalette {
     val MediaContent = Color.White
     val MediaScrim = Color.Black
     val MedalFallback = Color(0xFFFF6699)
@@ -25,7 +25,7 @@ internal object LiveStatusPalette {
 }
 
 @Immutable
-internal data class LiveChromePalette(
+data class LiveChromePalette(
     val isDark: Boolean,
     val accent: Color,
     val accentStrong: Color,
@@ -47,7 +47,7 @@ internal data class LiveChromePalette(
 )
 
 @Composable
-internal fun rememberLiveChromePalette(): LiveChromePalette {
+fun rememberLiveChromePalette(): LiveChromePalette {
     val colorScheme = MaterialTheme.colorScheme
     val isDark = colorScheme.surface.luminance() < 0.45f
     return remember(colorScheme, isDark) {
@@ -71,7 +71,7 @@ internal fun rememberLiveChromePalette(): LiveChromePalette {
     }
 }
 
-internal fun resolveLiveChromePalette(
+fun resolveLiveChromePalette(
     isDark: Boolean,
     primary: Color,
     onPrimary: Color,
@@ -110,7 +110,7 @@ internal fun resolveLiveChromePalette(
     )
 }
 
-internal fun LiveChromePalette.backgroundBrush(): Brush {
+fun LiveChromePalette.backgroundBrush(): Brush {
     return Brush.verticalGradient(
         colors = listOf(backgroundTop, backgroundBottom)
     )
@@ -118,7 +118,7 @@ internal fun LiveChromePalette.backgroundBrush(): Brush {
 
 /** Server badge colors retain their identity on an opaque fill with a readable label. */
 @Composable
-internal fun readableLiveBadgeColors(containerColor: Color): com.android.purebilibili.core.theme.AccessibleContainerColors {
+fun readableLiveBadgeColors(containerColor: Color): com.android.purebilibili.core.theme.AccessibleContainerColors {
     val scheme = MaterialTheme.colorScheme
     return com.android.purebilibili.core.theme.resolveAccessibleContainerColors(
         containerColor = containerColor.copy(alpha = 1f),

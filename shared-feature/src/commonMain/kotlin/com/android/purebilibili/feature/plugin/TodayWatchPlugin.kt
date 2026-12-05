@@ -32,7 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import com.android.purebilibili.core.platform.LocalPlatformContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.purebilibili.plugin.sdk.PluginCapability
@@ -60,7 +60,8 @@ import com.android.purebilibili.core.store.withoutDislikedKeyword
 import com.android.purebilibili.core.store.withoutDislikedVideo
 import com.android.purebilibili.core.ui.AppChromeSizeTokens
 import com.android.purebilibili.core.ui.components.AppSwitchPreference
-import com.android.purebilibili.core.util.Logger
+import com.android.purebilibili.core.platform.PlatformLog
+import com.android.purebilibili.core.platform.PlatformTime
 import com.android.purebilibili.feature.home.TodayWatchCreatorSignal
 import com.android.purebilibili.feature.home.TodayWatchMode
 import com.android.purebilibili.feature.home.TodayWatchPenaltySignals
@@ -145,11 +146,11 @@ class TodayWatchPlugin : BuiltinPlugin, RecommendationPluginApi<VideoItem>, Toda
 
     override suspend fun onEnable() {
         loadConfigSuspend()
-        Logger.d(TAG, "今日推荐单插件已启用")
+        PlatformLog.d(TAG, "今日推荐单插件已启用")
     }
 
     override suspend fun onDisable() {
-        Logger.d(TAG, "今日推荐单插件已禁用")
+        PlatformLog.d(TAG, "今日推荐单插件已禁用")
     }
 
     private fun updateConfig(transform: (TodayWatchPluginConfig) -> TodayWatchPluginConfig) {
@@ -236,11 +237,11 @@ class TodayWatchPlugin : BuiltinPlugin, RecommendationPluginApi<VideoItem>, Toda
                 TodayWatchProfileStore.clear(context)
                 TodayWatchFeedbackStore.clear(context)
                 updateConfig { current ->
-                    current.copy(refreshTriggerToken = System.currentTimeMillis())
+                    current.copy(refreshTriggerToken = PlatformTime.currentTimeMillis())
                 }
-                Logger.d(TAG, "已清空今日推荐画像与反馈缓存")
+                PlatformLog.d(TAG, "已清空今日推荐画像与反馈缓存")
             } catch (e: Exception) {
-                Logger.e(TAG, "清空画像失败", e)
+                PlatformLog.e(TAG, "清空画像失败", e)
             }
         }
     }
@@ -267,10 +268,10 @@ class TodayWatchPlugin : BuiltinPlugin, RecommendationPluginApi<VideoItem>, Toda
                 val updated = transform(TodayWatchFeedbackStore.getSnapshot(context))
                 TodayWatchFeedbackStore.saveSnapshot(context, updated)
                 updateConfig { current ->
-                    current.copy(refreshTriggerToken = System.currentTimeMillis())
+                    current.copy(refreshTriggerToken = PlatformTime.currentTimeMillis())
                 }
             } catch (e: Exception) {
-                Logger.e(TAG, "更新负反馈失败", e)
+                PlatformLog.e(TAG, "更新负反馈失败", e)
             }
         }
     }
@@ -286,7 +287,7 @@ class TodayWatchPlugin : BuiltinPlugin, RecommendationPluginApi<VideoItem>, Toda
             }
             _configState.value = config
         } catch (e: Exception) {
-            Logger.e(TAG, "加载配置失败", e)
+            PlatformLog.e(TAG, "加载配置失败", e)
             config = TodayWatchPluginConfig()
             _configState.value = config
         }
@@ -298,7 +299,7 @@ class TodayWatchPlugin : BuiltinPlugin, RecommendationPluginApi<VideoItem>, Toda
                 val context = PluginManager.getContext()
                 PluginStore.setConfigJson(context, id, Json.encodeToString(config))
             } catch (e: Exception) {
-                Logger.e(TAG, "保存配置失败", e)
+                PlatformLog.e(TAG, "保存配置失败", e)
             }
         }
     }
@@ -319,7 +320,7 @@ class TodayWatchPlugin : BuiltinPlugin, RecommendationPluginApi<VideoItem>, Toda
     @OptIn(ExperimentalLayoutApi::class)
     @Composable
     override fun SettingsContent() {
-        val context = LocalContext.current
+        val context = LocalPlatformContext.current
         val configSnapshot by configState.collectAsStateWithLifecycle()
         var uiConfig by remember { mutableStateOf(configSnapshot) }
         var feedbackSnapshot by remember {

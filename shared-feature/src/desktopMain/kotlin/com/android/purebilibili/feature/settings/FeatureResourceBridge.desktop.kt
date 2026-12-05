@@ -3,9 +3,14 @@ package com.android.purebilibili.feature.settings
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.outlined.Comment
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
+import androidx.compose.material.icons.automirrored.outlined.ForwardToInbox
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material.icons.automirrored.outlined.Sort
+import androidx.compose.material.icons.automirrored.outlined.TrendingUp
+import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.android.purebilibili.core.ui.AppIcons
@@ -15,7 +20,7 @@ import kotlin.system.exitProcess
 
 actual object FeatureResourceBridge {
     /**
-     * Maps Android drawable resource names (ms_*/ph_*/ic_settings_*) to Material Icons best-fit equivalents.
+     * Maps Android drawable resource names (ms_, ph_, ic_settings_) to Material Icons best-fit equivalents.
      * Custom bitmaps (avatars, QR codes, launcher icons) return null.
      */
     @Composable
@@ -27,7 +32,9 @@ actual object FeatureResourceBridge {
         File(path).usableSpace
     }.getOrDefault(0L)
 
-    actual fun exitApplicationProcess() = exitProcess(0)
+    actual fun exitApplicationProcess() {
+        exitProcess(0)
+    }
 
     actual fun platformSdkLevel(): Int = 0
 
@@ -310,9 +317,9 @@ actual object FeatureResourceBridge {
         "ms_cell_wifi_24" -> Icons.Outlined.Wifi
         "ms_signal_wifi_off_24" -> Icons.Outlined.Wifi
         "ms_no_sim_24" -> Icons.Outlined.Devices
-        "ms_battery_full_24" -> Icons.Outlined.BatteryFull
-        "ms_battery_low_24" -> Icons.Outlined.BatteryFull
-        "ms_battery_charging_full_24" -> Icons.Outlined.BatteryFull
+        "ms_battery_full_24" -> Icons.Outlined.Bolt
+        "ms_battery_low_24" -> Icons.Outlined.Bolt
+        "ms_battery_charging_full_24" -> Icons.Outlined.Bolt
         "ms_fast_rewind_24" -> Icons.Outlined.Restore
         "ms_fast_forward_24" -> Icons.Outlined.FastForward
         "ms_stop_circle_24" -> Icons.Outlined.WarningAmber
@@ -423,7 +430,7 @@ actual object FeatureResourceBridge {
         "ph_medal_24" -> Icons.Outlined.WorkspacePremium
         "ph_clock_counter_clockwise_24" -> Icons.Outlined.History
         "ph_arrow_u_up_left_24", "ph_arrow_u_down_left_24" -> Icons.Outlined.Restore
-        "ph_selection_all_24" -> Icons.Outlined.SelectAll
+        "ph_selection_all_24" -> Icons.Filled.SelectAll
         "ph_music_note_simple_24" -> Icons.Outlined.MusicNote
         "ph_music_notes_24" -> Icons.Outlined.MusicNote
         "ph_align_bottom_24" -> Icons.Outlined.VerticalAlignBottom
@@ -718,6 +725,28 @@ actual object FeatureResourceBridge {
         "ic_settings_cover_pulse_24" -> Icons.Outlined.BarChart
         "ic_settings_partition_rail_position_24" -> Icons.Outlined.ViewSidebar
         "ic_settings_dynamic_up_list_24" -> Icons.AutoMirrored.Outlined.ViewList
+
+        "ms_add_24", "ph_plus_24" -> Icons.Outlined.Add
+        "ms_audio_file_24", "ph_file_audio_24" -> Icons.Outlined.QueueMusic
+        "ms_backup_fill_24" -> Icons.Outlined.FolderCopy
+        "ms_bar_chart_24" -> Icons.Outlined.BarChart
+        "ms_brightness_medium_24" -> Icons.Filled.BrightnessMedium
+        "ms_brush_fill_24" -> Icons.Outlined.FormatColorFill
+        "ms_check_circle_outline_24" -> Icons.Outlined.CheckCircle
+        "ms_folder_shared_24", "ph_folder_user_24" -> Icons.Outlined.FolderOpen
+        "ms_gesture_24" -> Icons.Outlined.TouchApp
+        "ms_pest_control_24" -> Icons.Outlined.BugReport
+        "ms_router_24" -> Icons.Outlined.Wifi
+        "ms_settings_24" -> Icons.Outlined.Settings
+        "ms_swap_horiz_24" -> Icons.Outlined.SwapHoriz
+        "ms_warning_24" -> Icons.Outlined.WarningAmber
+        "ms_wifi_24" -> Icons.Outlined.Wifi
+        "ph_detective_24" -> Icons.Outlined.Shield
+        "ph_list_24" -> Icons.AutoMirrored.Outlined.ViewList
+        "ph_scribble_loop_24" -> Icons.Outlined.EditNote
+        "ph_sparkle_24" -> Icons.Outlined.AutoAwesome
+        "ph_television_simple_24" -> Icons.Outlined.Tv
+        "ph_x_circle_24" -> Icons.Outlined.NotInterested
 
         // Notification / launcher icons (bitmap, not vector)
         "ic_notification" -> Icons.Outlined.NotificationsNone

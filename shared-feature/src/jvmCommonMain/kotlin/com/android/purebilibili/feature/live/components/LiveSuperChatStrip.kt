@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.purebilibili.core.platform.PlatformTime
 import com.android.purebilibili.core.ui.AppAlertDialog
 import com.android.purebilibili.core.ui.AppDialogAction
 import com.android.purebilibili.core.ui.LocalComponentMotionEnabled
@@ -55,7 +56,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
 @Composable
-internal fun LiveSuperChatStrip(
+fun LiveSuperChatStrip(
     items: List<LiveDanmakuItem>,
     persistent: Boolean,
     countdownEnabled: Boolean,
@@ -75,11 +76,11 @@ internal fun LiveSuperChatStrip(
     val countdownGate = rememberDecorativeAnimationGate()
     val showProgress = !persistent && LocalComponentMotionEnabled.current && !LocalSystemReduceMotion.current
     val ticking = countdownEnabled && showProgress && countdownGate.active
-    val nowEpochSeconds = remember { mutableLongStateOf(System.currentTimeMillis() / 1_000L) }
+    val nowEpochSeconds = remember { mutableLongStateOf(PlatformTime.currentTimeMillis() / 1_000L) }
     LaunchedEffect(ticking) {
         if (!ticking) return@LaunchedEffect
         while (isActive) {
-            val nowMillis = System.currentTimeMillis()
+            val nowMillis = PlatformTime.currentTimeMillis()
             nowEpochSeconds.longValue = nowMillis / 1_000L
             delay(1_000L - nowMillis % 1_000L)
         }

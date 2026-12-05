@@ -1,6 +1,6 @@
 package com.android.purebilibili.feature.video.ui.section
 
-import com.android.purebilibili.core.util.Logger
+import com.android.purebilibili.core.platform.PlatformLog
 import com.android.purebilibili.feature.video.subtitle.SubtitleDisplayMode
 import com.android.purebilibili.feature.video.subtitle.resolveDefaultSubtitleDisplayMode
 import com.android.purebilibili.feature.video.ui.overlay.SubtitleControlCallbacks
@@ -15,14 +15,14 @@ internal fun createPlayerSubtitleControlCallbacks(
     onPositionLockedChange: (Boolean) -> Unit,
 ): SubtitleControlCallbacks = SubtitleControlCallbacks(
     onDisplayModeChange = { mode ->
-        Logger.d(
+        PlatformLog.d(
             "VideoPlayerSection",
             "字幕显示模式切换: mode=$mode"
         )
         onModePreferenceChange(mode)
     },
     onEnabledChange = { enabled ->
-        Logger.d(
+        PlatformLog.d(
             "VideoPlayerSection",
             "字幕总开关切换: enabled=$enabled"
         )
@@ -40,7 +40,7 @@ internal fun createPlayerSubtitleControlCallbacks(
         onTrackSelected(trackKey)
     },
     onLargeTextChange = { enabled ->
-        Logger.d(
+        PlatformLog.d(
             "VideoPlayerSection",
             "字幕大字号切换: enabled=$enabled"
         )

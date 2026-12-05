@@ -4,7 +4,6 @@ import android.graphics.Rect as AndroidRect
 import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -23,8 +22,6 @@ import com.android.purebilibili.core.ui.AppShapes
 import java.lang.ref.WeakReference
 import kotlin.math.abs
 import kotlin.math.roundToInt
-
-val LocalVideoCardSourceTrackingEnabled = compositionLocalOf { false }
 
 /** 只跟随实际卡片组合存活；返回时重新测量同一实例，不按视频编号认领新卡片。 */
 class VideoCardSourceInstance(
@@ -77,10 +74,6 @@ class VideoCardSourceInstance(
         shape, Size(coordinates?.size?.width?.toFloat() ?: 0f, coordinates?.size?.height?.toFloat() ?: 0f), layoutDirection, density,
     )
 }
-
-fun sameVideoCardBounds(first: Rect, second: Rect): Boolean =
-    abs(first.left - second.left) <= 1f && abs(first.top - second.top) <= 1f &&
-        abs(first.right - second.right) <= 1f && abs(first.bottom - second.bottom) <= 1f
 
 fun isCompatibleVideoCardReturnGeometry(
     currentWidth: Int,
@@ -153,7 +146,7 @@ actual class VideoCardSourceAnchor(source: VideoCardSourceInstance) {
         return true
     }
 
-    fun hasCoordinates(coordinates: LayoutCoordinates?): Boolean = coordinates != null &&
+    actual fun hasCoordinates(coordinates: LayoutCoordinates?): Boolean = coordinates != null &&
         reference.get()?.let { VideoCardSourceInstances.isAttached(it) && it.coordinates === coordinates } == true
 
     fun belongsToWindow(decor: View): Boolean = reference.get()?.let {
@@ -201,7 +194,7 @@ actual class VideoCardSourceAnchor(source: VideoCardSourceInstance) {
 }
 
 /** 主线程访问；返回锚点只弱引用来源，Lazy 项回收后不保活页面。 */
-object VideoCardSourceInstances {
+actual object VideoCardSourceInstances {
     private val sources = mutableSetOf<VideoCardSourceInstance>()
     private var clickedSource: WeakReference<VideoCardSourceInstance>? = null
 
@@ -211,7 +204,7 @@ object VideoCardSourceInstances {
         source.coordinates = null
     }
 
-    fun recordClick(bvid: String, bounds: Rect) {
+    actual fun recordClick(bvid: String, bounds: Rect) {
         val candidates = sources.filter {
             it.bvid == bvid && it.view.hasWindowFocus() && it.coordinates?.isAttached == true
         }
@@ -225,16 +218,16 @@ object VideoCardSourceInstances {
         }
     }
 
-    fun takeAnchor(bvid: String): VideoCardSourceAnchor? {
+    actual fun takeAnchor(bvid: String): VideoCardSourceAnchor? {
         val source = clickedSource?.get()
         clickedSource = null
         return source?.takeIf { it.bvid == bvid && it in sources }?.let(::VideoCardSourceAnchor)
     }
 
-    fun hasClickedAnchor(bvid: String): Boolean =
+    actual fun hasClickedAnchor(bvid: String): Boolean =
         clickedSource?.get()?.let { it.bvid == bvid && it in sources } == true
 
-    fun clearClickedAnchor(bvid: String) {
+    actual fun clearClickedAnchor(bvid: String) {
         if (clickedSource?.get()?.bvid == bvid) clickedSource = null
     }
 
@@ -243,19 +236,17 @@ object VideoCardSourceInstances {
 
 /** 只登记卡片实例和实测位置；像素复用既有卡片录制层，不重复捕获。 */
 @Composable
-fun Modifier.videoCardSourceAnchor(
+actual fun Modifier.videoCardSourceAnchor(
     bvid: String,
     shape: Shape,
-    // 导航内容外的横条显式启用；页面卡片仍沿用原有导航作用域开关。
-    enabled: Boolean = LocalVideoCardSourceTrackingEnabled.current,
-    sharedSource: com.android.purebilibili.navigation3.NavigationSharedContainerSource? = null,
-    drawSharedContent: Boolean = true,
-    recordSharedSourceLayer: Boolean = true,
-    returnHandledByOwner: Boolean = false,
-    landingStyle: NavigationReturnLandingStyle = NavigationReturnLandingStyle.CONTROL,
-    // 卡片自身布局：系统接口落位按它取与引擎一致的压缩行程。
-    sourceLayout: VideoCardSourceLayout? = null,
-    onPositioned: ((LayoutCoordinates) -> Unit)? = null,
+    enabled: Boolean,
+    sharedSource: com.android.purebilibili.navigation3.NavigationSharedContainerSource?,
+    drawSharedContent: Boolean,
+    recordSharedSourceLayer: Boolean,
+    returnHandledByOwner: Boolean,
+    landingStyle: NavigationReturnLandingStyle,
+    sourceLayout: VideoCardSourceLayout?,
+    onPositioned: ((LayoutCoordinates) -> Unit)?,
 ): Modifier {
     if (!enabled || bvid.isBlank()) return if (onPositioned == null) this else onPlaced(onPositioned)
     val view = LocalView.current

@@ -4,9 +4,9 @@ import androidx.compose.ui.graphics.Color
 import com.android.purebilibili.core.ui.AppTopTabPresentation
 import com.android.purebilibili.core.ui.CompactCapsuleChromeSpec
 
-internal const val LIVE_ROOM_COVER_ASPECT_RATIO = 16f / 10f
+const val LIVE_ROOM_COVER_ASPECT_RATIO = 16f / 10f
 
-internal data class LiveBiliPaiHomeMetrics(
+data class LiveBiliPaiHomeMetrics(
     val safeSpaceDp: Int,
     val cardSpaceDp: Int,
     val cardRadiusDp: Int,
@@ -15,7 +15,7 @@ internal data class LiveBiliPaiHomeMetrics(
     val followItemExtentDp: Int
 )
 
-internal data class LiveVisualSpec(
+data class LiveVisualSpec(
     val homeMetrics: LiveBiliPaiHomeMetrics,
     val roomCardDetailsMinHeightDp: Int,
     val playerButtonTouchTargetDp: Int,
@@ -25,7 +25,7 @@ internal data class LiveVisualSpec(
     val emptyStateIconSizeDp: Int,
 )
 
-internal data class LiveChatInputVisualSpec(
+data class LiveChatInputVisualSpec(
     val controlSizeDp: Int,
     val inputFieldHeightDp: Int,
     val iconSizeDp: Int,
@@ -37,25 +37,25 @@ internal data class LiveChatInputVisualSpec(
     val likeBadgeOffsetYDp: Int,
 )
 
-internal data class LiveSheetVisualSpec(
+data class LiveSheetVisualSpec(
     val emoticonListMaxHeightDp: Int,
     val emoticonImageHeightDp: Int,
     val contributionListMaxHeightDp: Int,
 )
 
-internal data class LivePlayerControlVisualSpec(
+data class LivePlayerControlVisualSpec(
     val rowHeightDp: Int,
     val iconSizeDp: Int,
 )
 
-internal data class LiveBiliPaiChipColors(
+data class LiveBiliPaiChipColors(
     val selectedContainerColor: Color,
     val selectedContentColor: Color,
     val unselectedContainerColor: Color,
     val unselectedContentColor: Color
 )
 
-internal data class LiveBiliPaiChatBubbleTokens(
+data class LiveBiliPaiChatBubbleTokens(
     val cornerRadiusDp: Int,
     val horizontalPaddingDp: Int,
     val verticalPaddingDp: Int,
@@ -64,7 +64,7 @@ internal data class LiveBiliPaiChatBubbleTokens(
     val nameAlpha: Float
 )
 
-internal data class LiveBiliPaiRoomColorTokens(
+data class LiveBiliPaiRoomColorTokens(
     val baseBackgroundColor: Color,
     val backdropImageAlpha: Float,
     val inputContainerAlpha: Float,
@@ -72,7 +72,7 @@ internal data class LiveBiliPaiRoomColorTokens(
     val inputContentColor: Color
 )
 
-internal data class LiveInteractionSegmentedControlSpec(
+data class LiveInteractionSegmentedControlSpec(
     val horizontalPaddingDp: Int,
     val verticalPaddingDp: Int,
     val heightDp: Int,
@@ -80,7 +80,7 @@ internal data class LiveInteractionSegmentedControlSpec(
     val labelFontSizeSp: Int
 )
 
-internal data class LandscapeLiveChatVisualSpec(
+data class LandscapeLiveChatVisualSpec(
     val headerFontSizeSp: Int,
     val subtitleFontSizeSp: Int,
     val medalFontSizeSp: Int,
@@ -91,7 +91,7 @@ internal data class LandscapeLiveChatVisualSpec(
     val medalVerticalPaddingDp: Float,
 )
 
-internal data class LiveMedalBadgeVisualSpec(
+data class LiveMedalBadgeVisualSpec(
     val verticalPaddingDp: Float = 0.5f,
     val dividerWidthDp: Float = 0.5f,
     val heightDp: Int = 16,
@@ -101,7 +101,7 @@ internal data class LiveMedalBadgeVisualSpec(
 )
 
 
-internal fun resolveLiveVisualSpec(
+fun resolveLiveVisualSpec(
     tabPresentation: AppTopTabPresentation,
 ): LiveVisualSpec {
     // 列表在所有材质中共用内容几何，材质差异由 App 组件负责；外边距与首页其他 Tab 统一为 PageHorizontal (16dp)。
@@ -127,7 +127,7 @@ internal fun resolveLiveVisualSpec(
     )
 }
 
-internal fun resolveLiveChatInputVisualSpec(): LiveChatInputVisualSpec = LiveChatInputVisualSpec(
+fun resolveLiveChatInputVisualSpec(): LiveChatInputVisualSpec = LiveChatInputVisualSpec(
     controlSizeDp = 30,
     inputFieldHeightDp = 30,
     iconSizeDp = 20,
@@ -139,31 +139,31 @@ internal fun resolveLiveChatInputVisualSpec(): LiveChatInputVisualSpec = LiveCha
     likeBadgeOffsetYDp = -6,
 )
 
-internal fun resolveLiveSheetVisualSpec(): LiveSheetVisualSpec = LiveSheetVisualSpec(
+fun resolveLiveSheetVisualSpec(): LiveSheetVisualSpec = LiveSheetVisualSpec(
     emoticonListMaxHeightDp = 420,
     emoticonImageHeightDp = 34,
     contributionListMaxHeightDp = 360,
 )
 
-internal fun resolveLivePlayerControlVisualSpec(): LivePlayerControlVisualSpec =
+fun resolveLivePlayerControlVisualSpec(): LivePlayerControlVisualSpec =
     LivePlayerControlVisualSpec(
         rowHeightDp = 40,
         iconSizeDp = 14,
     )
 
-internal fun resolveLiveBiliPaiHomeMetrics(): LiveBiliPaiHomeMetrics {
+fun resolveLiveBiliPaiHomeMetrics(): LiveBiliPaiHomeMetrics {
     return resolveLiveVisualSpec(
         tabPresentation = AppTopTabPresentation.MOVING_CAPSULE,
     ).homeMetrics
 }
 
-internal fun resolveLiveBiliPaiHomeMetrics(
+fun resolveLiveBiliPaiHomeMetrics(
     tabPresentation: AppTopTabPresentation,
 ): LiveBiliPaiHomeMetrics {
     return resolveLiveVisualSpec(tabPresentation).homeMetrics
 }
 
-internal fun resolveLiveBiliPaiGridColumns(
+fun resolveLiveBiliPaiGridColumns(
     widthDp: Int,
     isTabletLayout: Boolean,
 ): Int {
@@ -172,7 +172,7 @@ internal fun resolveLiveBiliPaiGridColumns(
     return kotlin.math.ceil((contentWidth - 8).coerceAtLeast(1) / 248.0).toInt().coerceAtLeast(1)
 }
 
-internal fun resolveLiveBiliPaiChipColors(
+fun resolveLiveBiliPaiChipColors(
     selectedContainer: Color,
     selectedContent: Color,
     unselectedContent: Color
@@ -185,7 +185,7 @@ internal fun resolveLiveBiliPaiChipColors(
     )
 }
 
-internal fun resolveLiveBiliPaiChatBubbleTokens(
+fun resolveLiveBiliPaiChatBubbleTokens(
     isOverlay: Boolean,
     isDark: Boolean
 ): LiveBiliPaiChatBubbleTokens {
@@ -204,22 +204,22 @@ internal fun resolveLiveBiliPaiChatBubbleTokens(
     )
 }
 
-internal fun shouldRenderLiveDanmaku(
+fun shouldRenderLiveDanmaku(
     text: String,
     emoticonUrl: String?
 ): Boolean {
     return text.isNotBlank() || !emoticonUrl.isNullOrBlank()
 }
 
-internal fun shouldRenderLiveDanmakuImageEmoticon(emoticonUrl: String?): Boolean {
+fun shouldRenderLiveDanmakuImageEmoticon(emoticonUrl: String?): Boolean {
     return !emoticonUrl.isNullOrBlank()
 }
 
-internal fun shouldStopLivePlaybackOnRouteDispose(isChangingConfigurations: Boolean): Boolean {
+fun shouldStopLivePlaybackOnRouteDispose(isChangingConfigurations: Boolean): Boolean {
     return !isChangingConfigurations
 }
 
-internal fun resolveLiveInteractionSegmentedControlSpec(
+fun resolveLiveInteractionSegmentedControlSpec(
     compactChrome: CompactCapsuleChromeSpec,
 ): LiveInteractionSegmentedControlSpec {
     return LiveInteractionSegmentedControlSpec(
@@ -233,7 +233,7 @@ internal fun resolveLiveInteractionSegmentedControlSpec(
     )
 }
 
-internal fun resolveLandscapeLiveChatVisualSpec(): LandscapeLiveChatVisualSpec {
+fun resolveLandscapeLiveChatVisualSpec(): LandscapeLiveChatVisualSpec {
     return LandscapeLiveChatVisualSpec(
         headerFontSizeSp = 13,
         subtitleFontSizeSp = 11,
@@ -246,15 +246,15 @@ internal fun resolveLandscapeLiveChatVisualSpec(): LandscapeLiveChatVisualSpec {
     )
 }
 
-internal fun resolveLiveMedalColor(colorInt: Int): Color {
+fun resolveLiveMedalColor(colorInt: Int): Color {
     return if (colorInt != 0) Color(colorInt) else LiveStatusPalette.MedalFallback
 }
 
-internal fun resolveLiveSuperChatColor(colorInt: Int): Color {
+fun resolveLiveSuperChatColor(colorInt: Int): Color {
     return if (colorInt != 0) Color(colorInt) else LiveStatusPalette.SuperChatFallback
 }
 
-internal fun resolveLiveMedalBadgeVisualSpec(): LiveMedalBadgeVisualSpec {
+fun resolveLiveMedalBadgeVisualSpec(): LiveMedalBadgeVisualSpec {
     return LiveMedalBadgeVisualSpec(
         verticalPaddingDp = 0.5f,
         dividerWidthDp = 0.5f,
@@ -265,13 +265,13 @@ internal fun resolveLiveMedalBadgeVisualSpec(): LiveMedalBadgeVisualSpec {
     )
 }
 
-internal fun resolveLiveLevelColor(level: Int): Color = when {
+fun resolveLiveLevelColor(level: Int): Color = when {
     level >= 40 -> LiveStatusPalette.LevelHigh
     level >= 20 -> LiveStatusPalette.LevelMedium
     else -> LiveStatusPalette.LevelLow
 }
 
-internal fun resolveLiveBiliPaiRoomColorTokens(
+fun resolveLiveBiliPaiRoomColorTokens(
     inputOverlayColor: Color = LiveStatusPalette.MediaContent,
     inputContentColor: Color = LiveStatusPalette.InputContent,
 ): LiveBiliPaiRoomColorTokens {

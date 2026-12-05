@@ -43,16 +43,6 @@ import com.android.purebilibili.feature.video.ui.pager.buildPortraitCachedMediaS
 import com.android.purebilibili.feature.web.WebViewScreen
 import kotlinx.coroutines.launch
 
-/** Actions must belong to the displayed media, never to an unrelated detail ViewModel. */
-data class PiliPlayerMenuActions(
-    val onWatchLater: (() -> Unit)? = null,
-    val onShowNotes: (() -> Unit)? = null,
-    val onDownloadVideo: (() -> Unit)? = null,
-    val onReplacePlaybackSources: ((String, Long, String, String) -> Unit)? = null,
-    val videoUrlCandidates: List<String> = emptyList(),
-    val audioUrlCandidates: List<String> = emptyList(),
-)
-
 /** PiliPlus lists decoder formats at the first quality, not codecs from unrelated qualities. */
 internal fun resolvePiliAvailableCodecIds(
     videos: List<com.android.purebilibili.data.model.response.DashVideo>,

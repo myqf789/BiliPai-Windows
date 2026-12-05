@@ -10,9 +10,9 @@ private val liveDanmakuInfoJson = Json {
 }
 
 /** 复制完整消息字段，同时保留服务端原始结构，便于检查表情、勋章及举报信息。 */
-internal fun encodeLiveDanmakuInfo(item: LiveDanmakuItem): String = liveDanmakuInfoJson.encodeToString(item)
+fun encodeLiveDanmakuInfo(item: LiveDanmakuItem): String = liveDanmakuInfoJson.encodeToString(item)
 
-internal fun resolveLiveMessageMedal(item: LiveDanmakuItem): LiveMessageMedal? =
+fun resolveLiveMessageMedal(item: LiveDanmakuItem): LiveMessageMedal? =
     item.medal ?: if (item.medalName.isNotBlank() && item.medalLevel > 0) {
         LiveMessageMedal(item.medalName, item.medalLevel, if (item.medalColor == 0) 0 else item.medalColor or 0xFF000000.toInt())
     } else null

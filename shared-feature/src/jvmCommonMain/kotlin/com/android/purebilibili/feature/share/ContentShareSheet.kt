@@ -1,0 +1,122 @@
+package com.android.purebilibili.feature.share
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import com.android.purebilibili.core.ui.components.appVerticalScroll as verticalScroll
+import androidx.compose.runtime.*
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalUriHandler
+import com.android.purebilibili.core.platform.LocalPlatformContext
+import com.android.purebilibili.core.platform.PlatformShareBridge
+import com.android.purebilibili.core.platform.PlatformToastBridge
+import com.android.purebilibili.core.util.LocalWindowSizeClass
+import androidx.compose.ui.unit.dp
+import com.android.purebilibili.core.ui.AppModalBottomSheet
+import com.android.purebilibili.core.ui.components.*
+import com.android.purebilibili.core.ui.common.copyPlainTextToClipboard
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ContentShareSheet(
+    source: ContentSharePayload,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    // 只有显式提供按钮来源的入口使用锚点形变；其他入口继续沿用原生分享面板。
+    glassSource: AppGlassMenuSource? = null,
+) {
+    val context = LocalPlatformContext.current
+    val uriHandler = LocalUriHandler.current
+    var target by remember(source.key) { mutableStateOf("") }
+    var precise by remember(source.key) { mutableStateOf(false) }
+    val payload = source.copy(url = if (precise) buildPositionShareUrl(source.url, source.positionMs) else source.url)
+    when (target) {
+        "message" -> { ContentMessageShareSheet(payload, onDismiss); return }
+        "dynamic" -> { ContentDynamicShareSheet(payload, onDismiss); return }
+    }
+    
+    val anchoredGlass = glassSource != null && appGlassMenuAvailable()
+    val scrollState = rememberScrollState()
+    val panelMaxHeight = (LocalWindowSizeClass.current.heightDp.value * 0.85f).dp
+    val shareContent: @Composable () -> Unit = {
+        val finishPanel = LocalAppGlassPanelDismissAction.current.takeIf { anchoredGlass }
+        fun closeThen(action: () -> Unit) {
+            if (finishPanel != null) finishPanel(action) else action()
+        }
+        Column(Modifier.fillMaxWidth().heightIn(max = (LocalWindowSizeClass.current.heightDp.value * 0.9f).dp)
+            .verticalScroll(scrollState).then(if (anchoredGlass) Modifier else Modifier.navigationBarsPadding())
+            .padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppText(
+                text = "分享「${source.title}」",
+                maxLines = 2,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .shareLongPressExternalTextDragSource(
+                        label = payload.title.ifBlank { "BiliPai" },
+                        textProvider = { buildShareDragText(payload.url, payload.title) },
+                        previewTitleProvider = { payload.title },
+                    )
+                    .shareExternalTextDragSource(
+                        label = payload.title.ifBlank { "BiliPai" },
+                        textProvider = { buildShareDragText(payload.url, payload.title) },
+                        previewTitleProvider = { payload.title },
+                    ),
+            )
+            if (source.positionMs > 0) Row(
+                modifier = Modifier.fillMaxWidth().toggleable(
+                    value = precise,
+                    role = Role.Checkbox,
+                    onValueChange = { precise = it },
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    AppCheckbox(checked = precise, onCheckedChange = null)
+                }
+                AppText("从 ${source.positionMs / 60000}:${(source.positionMs / 1000 % 60).toString().padStart(2, '0')} 开始播放" +
+                    if (source.dynamicType != null) "（动态分享除外）" else "", modifier = Modifier.weight(1f))
+            }
+            AppButton(onClick = { closeThen { copyPlainTextToClipboard(context, payload.url, "内容链接"); onDismiss() } }, modifier = Modifier.fillMaxWidth()) { AppText("复制链接") }
+            AppButton(onClick = { closeThen { target = "message" } }, modifier = Modifier.fillMaxWidth()) { AppText("分享至消息") }
+            if (source.dynamicType != null) AppButton(onClick = { closeThen { target = "dynamic" } }, modifier = Modifier.fillMaxWidth()) { AppText("分享到动态") }
+            AppButton(onClick = { closeThen { if (PlatformShareBridge.shareText(context, "${payload.title}\n${payload.url}", payload.title.ifBlank { "分享" })) onDismiss() else PlatformToastBridge.show(context, "无法打开此分享入口，请重试") } }, modifier = Modifier.fillMaxWidth()) { AppText("分享至其他应用") }
+            AppTextButton(onClick = { closeThen { try { uriHandler.openUri(payload.url); onDismiss() } catch (_: Exception) { PlatformToastBridge.show(context, "无法打开此分享入口，请重试") } } }, modifier = Modifier.fillMaxWidth()) { AppText("其他应用打开") }
+            AppTextButton(onClick = { closeThen(onDismiss) }, modifier = Modifier.fillMaxWidth()) { AppText("取消") }
+        }
+    }
+    if (anchoredGlass && AppGlassMenu(
+            expanded = true,
+            onDismissRequest = { if (target.isBlank()) onDismiss() },
+            modifier = modifier,
+            source = glassSource,
+            minWidth = 240.dp,
+            maxWidth = 340.dp,
+            maxHeight = panelMaxHeight,
+            scrollState = scrollState,
+            interactiveContent = true,
+            content = shareContent,
+        )) return
+    AppModalBottomSheet(
+        modifier = modifier,
+        onDismissRequest = onDismiss,
+        useWindowPredictiveBack = true,
+    ) { shareContent() }
+}
+
+internal fun bangumiDynamicType(seasonType: Int): Int? = when (seasonType) {
+    1 -> 4097
+    2 -> 4098
+    3 -> 4101
+    4 -> 4100
+    5, 7 -> 4099
+    else -> null
+}
+
+internal fun buildBangumiContentSharePayload(epId: Long, title: String, cover: String, seasonType: Int, positionMs: Long, aid: Long = 0) = ContentSharePayload(
+    key = "episode:$epId", title = title, url = "https://www.bilibili.com/bangumi/play/ep$epId", cover = cover,
+    source = 16, resourceId = epId, dynamicType = bangumiDynamicType(seasonType), positionMs = positionMs,
+    replyOid = aid,
+)

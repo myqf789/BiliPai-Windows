@@ -5,10 +5,10 @@ import androidx.compose.ui.Modifier
 import com.android.purebilibili.data.model.response.BangumiEpisode
 import com.android.purebilibili.navigation3.BiliPaiNavKey
 
-internal data class BangumiCardTransition(val modifier: Modifier, val onClick: () -> Unit, val enabled: Boolean)
+data class BangumiCardTransition(val modifier: Modifier, val onClick: () -> Unit, val enabled: Boolean)
 
 @Composable
-internal fun rememberBangumiCardTransition(seasonId: Long, epId: Long = 0L, onClick: () -> Unit): BangumiCardTransition {
+fun rememberBangumiCardTransition(seasonId: Long, epId: Long = 0L, onClick: () -> Unit): BangumiCardTransition {
     val transition = com.android.purebilibili.core.ui.rememberNativeCardContainerTransition(
         BiliPaiNavKey.BangumiPlayer(seasonId = seasonId, epId = epId), onClick,
     )
@@ -17,7 +17,7 @@ internal fun rememberBangumiCardTransition(seasonId: Long, epId: Long = 0L, onCl
 
 /** 剧集封面打开播放页，沿用视频卡片的来源快照、景深与返回落点。 */
 @Composable
-internal fun rememberBangumiEpisodeCardTransition(
+fun rememberBangumiEpisodeCardTransition(
     seasonId: Long,
     episode: BangumiEpisode,
     onClick: () -> Unit,
@@ -34,7 +34,7 @@ internal fun rememberBangumiEpisodeCardTransition(
 
 /** 详情由导航容器承接，频道自身保留列表、选集与播放回调。 */
 @Composable
-internal fun BangumiCardTransitionHost(
+fun BangumiCardTransitionHost(
     onBangumiClick: (Long) -> Unit,
     onBangumiEpisodeClick: (Long, Long) -> Unit,
     onPlayEpisode: ((Long, BangumiEpisode) -> Unit)?,

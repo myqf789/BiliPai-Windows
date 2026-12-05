@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.android.purebilibili.core.platform.LocalPlatformContext
 import com.android.purebilibili.core.platform.PlatformFilePicker
-import com.android.purebilibili.core.platform.PlatformUriInputResolver
 import com.android.purebilibili.core.ui.AppContentColors
 import com.android.purebilibili.core.ui.components.AppOutlinedButton
 import com.android.purebilibili.core.ui.components.AppOutlinedTextField
@@ -90,14 +89,11 @@ actual fun BiliPaiTransferScanner(
                     scope.launch {
                         busy = true
                         try {
-                            val picked = PlatformFilePicker.pickFile(
-                                context = context,
-                                title = "选择二维码图片",
-                                allowedExtensions = listOf("png", "jpg", "jpeg", "webp", "bmp"),
+                            val picked = PlatformFilePicker.pickOpenFile(
+                                mimeTypes = listOf("image/png", "image/jpeg", "image/webp", "image/bmp", "image/*"),
                             ) ?: return@launch
                             val text = withContext(Dispatchers.IO) {
-                                val src = PlatformUriInputResolver.resolve(context, picked.uriString) ?: return@withContext null
-                                val bytes = src.openStream().use { it.readBytes() }
+                                val bytes = picked.source.readBytes() ?: return@withContext null
                                 val buffer = decodeImageBytesToArgbBuffer(bytes, maxDimension = 2048) ?: return@withContext null
                                 BiliPaiQrDecoder.decodeArgbBuffer(buffer, acceptAny = true)
                             }

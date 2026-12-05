@@ -1,7 +1,7 @@
 package com.android.purebilibili.feature.settings
 
 
-internal fun settingsSearchResultTitleKey(settingId: String): String? = when (settingId) {
+fun settingsSearchResultTitleKey(settingId: String): String? = when (settingId) {
     "navigation.phone_dock_placement" -> "navigation_dock_placement_title"
     PROCESS_MEMORY_SETTING_ID -> "process_memory_title"
     AI_REPLY_FILTER_SETTING_ID -> "ai_reply_filter_title"
@@ -45,7 +45,7 @@ internal fun settingsSearchResultTitleKey(settingId: String): String? = when (se
     else -> null
 }
 
-internal fun settingsSearchResultSummaryKey(settingId: String): String? = when (settingId) {
+fun settingsSearchResultSummaryKey(settingId: String): String? = when (settingId) {
     "navigation.phone_dock_placement" -> "navigation_dock_placement_summary"
     PROCESS_MEMORY_SETTING_ID -> "process_memory_summary"
     AI_REPLY_FILTER_SETTING_ID -> "ai_reply_filter_description"

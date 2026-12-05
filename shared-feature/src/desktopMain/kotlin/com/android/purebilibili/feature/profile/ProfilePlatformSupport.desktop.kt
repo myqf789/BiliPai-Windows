@@ -7,6 +7,7 @@ import coil3.compose.AsyncImage
 import com.android.purebilibili.core.platform.AppPaths
 import com.android.purebilibili.core.platform.PlatformContext
 import com.android.purebilibili.core.platform.PlatformUriInputResolver
+import com.android.purebilibili.core.platform.StreamingPlatformInputSource
 import com.android.purebilibili.core.ui.wallpaper.isVideoWallpaper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -14,6 +15,7 @@ import kotlinx.coroutines.withContext
 import java.awt.Graphics2D
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -24,7 +26,10 @@ internal actual suspend fun cropAndEncodeProfileAvatarJpeg(
     uriString: String,
 ): ByteArray = withContext(Dispatchers.IO) {
     val source = PlatformUriInputResolver.resolve(context, uriString) ?: error("无法读取图片")
-    val buffered = source.openStream().use { ImageIO.read(it) } ?: error("无法读取图片")
+    val input = (source as? StreamingPlatformInputSource)?.openStream()
+        ?: source.readBytes()?.let(::ByteArrayInputStream)
+        ?: error("无法读取图片")
+    val buffered = input.use { ImageIO.read(it) } ?: error("无法读取图片")
     val side = minOf(buffered.width, buffered.height)
     require(side > 0) { "无法读取图片" }
     val x = (buffered.width - side) / 2
@@ -52,7 +57,10 @@ internal actual suspend fun importWallpaperImage(
         var ext = "img"
         val file = copyWallpaperImage(
             destinationDirectory = destinationDirectory,
-            openSource = { source?.openStream() },
+            openSource = {
+                (source as? StreamingPlatformInputSource)?.openStream()
+                    ?: source?.readBytes()?.let(::ByteArrayInputStream)
+            },
             validateImage = { candidate ->
                 val readers = ImageIO.getImageReaders(ImageIO.createImageInputStream(candidate))
                 if (readers.hasNext()) {
@@ -96,7 +104,10 @@ internal actual suspend fun importWallpaperMedia(
         .takeIf { it in setOf("mp4", "m4v", "webm", "mkv", "mov", "3gp") } ?: "mp4"
     val file = File.createTempFile("wallpaper_", ".$ext", destinationDirectory)
     try {
-        source.openStream().use { input -> file.outputStream().use { input.copyTo(it) } }
+        val input = (source as? StreamingPlatformInputSource)?.openStream()
+            ?: source.readBytes()?.let(::ByteArrayInputStream)
+            ?: throw IOException("无法读取所选视频")
+        input.use { stream -> file.outputStream().use { stream.copyTo(it) } }
         if (file.length() == 0L) throw IOException("视频文件为空，请选择其他视频")
         ensureActive()
         file
@@ -111,7 +122,7 @@ internal actual fun saveProfileWallpaperBytesToGallery(
     bytes: ByteArray,
     fileName: String,
 ): Boolean = runCatching {
-    val dir = File(AppPaths.downloadsDir, "wallpapers").apply { mkdirs() }
+    val dir = File(AppPaths.downloadsDir(context), "wallpapers").apply { mkdirs() }
     val safeName = fileName.ifBlank { "wallpaper_${System.currentTimeMillis()}.jpg" }
     File(dir, safeName).writeBytes(bytes)
     true
@@ -136,3 +147,19 @@ internal actual fun ProfileSkinVideoSurface(
         modifier = modifier,
     )
 }
+
+@Composable
+internal actual fun ProfileImmersiveSystemBarsEffect(
+    context: PlatformContext,
+    shouldControlSystemBars: Boolean,
+    lightStatusBars: Boolean,
+) = Unit
+
+internal actual fun isValidProfileImageFile(file: File): Boolean = runCatching {
+    ImageIO.createImageInputStream(file)?.use { stream ->
+        val readers = ImageIO.getImageReaders(stream)
+        val valid = readers.hasNext()
+        if (valid) readers.next().dispose()
+        valid
+    } ?: false
+}.getOrDefault(false)

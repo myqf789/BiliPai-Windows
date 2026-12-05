@@ -1348,7 +1348,7 @@ object LiveRepository {
         }
     }
 
-    internal suspend fun getLiveRoomMedal(userId: Long, anchorId: Long): Result<LiveRoomMedalStatus> =
+    suspend fun getLiveRoomMedal(userId: Long, anchorId: Long): Result<LiveRoomMedalStatus> =
         requestLiveMedalData { api.getLiveRoomMedal(userId, anchorId) }.map { data ->
             LiveRoomMedalStatus(
                 hasRoomMedal = data["up_medal"]?.let { it != kotlinx.serialization.json.JsonNull } == true,
@@ -1358,7 +1358,7 @@ object LiveRepository {
             )
         }
 
-    internal suspend fun getLiveMedalPanel(page: Int): Result<LiveRoomMedalPage> =
+    suspend fun getLiveMedalPanel(page: Int): Result<LiveRoomMedalPage> =
         requestLiveMedalData { api.getLiveMedalPanel(page) }.map { data ->
             val entries = data.array("special_list").orEmpty() + data.array("list").orEmpty()
             LiveRoomMedalPage(
@@ -1403,7 +1403,7 @@ object LiveRepository {
         }
     }
 
-    internal suspend fun updateLiveMedalWearing(medalId: Long?): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun updateLiveMedalWearing(medalId: Long?): Result<Unit> = withContext(Dispatchers.IO) {
         val csrf = TokenManager.csrfCache ?: return@withContext Result.failure(IllegalStateException("请先登录"))
         val fields = mapOf("csrf" to csrf, "csrf_token" to csrf, "target_id" to "0", "room_id" to "0")
         try {
@@ -1418,7 +1418,7 @@ object LiveRepository {
         }
     }
 
-    internal suspend fun getLiveMedalVisibility(): Result<LiveMedalVisibility> =
+    suspend fun getLiveMedalVisibility(): Result<LiveMedalVisibility> =
         requestLiveMedalData { api.getLiveMedalVisibility() }.mapCatching { data ->
             val configs = data.obj("configs")
             fun hidden(option: LiveMedalVisibilityOption): Boolean {
@@ -1431,7 +1431,7 @@ object LiveRepository {
             )
         }
 
-    internal suspend fun setLiveMedalVisibility(option: LiveMedalVisibilityOption, enabled: Boolean): Result<Unit> =
+    suspend fun setLiveMedalVisibility(option: LiveMedalVisibilityOption, enabled: Boolean): Result<Unit> =
         withContext(Dispatchers.IO) {
             val csrf = TokenManager.csrfCache ?: return@withContext Result.failure(IllegalStateException("请先登录"))
             try {

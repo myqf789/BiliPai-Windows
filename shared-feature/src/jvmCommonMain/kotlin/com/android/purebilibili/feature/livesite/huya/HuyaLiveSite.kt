@@ -1,6 +1,7 @@
 package com.android.purebilibili.feature.livesite.huya
 
 import com.android.purebilibili.core.network.buildAppDns
+import com.android.purebilibili.core.platform.PlatformTime
 import com.android.purebilibili.feature.livesite.LiveSite
 import com.android.purebilibili.feature.livesite.LiveSiteArea
 import com.android.purebilibili.feature.livesite.LiveSiteCategory
@@ -33,7 +34,7 @@ import java.util.concurrent.TimeUnit
 class HuyaLiveSite(
     private val client: OkHttpClient = defaultClient(),
     private val cookie: String = "",
-    private val nowMillis: () -> Long = { System.currentTimeMillis() },
+    private val nowMillis: () -> Long = { PlatformTime.currentTimeMillis() },
     private val random: () -> Double = { Math.random() }
 ) : LiveSite {
 

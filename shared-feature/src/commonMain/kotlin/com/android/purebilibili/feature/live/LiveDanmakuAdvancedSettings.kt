@@ -16,11 +16,12 @@ import com.android.purebilibili.core.ui.AppContentColors
 import com.android.purebilibili.core.ui.AppSpacingTokens
 import com.android.purebilibili.core.ui.components.AppSwitch
 import com.android.purebilibili.core.ui.components.AppText
+import com.android.purebilibili.feature.live.components.LiveDanmakuStyleSliderRow
 import kotlin.math.roundToInt
 
 /** 三种材质共用内容和保存回调，外观由主题组件提供。 */
 @Composable
-internal fun LiveDanmakuAdvancedSettings(
+fun LiveDanmakuAdvancedSettings(
     settings: DanmakuSettings,
     onStyleChanged: (LiveDanmakuStyleOption, Float) -> Unit,
     onStylePreview: (LiveDanmakuStyleOption, Float) -> Unit,

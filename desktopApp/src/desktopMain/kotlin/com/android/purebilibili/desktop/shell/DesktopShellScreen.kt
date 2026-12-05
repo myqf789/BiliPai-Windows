@@ -31,7 +31,6 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -164,9 +163,9 @@ fun DesktopShellScreen(
     ProvideDesktopPowerSavingLocals(
         powerState = powerState,
         baseThemeConfig = AppThemeConfig(
-            headerBlurEnabled = !powerState.powerSavingSolidMode,
+            headerBlurEnabled = true,
             bottomBarBlurEnabled = false,
-            progressiveTopBlurEnabled = !powerState.powerSavingSolidMode,
+            progressiveTopBlurEnabled = true,
             liquidGlassEnabled = false,
         ),
     ) {
@@ -197,7 +196,6 @@ fun DesktopShellScreen(
                         windowState = windowState,
                         powerState = powerState,
                         pipActive = pipActive,
-                        onTogglePowerSavingMode = { powerController.togglePowerSavingSolidMode() },
                         onTogglePiP = onTogglePiP,
                         onMinimizeToTray = onMinimizeToTray,
                         onMinimizeWindow = onMinimizeWindow,
@@ -544,7 +542,7 @@ private fun DesktopPlayerCompanionSidebar(
                 text = when (selectedTab) {
                     DesktopDualPaneSideTab.COMMENTS -> "双栏评论区容器已就绪（>=960dp 展开 / <960dp 自动折叠单栏，Esc 与鼠标侧键 XButton1 返回上一页）"
                     DesktopDualPaneSideTab.RECOMMENDATIONS -> "双栏相关推荐 / 选集侧边栏已就绪（支持硬解 DASH / 弹幕 GPU 合成 / Anime4K）"
-                    DesktopDualPaneSideTab.CONTROLS -> "右侧播放控制抽屉位于主播放画布控制面板内，也可在顶部使用 PiP 小窗与极简省电模式"
+                    DesktopDualPaneSideTab.CONTROLS -> "右侧播放控制抽屉位于主播放画布控制面板内，也可在顶部使用置顶小窗 (PiP) 与自动低开销省电策略"
                 },
                 color = Color(0xFFB4BDCB),
                 style = MaterialTheme.typography.bodySmall,
@@ -582,13 +580,13 @@ private fun DesktopDestinationWorkspace(
             }
     }
 
-    val cards = remember(destination) {
+    val cards = remember(destination, backdropRecordingAllowed, powerState) {
         listOf(
             "当前路由" to "${currentKey.routeBase} (栈深度 $backStackDepth)",
             "自适应布局" to if (layoutSpec.isDualPane) "双栏模式 (${layoutSpec.widthDp.value.toInt()}dp >= 960dp)" else "单栏模式 (${layoutSpec.widthDp.value.toInt()}dp < 960dp)",
             "Win10 兼容性" to "Build ${runtimePolicy.buildInfo.buildNumber} | DWM暗色属性=${runtimePolicy.darkTitleBarDwmAttribute ?: "降级"} | Mica=${runtimePolicy.enableWin11MicaBackdrop}",
             "便携存储目录" to "${storageConfig.rootDir} (零 AppData 写入)",
-            "极简省电与 0-FPS" to "backdropRecording=$backdropRecordingAllowed | solidMode=${powerState.powerSavingSolidMode} | idleAnimationsPaused=${powerState.idleAnimationsPaused}",
+            "自动省电与 0-FPS" to "backdropRecording=$backdropRecordingAllowed | idleAnimationsPaused=${powerState.idleAnimationsPaused} | videoPlaying=${powerState.isVideoPlaying} | scrolling=${powerState.isListScrolling}",
             "SMTC 媒体控制" to (smtcDisplay ?: "等待媒体播放"),
         )
     }
@@ -640,28 +638,6 @@ private fun DesktopDestinationWorkspace(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "极简省电模式 (Power-Saving Solid Mode)",
-                                color = Color.White,
-                                style = MaterialTheme.typography.titleSmall,
-                            )
-                            Text(
-                                text = "全局禁用 Haze 毛玻璃与非必要动画，静态页面保持 0 FPS",
-                                color = Color(0xFF9AA4B2),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                        Switch(
-                            checked = powerState.powerSavingSolidMode,
-                            onCheckedChange = { powerController.setPowerSavingSolidMode(it) },
-                        )
-                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = {

@@ -1,7 +1,9 @@
 package com.android.purebilibili.feature.message.notification
 
+import com.android.purebilibili.core.platform.KeyValueEditor
+import com.android.purebilibili.core.platform.KeyValueStoreFactory
 import com.android.purebilibili.core.platform.PlatformContext
-import com.android.purebilibili.core.store.AppPreferencesStoreFactory
+import com.android.purebilibili.core.platform.edit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -11,7 +13,7 @@ actual object MessageNotificationSettingsStore {
     private const val STORE_NAME = "message_notification_settings"
     private val revision = MutableStateFlow(0L)
 
-    private fun store(context: PlatformContext) = AppPreferencesStoreFactory.create(context, STORE_NAME)
+    private fun store(context: PlatformContext) = KeyValueStoreFactory.open(context, STORE_NAME)
 
     private fun readSnapshot(context: PlatformContext): MessageNotificationSettings {
         val kv = store(context)
@@ -34,8 +36,8 @@ actual object MessageNotificationSettingsStore {
     actual fun getSettings(context: PlatformContext): Flow<MessageNotificationSettings> =
         revision.map { readSnapshot(context) }.distinctUntilChanged()
 
-    private fun update(context: PlatformContext, block: com.android.purebilibili.core.store.KeyValueEditor.() -> Unit) {
-        store(context).edit(block)
+    private fun update(context: PlatformContext, block: KeyValueEditor.() -> Unit) {
+        store(context).edit(block = block)
         revision.value++
     }
 

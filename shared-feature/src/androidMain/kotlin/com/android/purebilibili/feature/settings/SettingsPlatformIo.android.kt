@@ -12,7 +12,8 @@ import androidx.annotation.DrawableRes
 import com.android.purebilibili.core.bridge.CoreFeatureRuntime
 import com.android.purebilibili.core.platform.PlatformContext
 import com.android.purebilibili.core.platform.PlatformUriInputResolver
-import com.android.purebilibili.core.util.Logger
+import com.android.purebilibili.core.platform.PlatformLog
+import com.android.purebilibili.core.platform.currentEpochMillis
 import com.android.purebilibili.feature.settings.share.SettingsShareDeviceDebugInfo
 import com.android.purebilibili.feature.settings.share.buildSettingsShareDeviceDebugInfo
 import com.android.purebilibili.feature.settings.share.resolveAndroidNativeVariantNameFromValue
@@ -103,11 +104,8 @@ private object InstalledApkDigestCache {
     }
 }
 
-suspend fun calculateInstalledApkSha256(context: PlatformContext): String? =
-    InstalledApkDigestCache.sha256(context.applicationContext)
-
 internal actual suspend fun calculateInstalledBinarySha256(context: PlatformContext): String? =
-    calculateInstalledApkSha256(context)
+    InstalledApkDigestCache.sha256(context.applicationContext)
 
 @Suppress("DEPRECATION")
 internal actual fun isExistingAppInstallation(context: PlatformContext): Boolean = runCatching {
@@ -167,11 +165,12 @@ internal suspend fun saveDonationQrToGallery(
     var target: Uri? = null
     var completed = false
     try {
-        val name = "BiliPai_Support_${System.currentTimeMillis()}.jpg"
+        val now = currentEpochMillis()
+        val name = "BiliPai_Support_$now.jpg"
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, name)
             put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-            put(MediaStore.Images.Media.DATE_TAKEN, System.currentTimeMillis())
+            put(MediaStore.Images.Media.DATE_TAKEN, now)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/BiliPai")
                 put(MediaStore.Images.Media.IS_PENDING, 1)
@@ -198,14 +197,14 @@ internal suspend fun saveDonationQrToGallery(
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (error: Exception) {
-        Logger.e("DonationQr", "Unable to save appreciation code", error)
+        PlatformLog.e("DonationQr", "Unable to save appreciation code", error)
         false
     } finally {
         if (!completed) target?.let { uri ->
             try {
                 resolver.delete(uri, null, null)
             } catch (error: Exception) {
-                Logger.e("DonationQr", "Unable to remove incomplete appreciation image", error)
+                PlatformLog.e("DonationQr", "Unable to remove incomplete appreciation image", error)
             }
         }
     }
@@ -214,4 +213,8 @@ internal suspend fun saveDonationQrToGallery(
 internal actual suspend fun saveDonationQrToGallery(
     context: PlatformContext,
     channel: DonationPaymentChannel,
-): Boolean = saveDonationQrToGallery(context, donationQrResource(channel))
+): Boolean {
+    val resId = donationQrResource(context, channel)
+    if (resId == 0) return false
+    return saveDonationQrToGallery(context, resId)
+}

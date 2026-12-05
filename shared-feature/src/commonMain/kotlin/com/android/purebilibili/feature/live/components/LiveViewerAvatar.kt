@@ -14,7 +14,7 @@ import coil3.compose.AsyncImage
 import com.android.purebilibili.data.model.response.normalizeSearchImageUrl
 
 @Composable
-internal fun LiveViewerAvatar(
+fun LiveViewerAvatar(
     face: String,
     modifier: Modifier = Modifier,
 ) {

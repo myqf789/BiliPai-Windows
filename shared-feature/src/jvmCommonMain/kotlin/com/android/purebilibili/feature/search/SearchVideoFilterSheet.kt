@@ -43,7 +43,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import com.android.purebilibili.feature.common.featureString
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
@@ -583,7 +582,6 @@ private fun SearchDatePickerDialog(
 
 
 @Composable
-@Composable
 internal fun localizedSearchOrderLabel(order: SearchOrder): String {
     val key = when (order) {
     SearchOrder.TOTALRANK -> "search_order_default"
@@ -598,7 +596,6 @@ internal fun localizedSearchOrderLabel(order: SearchOrder): String {
 }
 
 @Composable
-@Composable
 private fun localizedSearchDurationLabel(duration: SearchDuration): String {
     val key = when (duration) {
     SearchDuration.ALL -> "search_duration_all"
@@ -611,7 +608,6 @@ private fun localizedSearchDurationLabel(duration: SearchDuration): String {
 }
 
 @Composable
-@Composable
 private fun localizedSearchPubTimeLabel(type: SearchVideoPubTimeType): String {
     val key = when (type) {
     SearchVideoPubTimeType.ALL -> "search_pub_all"
@@ -623,7 +619,6 @@ private fun localizedSearchPubTimeLabel(type: SearchVideoPubTimeType): String {
     return featureString(key, key)
 }
 
-@Composable
 @Composable
 private fun localizedSearchZoneLabel(tid: Int): String {
     val key = when (tid) {

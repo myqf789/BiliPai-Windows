@@ -62,3 +62,24 @@ object WebDavBackupStore {
         }
     }
 }
+
+internal const val DEFAULT_WEBDAV_REMOTE_DIR = "/BiliPai/backups"
+internal const val DEFAULT_WEBDAV_MAX_REMOTE_BACKUPS = 7
+
+internal fun normalizeWebDavBaseUrl(raw: String): String {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty()) return ""
+    return trimmed.removeSuffix("/")
+}
+
+internal fun normalizeWebDavRemoteDir(raw: String): String {
+    val parts = raw
+        .trim()
+        .replace('\\', '/')
+        .split('/')
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+
+    if (parts.isEmpty()) return DEFAULT_WEBDAV_REMOTE_DIR
+    return "/" + parts.joinToString("/")
+}

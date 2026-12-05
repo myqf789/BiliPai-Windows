@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
-import com.android.purebilibili.core.platform.LocalPlatformContext
 import com.android.purebilibili.feature.dynamic.components.isImagePreviewSourceHidden
 import com.android.purebilibili.feature.dynamic.components.resolveImagePreviewPlaceholderCacheKey
 import com.android.purebilibili.feature.home.UserState
@@ -46,14 +45,14 @@ internal actual fun ProfileAvatarEffect(
     modifier: Modifier,
     photoScrollConnection: NestedScrollConnection?,
 ) {
-    val context = LocalPlatformContext.current
+    val coilContext = coil3.compose.LocalPlatformContext.current
     BoxWithConstraints(modifier = modifier) {
         val expanded = expandedFractionProvider().coerceIn(0f, 1f)
         val entranceScale = avatarEntranceScale()
         val avatarSize = (80f + 20f * expanded).dp
         var latestBounds: Rect? = null
         AsyncImage(
-            model = ImageRequest.Builder(context)
+            model = ImageRequest.Builder(coilContext)
                 .data(user.face)
                 .memoryCacheKey(resolveImagePreviewPlaceholderCacheKey(user.face) ?: user.face)
                 .buildForProfileFusion(),

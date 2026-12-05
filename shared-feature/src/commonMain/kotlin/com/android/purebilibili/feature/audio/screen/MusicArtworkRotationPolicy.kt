@@ -8,20 +8,20 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import kotlinx.coroutines.isActive
 
-internal const val MUSIC_ARTWORK_ROTATION_DURATION_MS = 24_000
+const val MUSIC_ARTWORK_ROTATION_DURATION_MS = 24_000
 
-internal fun shouldRotateMusicArtwork(
+fun shouldRotateMusicArtwork(
     isPlaying: Boolean,
     reduceMotion: Boolean
 ): Boolean = isPlaying && !reduceMotion
 
-internal fun resolveMusicArtworkRotationDurationMs(playbackSpeed: Float): Int {
+fun resolveMusicArtworkRotationDurationMs(playbackSpeed: Float): Int {
     val speed = playbackSpeed.coerceIn(0.25f, 4f)
     return (MUSIC_ARTWORK_ROTATION_DURATION_MS / speed).toInt().coerceAtLeast(250)
 }
 
 @Composable
-internal fun rememberMusicArtworkRotationDegrees(
+fun rememberMusicArtworkRotationDegrees(
     active: Boolean,
     contentKey: String,
     playbackSpeed: Float = 1f

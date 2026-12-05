@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.map
 
 /** 高频列表在自己的内容边界订阅，不使播放器和导航外壳读取列表值。 */
 @Composable
-internal fun <T> LiveRoomUpdates(
+fun <T> LiveRoomUpdates(
     updates: StateFlow<T>,
     content: @Composable (T) -> Unit,
 ) {
@@ -23,7 +23,7 @@ internal fun <T> LiveRoomUpdates(
 
 /** 标签与切换按钮只订阅数量；同数量的内容更新留在 SC 列表内部。 */
 @Composable
-internal fun <T> LiveRoomCountUpdates(
+fun <T> LiveRoomCountUpdates(
     updates: StateFlow<List<T>>,
     content: @Composable (Int) -> Unit,
 ) {

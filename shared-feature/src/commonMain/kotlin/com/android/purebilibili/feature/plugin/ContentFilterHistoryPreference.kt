@@ -10,14 +10,17 @@ import com.android.purebilibili.navigation3.BiliPaiNavKey
 @androidx.compose.runtime.Composable
 fun ContentFilterHistoryPreference(
     onClick: () -> Unit,
-    containerOrigin: SettingsNavigationContainerOrigin? = null,
 ) {
-    AppPreference(
-        title = rememberFeatureString("filtered_content_history_title"),
-        subtitle = rememberFeatureString("filtered_content_history_entry"),
-        icon = rememberSettingsSemanticIcon(SettingsIconRole.CONTENT_FILTER_HISTORY),
-        navigationTarget = BiliPaiNavKey.ContentFilterHistory,
-        navigationOrigin = containerOrigin,
+    SettingsNavigationContainerOrigin(
+        target = BiliPaiNavKey.ContentFilterHistory,
         onClick = onClick,
-    )
+    ) { contentModifier, open ->
+        AppPreference(
+            title = rememberFeatureString("filtered_content_history_title"),
+            subtitle = rememberFeatureString("filtered_content_history_entry"),
+            icon = rememberSettingsSemanticIcon(SettingsIconRole.CONTENT_FILTER_HISTORY),
+            contentModifier = contentModifier,
+            onClick = open,
+        )
+    }
 }

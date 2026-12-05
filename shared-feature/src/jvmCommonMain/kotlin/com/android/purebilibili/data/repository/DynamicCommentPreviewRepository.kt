@@ -2,7 +2,7 @@ package com.android.purebilibili.data.repository
 
 import com.android.purebilibili.core.network.grpc.AppDynamicCommentPreview
 import com.android.purebilibili.core.network.grpc.DynamicCommentPreviewApi
-import com.android.purebilibili.core.util.Logger
+import com.android.purebilibili.core.platform.PlatformLog
 import com.android.purebilibili.data.model.response.DynamicAuthorModule
 import com.android.purebilibili.data.model.response.DynamicBasic
 import com.android.purebilibili.data.model.response.DynamicInteractionItem
@@ -58,7 +58,7 @@ internal suspend fun enrichDynamicCommentPreviews(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
-                    Logger.w("DynamicPreview", "获取评论摘要失败: ${failure.javaClass.simpleName}")
+                    PlatformLog.w("DynamicPreview", "获取评论摘要失败: ${failure.javaClass.simpleName}")
                     break
                 }
                 for ((id, preview) in response) {

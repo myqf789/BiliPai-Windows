@@ -1,7 +1,5 @@
 package com.android.purebilibili.feature.settings
 
-import com.android.purebilibili.core.util.PinyinUtils
-
 data class SettingsSearchResult(
     val target: SettingsSearchTarget,
     val title: String,
@@ -992,7 +990,7 @@ private val FOLDABLE_UNFOLD_SETTING_IDS = setOf(
     "animation.foldable_unfold_effect_mode",
 )
 
-internal fun resolveSettingsSearchResults(
+fun resolveSettingsSearchResults(
     query: String,
     maxResults: Int = 20,
     includeFoldableUnfoldSettings: Boolean = true,
@@ -1098,7 +1096,7 @@ private fun normalizeSettingsSearchText(value: String): String =
     value.trim().lowercase().replace(Regex("[\\s/&+\\-_:：·()（）]+"), "")
 
 private fun matchesSettingsSearchPinyin(value: String, query: String): Boolean =
-    PinyinUtils.matches(text = value.replace(" ", ""), query = query)
+    settingsPinyinMatches(text = value.replace(" ", ""), query = query)
 
 /** Show the matching state description instead of every alternate toggle state. */
 internal fun resolveSettingsSearchDescriptionSnippet(description: String, query: String): String {

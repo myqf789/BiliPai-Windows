@@ -12,7 +12,7 @@ data class SettingsDestinationCopy(
     val summary: String,
 )
 
-internal fun settingsDestinationCopy(target: SettingsSearchTarget): SettingsDestinationCopy = when (target) {
+fun settingsDestinationCopy(target: SettingsSearchTarget): SettingsDestinationCopy = when (target) {
     // 场景级分组（分类页聚合入口）:标题与根分类名保持一致,子页另用更具体的名称
     SettingsSearchTarget.INTERFACE_THEME -> SettingsDestinationCopy(
         title = SettingsRootCategory.APPEARANCE_THEME.title,

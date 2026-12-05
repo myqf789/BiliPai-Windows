@@ -4,7 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.android.purebilibili.feature.audio.lyrics.LyricDocument
 import com.android.purebilibili.feature.video.player.PlayMode
 
-internal sealed interface MusicPlaybackSource {
+sealed interface MusicPlaybackSource {
     val stableId: String
 
     data class AudioSong(val sid: Long) : MusicPlaybackSource {
@@ -20,23 +20,23 @@ internal sealed interface MusicPlaybackSource {
     }
 }
 
-internal enum class MusicPlaybackOwner {
+enum class MusicPlaybackOwner {
     MINI_PLAYER_MANAGER,
     PLAYER_VIEW_MODEL
 }
 
-internal fun resolveMusicPlaybackOwner(source: MusicPlaybackSource): MusicPlaybackOwner = when (source) {
+fun resolveMusicPlaybackOwner(source: MusicPlaybackSource): MusicPlaybackOwner = when (source) {
     is MusicPlaybackSource.AudioSong -> MusicPlaybackOwner.MINI_PLAYER_MANAGER
     is MusicPlaybackSource.VideoAudio -> MusicPlaybackOwner.PLAYER_VIEW_MODEL
 }
 
-internal data class MusicQueueControlState(
+data class MusicQueueControlState(
     val hasPrevious: Boolean,
     val hasNext: Boolean,
     val showQueue: Boolean
 )
 
-internal fun resolveMusicQueueControlState(
+fun resolveMusicQueueControlState(
     queueSize: Int,
     currentIndex: Int,
     playMode: PlayMode = PlayMode.SEQUENTIAL,
@@ -53,12 +53,12 @@ internal fun resolveMusicQueueControlState(
     )
 }
 
-internal fun shouldReleaseMusicPlayerOnScreenExit(
+fun shouldReleaseMusicPlayerOnScreenExit(
     isManagedByMiniPlayer: Boolean
 ): Boolean = !isManagedByMiniPlayer
 
 @Immutable
-internal data class MusicQueueItemUi(
+data class MusicQueueItemUi(
     val stableId: String,
     val title: String,
     val artist: String,
@@ -68,14 +68,14 @@ internal data class MusicQueueItemUi(
 )
 
 @Immutable
-internal data class MusicLyricCandidateUi(
+data class MusicLyricCandidateUi(
     val title: String,
     val artist: String,
     val sourceLabel: String
 )
 
 @androidx.compose.runtime.Stable
-internal data class MusicPlayerUiState(
+data class MusicPlayerUiState(
     val title: String = "未知歌曲",
     val artist: String = "",
     val description: String = "",

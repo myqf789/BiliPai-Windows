@@ -18,6 +18,7 @@ import java.awt.Graphics2D
 import java.awt.RenderingHints
 import java.awt.geom.RoundRectangle2D
 import java.awt.image.BufferedImage
+import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -171,14 +172,19 @@ internal actual suspend fun saveCompletionKeepsakeCardToGallery(
     val timePart = DESKTOP_KEEPSAKE_TIME_FORMAT.format(
         Instant.ofEpochMilli(timestampMs).atZone(ZoneId.systemDefault()),
     )
-    return PlatformFilePicker.saveFile(
-        context,
+    val target = PlatformFilePicker.pickSaveTarget(
         SaveFileRequest(
             suggestedName = "BiliPai_Keepsake_$timePart.png",
             mimeType = "image/png",
-            bytes = pngBytes,
+            allowedExtensions = listOf("png"),
         ),
-    ) != null
+    ) ?: return false
+    return runCatching {
+        withContext(Dispatchers.IO) {
+            File(target).apply { parentFile?.mkdirs() }.writeBytes(pngBytes)
+        }
+        true
+    }.getOrElse { false }
 }
 
 internal actual suspend fun shareCompletionKeepsakeCard(

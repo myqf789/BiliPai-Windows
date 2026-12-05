@@ -1,10 +1,9 @@
 package com.android.purebilibili.core.plugin
 
 import androidx.annotation.MainThread
-import com.android.purebilibili.core.util.Logger
+import com.android.purebilibili.core.platform.PlatformLog
 import com.android.purebilibili.plugin.sdk.PlayerPluginApi
 import com.android.purebilibili.plugin.sdk.PlayerPluginSession
-import java.util.Collections
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -92,7 +91,7 @@ internal class PlayerPluginSessionHost(
                     throw error
                 } catch (error: Exception) {
                     // 单个工厂失败不能终止宿主的状态收集；后续更新可重新尝试。
-                    Logger.e(TAG, "Player plugin session creation failed: ${definition.id}", error)
+                    PlatformLog.e(TAG, "Player plugin session creation failed: ${definition.id}", error)
                     continue
                 }
                 next[definition.id] = SessionState(
@@ -159,7 +158,7 @@ internal class PlayerPluginSessionHost(
                     currentCoroutineContext().ensureActive()
                     if (isCurrentLoad(state, generation)) {
                         state.job = null
-                        Logger.e(TAG, "Player plugin load failed: ${state.entry.definition.id}", error)
+                        PlatformLog.e(TAG, "Player plugin load failed: ${state.entry.definition.id}", error)
                         notify(state, "load failure") { onLoadFailed(state.entry, error) }
                     }
                     return@launch
@@ -198,7 +197,7 @@ internal class PlayerPluginSessionHost(
         try {
             callback()
         } catch (error: Exception) {
-            Logger.e(TAG, "Player plugin $event callback failed: ${state.entry.definition.id}", error)
+            PlatformLog.e(TAG, "Player plugin $event callback failed: ${state.entry.definition.id}", error)
         }
     }
 
@@ -210,7 +209,7 @@ internal class PlayerPluginSessionHost(
         }
         val current = ArrayList<PlayerPluginSessionEntry>(states.size)
         for (state in states.values) current.add(state.entry)
-        currentSnapshot = Collections.unmodifiableList(current)
+        currentSnapshot = current.toList()
         publishReadySnapshot()
     }
 
@@ -219,7 +218,7 @@ internal class PlayerPluginSessionHost(
         for (state in states.values) {
             if (state.ready) ready.add(state.entry)
         }
-        readySnapshot = if (ready.isEmpty()) emptyList() else Collections.unmodifiableList(ready)
+        readySnapshot = if (ready.isEmpty()) emptyList() else ready.toList()
     }
 
     private companion object {

@@ -145,6 +145,50 @@ object AnalyticsShareHooks {
 }
 
 /**
+ * Decouples `:shared-feature` screens/stores from `:app`'s `AnalyticsHelper`.
+ */
+object AnalyticsTelemetryHooks {
+    @Volatile
+    var setEnabled: (Boolean) -> Unit = {}
+
+    @Volatile
+    var syncUserContext: (mid: Long?, isVip: Boolean?, privacyModeEnabled: Boolean?) -> Unit = { _, _, _ -> }
+
+    @Volatile
+    var logScreenView: (screenName: String, screenClass: String?) -> Unit = { _, _ -> }
+
+    @Volatile
+    var logSearch: (query: String) -> Unit = {}
+
+    @Volatile
+    var logSearchResultClick: (position: Int, resultSection: String) -> Unit = { _, _ -> }
+
+    @Volatile
+    var logLike: (videoId: String, isLiked: Boolean) -> Unit = { _, _ -> }
+
+    @Volatile
+    var logDislike: (videoId: String, isDisliked: Boolean) -> Unit = { _, _ -> }
+
+    @Volatile
+    var logFavorite: (videoId: String, isFavorited: Boolean) -> Unit = { _, _ -> }
+
+    @Volatile
+    var logFollow: (userId: String, isFollowed: Boolean) -> Unit = { _, _ -> }
+
+    @Volatile
+    var logCoin: (videoId: String, coinCount: Int) -> Unit = { _, _ -> }
+
+    @Volatile
+    var logLogin: (method: String) -> Unit = {}
+
+    @Volatile
+    var logLogout: () -> Unit = {}
+
+    @Volatile
+    var logSponsorBlockSkip: (videoId: String, segmentType: String) -> Unit = { _, _ -> }
+}
+
+/**
  * Decouples `SettingsManager` privacy-mode toggle from Android Quick Settings Tile updates.
  */
 object PrivacyModeTileHooks {
@@ -169,4 +213,15 @@ object AppLocaleAndNightModeHooks {
 object VideoCardSourceInstancesHooks {
     @Volatile
     var onRecordClick: (bvid: String, bounds: androidx.compose.ui.geometry.Rect) -> Unit = { _, _ -> }
+}
+
+/**
+ * Decouples `CacheUtils` from Android-only Media3 `PlaybackMediaCache`.
+ */
+object PlaybackMediaCacheHooks {
+    @Volatile
+    var estimateBytes: (PlatformContext) -> Long = { 0L }
+
+    @Volatile
+    var clear: (PlatformContext) -> Result<Unit> = { Result.success(Unit) }
 }

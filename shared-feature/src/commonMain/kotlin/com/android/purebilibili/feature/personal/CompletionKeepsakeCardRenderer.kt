@@ -3,9 +3,7 @@ package com.android.purebilibili.feature.personal
 import androidx.compose.ui.graphics.ImageBitmap
 import com.android.purebilibili.core.platform.PlatformContext
 import com.android.purebilibili.core.platform.currentEpochMillis
-import kotlinx.datetime.Instant
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
+import com.android.purebilibili.core.platform.formatEpochMillis
 
 enum class CompletionKeepsakeCardTheme(val label: String) {
     WARM_PAPER("暖纸纪念"),
@@ -29,9 +27,7 @@ internal class RenderedKeepsakeCard(
 internal fun buildCompletionKeepsakeCardPayload(
     record: CompletionKeepsakeRecord,
 ): CompletionKeepsakeCardPayload {
-    val ldt = Instant.fromEpochMilliseconds(record.completedAtMs)
-        .toLocalDateTime(TimeZone.currentSystemDefault())
-    val completedDate = "%04d.%02d.%02d".format(ldt.year, ldt.monthNumber, ldt.dayOfMonth)
+    val completedDate = formatEpochMillis(record.completedAtMs, "yyyy.MM.dd", rootLocale = true)
     return CompletionKeepsakeCardPayload(
         badgeLabel = record.kind.badgeLabel,
         title = record.title.trim().ifBlank { "完结纪念" },

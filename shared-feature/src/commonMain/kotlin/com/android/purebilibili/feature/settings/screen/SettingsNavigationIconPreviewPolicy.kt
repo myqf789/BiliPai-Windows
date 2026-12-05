@@ -8,8 +8,6 @@ import com.android.purebilibili.core.ui.AppSemanticIconFamily
 import com.android.purebilibili.feature.home.components.BottomNavItem
 import com.android.purebilibili.feature.home.components.resolveMiuixBottomNavigationIcon
 import com.android.purebilibili.feature.home.components.resolveMiuixPreferredHomeNavigationIcon
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.*
 
 private enum class SettingsNavigationIconRole {
     HOME,
@@ -99,28 +97,7 @@ internal fun resolveSettingsNavigationPreviewIcon(
     }
 
     return when (iconFamily) {
-        AppSemanticIconFamily.MIUIX -> when (role) {
-            SettingsNavigationIconRole.HOME -> if (selected) MiuixIcons.Medium.Home else MiuixIcons.Home
-            SettingsNavigationIconRole.DYNAMIC -> if (selected) MiuixIcons.Medium.Messages else MiuixIcons.Messages
-            SettingsNavigationIconRole.STORY -> if (selected) MiuixIcons.Medium.Recording else MiuixIcons.Recording
-            SettingsNavigationIconRole.HISTORY -> resolveMiuixPreferredHomeNavigationIcon(tabId, selected)
-            SettingsNavigationIconRole.LISTEN_VIDEO -> if (selected) MiuixIcons.Medium.Music else MiuixIcons.Music
-            SettingsNavigationIconRole.PROFILE -> MiuixIcons.ContactsCircle
-            SettingsNavigationIconRole.FAVORITE -> if (selected) MiuixIcons.FavoritesFill else MiuixIcons.Favorites
-            SettingsNavigationIconRole.FAVORITE_SUBSCRIBED -> MiuixIcons.Tasks
-            SettingsNavigationIconRole.LIVE -> if (selected) MiuixIcons.Medium.RecordingTape else MiuixIcons.RecordingTape
-            SettingsNavigationIconRole.WATCH_LATER -> if (selected) MiuixIcons.Medium.WorldClock else MiuixIcons.WorldClock
-            SettingsNavigationIconRole.SETTINGS -> if (selected) MiuixIcons.Medium.Settings else MiuixIcons.Settings
-            SettingsNavigationIconRole.PLUGINS -> if (selected) MiuixIcons.FolderFill else MiuixIcons.Folder
-            SettingsNavigationIconRole.FOLLOW -> MiuixIcons.Contacts
-            SettingsNavigationIconRole.POPULAR -> MiuixIcons.TopDownloads
-            SettingsNavigationIconRole.ANIME -> if (selected) MiuixIcons.FavoritesFill else MiuixIcons.Favorites
-            SettingsNavigationIconRole.GAME -> MiuixIcons.Store
-            SettingsNavigationIconRole.PARTITION -> if (selected) MiuixIcons.Medium.GridView else MiuixIcons.GridView
-            SettingsNavigationIconRole.KNOWLEDGE -> MiuixIcons.Notes
-            SettingsNavigationIconRole.TECH -> MiuixIcons.MindMap
-            SettingsNavigationIconRole.SUBSCRIPTIONS -> (FeatureResourceBridge.rememberDrawableVector("ms_rss_feed_24") ?: Icons.Outlined.Home)
-        }
+        AppSemanticIconFamily.MIUIX -> resolveMiuixPreferredHomeNavigationIcon(tabId, selected)
         AppSemanticIconFamily.MATERIAL -> FeatureResourceBridge.rememberDrawableVector(
             resolveSettingsNavigationPreviewMaterialSymbolName(tabId, selected)
         ) ?: Icons.Outlined.Home

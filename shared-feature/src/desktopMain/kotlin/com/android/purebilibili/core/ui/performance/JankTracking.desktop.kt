@@ -8,3 +8,9 @@ actual fun TrackScrollJank(
     scrollableState: ScrollableState,
     stateName: String,
 ) = Unit
+
+@Composable
+actual fun TrackJankStateValue(
+    stateName: String,
+    stateValue: String?,
+) = Unit

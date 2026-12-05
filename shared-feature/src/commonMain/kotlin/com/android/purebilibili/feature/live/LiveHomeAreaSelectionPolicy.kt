@@ -9,20 +9,20 @@ import com.android.purebilibili.data.model.response.LiveFeedAreaEntry
  * `room/v1/Area/getList` returns first-level areas. Per its API contract, a first-level
  * area is queried as `parent_area_id=<parent id>` with `area_id=0`.
  */
-internal const val LIVE_HOME_RECOMMEND_INDEX = 0
-internal const val LIVE_HOME_FOLLOWED_INDEX = 1
-internal const val LIVE_HOME_AREA_INDEX_OFFSET = 2
+const val LIVE_HOME_RECOMMEND_INDEX = 0
+const val LIVE_HOME_FOLLOWED_INDEX = 1
+const val LIVE_HOME_AREA_INDEX_OFFSET = 2
 
-internal fun isLiveHomeFollowedTab(selectedAreaIndex: Int): Boolean =
+fun isLiveHomeFollowedTab(selectedAreaIndex: Int): Boolean =
     selectedAreaIndex == LIVE_HOME_FOLLOWED_INDEX
 
-internal fun resolveLiveHomeAreaListIndex(selectedAreaIndex: Int): Int =
+fun resolveLiveHomeAreaListIndex(selectedAreaIndex: Int): Int =
     selectedAreaIndex - LIVE_HOME_AREA_INDEX_OFFSET
 
-internal fun resolveLiveHomeSelectedIndexForArea(areaListIndex: Int): Int =
+fun resolveLiveHomeSelectedIndexForArea(areaListIndex: Int): Int =
     areaListIndex + LIVE_HOME_AREA_INDEX_OFFSET
 
-internal fun resolveLiveHomeAreaEntries(
+fun resolveLiveHomeAreaEntries(
     feedEntries: List<LiveFeedAreaEntry>,
     areaParents: List<LiveAreaParent>
 ): List<LiveFeedAreaEntry> {
@@ -36,7 +36,7 @@ internal fun resolveLiveHomeAreaEntries(
     }
 }
 
-internal data class LiveAreaRoomQuery(
+data class LiveAreaRoomQuery(
     val parentAreaId: Int,
     val areaId: Int
 )
@@ -45,7 +45,7 @@ internal data class LiveAreaRoomQuery(
  * Handles both documented parent entries and legacy feed entries where the parent id was
  * supplied in `area_id` (for example, `网游` with `area_id=2`, `parent_area_id=0`).
  */
-internal fun resolveLiveAreaRoomQuery(
+fun resolveLiveAreaRoomQuery(
     parentAreaId: Int,
     areaId: Int
 ): LiveAreaRoomQuery? {
@@ -58,7 +58,7 @@ internal fun resolveLiveAreaRoomQuery(
 }
 
 /** 分类刷新按身份恢复选中项，服务端调整顺序时不切换当前房间列表。 */
-internal fun resolveRefreshedLiveHomeAreaIndex(
+fun resolveRefreshedLiveHomeAreaIndex(
     selectedIndex: Int,
     parentAreaId: Int,
     areaId: Int,

@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 data class DesktopPowerSavingState(
-    val powerSavingSolidMode: Boolean = false,
     val isForegroundActive: Boolean = true,
     val isVideoPlaying: Boolean = false,
     val isListScrolling: Boolean = false,
@@ -40,20 +39,19 @@ data class DesktopPowerSavingState(
 object DesktopPowerSavingPolicy {
     fun shouldAllowChromeBackdropRecording(state: DesktopPowerSavingState): Boolean {
         return state.isForegroundActive &&
-            !state.powerSavingSolidMode &&
             !state.isVideoPlaying &&
             !state.isListScrolling
     }
 
     fun shouldPauseIdleAnimations(state: DesktopPowerSavingState): Boolean {
-        return !state.isForegroundActive || state.powerSavingSolidMode
+        return !state.isForegroundActive
     }
 
     fun resolvePowerSavingThemeConfig(
         base: AppThemeConfig,
         state: DesktopPowerSavingState,
     ): AppThemeConfig {
-        if (state.powerSavingSolidMode || !state.isForegroundActive) {
+        if (!state.isForegroundActive) {
             return base.copy(
                 headerBlurEnabled = false,
                 bottomBarBlurEnabled = false,
@@ -93,19 +91,6 @@ class DesktopPowerController(
 
     init {
         AppLifecycleHooks.isInBackgroundFlow = isInBackgroundFlow
-    }
-
-    fun togglePowerSavingSolidMode(): Boolean {
-        var nextValue = false
-        mutableState.update { current ->
-            nextValue = !current.powerSavingSolidMode
-            current.copy(powerSavingSolidMode = nextValue)
-        }
-        return nextValue
-    }
-
-    fun setPowerSavingSolidMode(enabled: Boolean) {
-        mutableState.update { it.copy(powerSavingSolidMode = enabled) }
     }
 
     fun setVideoPlaying(playing: Boolean) {

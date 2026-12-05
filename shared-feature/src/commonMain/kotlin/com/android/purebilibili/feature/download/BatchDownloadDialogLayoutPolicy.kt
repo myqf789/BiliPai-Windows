@@ -8,11 +8,11 @@ private const val BATCH_DOWNLOAD_DIALOG_QUALITY_ROW_HEIGHT_DP = 48
 private const val BATCH_DOWNLOAD_DIALOG_MIN_CANDIDATE_LIST_MAX_HEIGHT_DP = 120
 private const val BATCH_DOWNLOAD_DIALOG_DEFAULT_CANDIDATE_LIST_MAX_HEIGHT_DP = 280
 
-internal fun resolveBatchDownloadDialogMaxHeight(screenHeightDp: Int): Int {
+fun resolveBatchDownloadDialogMaxHeight(screenHeightDp: Int): Int {
     return (screenHeightDp * BATCH_DOWNLOAD_DIALOG_MAX_HEIGHT_RATIO).roundToInt()
 }
 
-internal fun resolveBatchDownloadCandidateListMaxHeight(
+fun resolveBatchDownloadCandidateListMaxHeight(
     screenHeightDp: Int,
     qualityOptionCount: Int
 ): Int {

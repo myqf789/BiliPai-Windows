@@ -40,7 +40,7 @@ internal fun PerformanceCaptureConsentContent(modifier: Modifier = Modifier) {
             modifier = Modifier.fillMaxWidth(),
         )
         AppText(
-            text = "重启后保持关闭；最新报告随采集更新，本机保留最近 ${com.android.purebilibili.core.performance.PERFORMANCE_HISTORY_LIMIT} 次历史。",
+            text = "重启后保持关闭；最新报告随采集更新，本机保留最近 $SETTINGS_PERFORMANCE_HISTORY_LIMIT 次历史。",
             modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Start,
         )

@@ -14,6 +14,7 @@ import com.android.purebilibili.plugin.sdk.CastPluginRoute
 import com.android.purebilibili.plugin.sdk.CastSessionAction
 import com.android.purebilibili.plugin.sdk.PluginCapability
 import com.android.purebilibili.plugin.sdk.PluginCapabilityManifest
+import com.android.purebilibili.plugin.sdk.PluginPlatformContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,13 +22,13 @@ import kotlinx.coroutines.flow.asStateFlow
 actual class GoogleCastPlugin actual constructor() : BuiltinPlugin, CastPluginApi {
 
     actual val isSupported: Boolean = false
-    override val id: String = BuiltinPluginIds.GOOGLE_CAST
-    override val name: String = "Google Cast"
-    override val description: String = "桌面端暂不支持 Google Cast，请使用 DLNA 投屏"
-    override val version: String = "0.1.1"
-    override val author: String = "Leko (lekoOwO)"
-    override val discoveryRequirement: CastDiscoveryRequirement = CastDiscoveryRequirement.NONE
-    override val icon: ImageVector = Icons.Rounded.Cast
+    actual override val id: String = BuiltinPluginIds.GOOGLE_CAST
+    actual override val name: String = "Google Cast"
+    actual override val description: String = "桌面端暂不支持 Google Cast，请使用 DLNA 投屏"
+    actual override val version: String = "0.1.1"
+    actual override val author: String = "Leko (lekoOwO)"
+    actual override val discoveryRequirement: CastDiscoveryRequirement = CastDiscoveryRequirement.NONE
+    actual override val icon: ImageVector = Icons.Rounded.Cast
     override val capabilityManifest: PluginCapabilityManifest = PluginCapabilityManifest(
         pluginId = id,
         displayName = name,
@@ -42,21 +43,21 @@ actual class GoogleCastPlugin actual constructor() : BuiltinPlugin, CastPluginAp
         )
     )
 
-    override val routes: StateFlow<List<CastPluginRoute>> =
+    actual override val routes: StateFlow<List<CastPluginRoute>> =
         MutableStateFlow<List<CastPluginRoute>>(emptyList()).asStateFlow()
 
-    override val playbackState: StateFlow<CastPluginPlaybackState> =
+    actual override val playbackState: StateFlow<CastPluginPlaybackState> =
         MutableStateFlow(CastPluginPlaybackState()).asStateFlow()
 
-    override val isDiscovering: StateFlow<Boolean> =
+    actual override val isDiscovering: StateFlow<Boolean> =
         MutableStateFlow(false).asStateFlow()
 
-    actual override fun startRouteDiscovery(context: PlatformContext) = Unit
+    actual override fun startRouteDiscovery(context: PluginPlatformContext) = Unit
 
     actual override fun stopRouteDiscovery() = Unit
 
     actual override suspend fun cast(
-        context: PlatformContext,
+        context: PluginPlatformContext,
         route: CastPluginRoute,
         media: CastPluginMediaRequest
     ): Result<Unit> = Result.failure(UnsupportedOperationException("Desktop 端不支持 Google Cast，请使用 DLNA"))

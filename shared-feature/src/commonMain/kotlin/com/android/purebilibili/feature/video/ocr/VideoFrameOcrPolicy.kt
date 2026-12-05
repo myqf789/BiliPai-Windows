@@ -1,11 +1,11 @@
 package com.android.purebilibili.feature.video.ocr
 
-internal data class VideoFrameOcrBlock(
+data class VideoFrameOcrBlock(
     val id: Int,
     val text: String,
 )
 
-internal sealed interface VideoFrameOcrResult {
+sealed interface VideoFrameOcrResult {
     data class Success(val blocks: List<VideoFrameOcrBlock>) : VideoFrameOcrResult
     data class Failure(val message: String) : VideoFrameOcrResult
 }

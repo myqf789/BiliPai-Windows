@@ -43,19 +43,15 @@ internal actual fun rememberFeatureImagePickerLauncher(
 ): () -> Unit {
     val context = LocalPlatformContext.current
     val scope = rememberCoroutineScope()
-    val extensions = if (includeGif) {
-        listOf("png", "jpg", "jpeg", "webp", "gif", "bmp")
+    val mimeTypes = if (includeGif) {
+        listOf("image/png", "image/jpeg", "image/webp", "image/gif", "image/bmp")
     } else {
-        listOf("png", "jpg", "jpeg", "webp", "bmp")
+        listOf("image/png", "image/jpeg", "image/webp", "image/bmp")
     }
     return {
         scope.launch {
-            val picked = PlatformFilePicker.pickFile(
-                context = context,
-                title = "选择图片",
-                allowedExtensions = extensions,
-            )
-            onPicked(picked?.uriString)
+            val picked = PlatformFilePicker.pickOpenFile(mimeTypes = mimeTypes)
+            onPicked(picked?.path)
         }
     }
 }
@@ -85,6 +81,6 @@ internal actual suspend fun readTextFromUriString(context: PlatformContext, uriS
     withContext(Dispatchers.IO) {
         runCatching {
             val source = PlatformUriInputResolver.resolve(context, uriString) ?: return@runCatching null
-            source.openStream().bufferedReader().use { it.readText() }
+            source.readBytes()?.decodeToString()
         }.getOrNull()
     }

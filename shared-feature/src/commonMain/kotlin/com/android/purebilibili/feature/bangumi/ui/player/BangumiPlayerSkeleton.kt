@@ -13,7 +13,7 @@ import com.android.purebilibili.core.ui.skeleton.rememberSkeletonSweepState
 
 /** 仅加载分支挂载；所有占位共用扫光，页面隐藏或移出视口时保留静态骨架。 */
 @Composable
-internal fun BangumiPlayerSkeleton(
+fun BangumiPlayerSkeleton(
     contentMode: BangumiPlayerContentMode,
     modifier: Modifier = Modifier,
 ) {

@@ -188,7 +188,7 @@ sealed class ScreenRoutes(val route: String) {
         fun createRoute(mid: Long, targetBvid: String = ""): String {
             return targetBvid.trim().takeIf { it.isNotEmpty() }
                 ?.let {
-                    "space/$mid?targetBvid=${java.net.URLEncoder.encode(it, Charsets.UTF_8.name())}"
+                    "space/$mid?targetBvid=${encodeUrlComponentCompat(it)}"
                 }
                 ?: "space/$mid"
         }

@@ -12,7 +12,7 @@ import com.android.purebilibili.core.ui.components.AppSegmentOption
 import com.android.purebilibili.core.ui.components.AppSingleChoicePreference
 
 @Composable
-internal fun <T> SettingsSingleChoicePreference(
+fun <T> SettingsSingleChoicePreference(
     title: String,
     options: List<AppSegmentOption<T>>,
     selectedValue: T,

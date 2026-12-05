@@ -33,8 +33,6 @@ internal fun resolvePlayerInteractionIdentity(
     return "${effectiveBvid}_${playbackCid?.coerceAtLeast(0L) ?: 0L}"
 }
 
-enum class VideoGestureMode { None, Brightness, Volume, Seek, SwipeToFullscreen }
-
 private const val PLAYBACK_STALL_LOG_THRESHOLD_MS = 700L
 private const val VIDEO_PLAYER_COVER_FADE_ENTER_DURATION_MILLIS = 200
 // 封面退出时长不再固定：由 surface 淡入时长派生，保证两者同一条时间轴（见
@@ -536,18 +534,6 @@ internal fun shouldShowDanmakuLayers(
     return true
 }
 
-/**
- * 分屏和 PiP 中 Activity 只到 STARTED 时，弹幕仍可随画面继续渲染。
- */
-internal fun shouldRunDanmakuRenderWork(
-    pageActive: Boolean,
-    lifecycleState: Lifecycle.State,
-    isInPipMode: Boolean,
-    inMultiWindowPlayback: Boolean,
-): Boolean = pageActive && lifecycleState.isAtLeast(
-    playbackWindowMinimumLifecycle(inMultiWindowPlayback, isInPipMode)
-)
-
 internal fun shouldPollVideoPlayerProgress(
     controlsVisible: Boolean,
     gestureVisible: Boolean,
@@ -749,22 +735,6 @@ internal fun resolveLongPressContinuousSlideSpeed(
 private fun roundSpeedToSingleDecimalIfClose(value: Float): Float {
     val tenths = kotlin.math.round(value * 10f) / 10f
     return if (kotlin.math.abs(value - tenths) < 0.005f) tenths else value
-}
-
-internal fun isLongPressSpeedAnchorTick(speed: Float): Boolean {
-    val anchors = floatArrayOf(0.5f, 1.0f, 1.5f, 2.0f, 2.5f, 3.0f, 4.0f, 5.0f)
-    return anchors.any { kotlin.math.abs(speed - it) < 0.02f }
-}
-
-internal fun formatLongPressSpeedLabel(speed: Float): String {
-    val scaled100 = kotlin.math.round(speed * 100f).toInt()
-    val whole = scaled100 / 100
-    val frac = scaled100 % 100
-    return when {
-        frac == 0 -> "${whole}.0x"
-        frac % 10 == 0 -> "${whole}.${frac / 10}x"
-        else -> "${whole}.${frac.toString().padStart(2, '0')}x"
-    }
 }
 
 internal fun normalizeLongPressSpeedFraction(

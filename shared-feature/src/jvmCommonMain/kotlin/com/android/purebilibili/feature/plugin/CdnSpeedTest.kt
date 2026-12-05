@@ -9,7 +9,7 @@ import com.android.purebilibili.plugin.sdk.PlaybackCdnCandidate
 import com.android.purebilibili.plugin.sdk.PlaybackCdnCandidateSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.ProducerScope
+import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
@@ -30,11 +30,6 @@ internal data class CdnSpeedResult(
     val responseMs: Long?,
     val host: String? = preference.host,
 )
-
-internal enum class CdnResultSort(val label: String) {
-    FASTEST("从快到慢"),
-    MOST_USED("最常用"),
-}
 
 internal sealed interface CdnSpeedTestUpdate {
     data object Preparing : CdnSpeedTestUpdate
@@ -63,18 +58,6 @@ internal fun rankCdnSpeedResults(
             result.host?.let(completedByHost::get) ?: 0
         }, CdnSpeedResult::bytesPerSecond).thenBy { it.responseMs },
     )
-
-internal fun <T> cdnResultComparator(
-    sort: CdnResultSort,
-    completedRequests: (T) -> Int,
-    bytesPerSecond: (T) -> Long?,
-): Comparator<T> {
-    val bySpeed = compareByDescending(bytesPerSecond)
-    return when (sort) {
-        CdnResultSort.FASTEST -> bySpeed
-        CdnResultSort.MOST_USED -> compareByDescending(completedRequests).then(bySpeed)
-    }
-}
 
 object CdnSpeedTest {
     private data class Report(

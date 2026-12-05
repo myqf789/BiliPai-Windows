@@ -2,12 +2,12 @@ package com.android.purebilibili.feature.download
 
 import java.io.File
 
-internal data class DownloadCleanupTargets(
+data class DownloadCleanupTargets(
     val filePaths: Set<String>,
     val taskDirectoryPath: String
 )
 
-internal fun resolveDownloadCleanupTargets(
+fun resolveDownloadCleanupTargets(
     taskId: String,
     task: DownloadTask,
     taskDirectoryPath: String
