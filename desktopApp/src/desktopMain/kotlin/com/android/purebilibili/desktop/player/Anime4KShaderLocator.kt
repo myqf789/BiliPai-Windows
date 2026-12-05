@@ -61,9 +61,14 @@ object Anime4KShaderLocator {
         addIfNonBlank(overrideDir)
         addIfNonBlank(System.getProperty(PROP_ANIME4K_DIR))
         addIfNonBlank(System.getenv(ENV_ANIME4K_DIR))
+        System.getProperty("compose.application.resources.dir")?.takeIf { it.isNotBlank() }?.let { resDir ->
+            candidates.add(Paths.get(resDir.trim()).toAbsolutePath().normalize().resolve("anime4k"))
+        }
 
         val baseDir = AppPaths.resolveAppBaseDir()
         candidates.add(baseDir.resolve("anime4k"))
+        candidates.add(baseDir.resolve("app").resolve("resources").resolve("anime4k"))
+        candidates.add(baseDir.resolve("resources").resolve("anime4k"))
         candidates.add(baseDir.resolve("assets").resolve("anime4k"))
         candidates.add(baseDir.resolve("app").resolve("anime4k"))
 

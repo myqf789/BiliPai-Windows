@@ -128,8 +128,10 @@ compose.desktop {
                 "java.sql",
                 "java.xml",
                 "jdk.crypto.ec",
+                "jdk.management",
                 "jdk.unsupported",
             )
+            appResourcesRootDir.set(layout.buildDirectory.dir("generated-app-resources"))
             windows {
                 perUserInstall = true
                 dirChooser = true
@@ -140,40 +142,27 @@ compose.desktop {
     }
 }
 
-// Bundle libmpv native DLLs and Anime4K GLSL shaders into the jpackage app-image
-// before packageMsi / packageExe / stagePortableBundle consume it.
-tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask>().configureEach {
-    if (targetFormat == org.jetbrains.compose.desktop.application.dsl.TargetFormat.AppImage) {
-        if (nativeWinX64Dir.isDirectory) {
-            inputs.dir(nativeWinX64Dir)
+val preparePackagedAppResources = tasks.register<Sync>("preparePackagedAppResources") {
+    group = "distribution"
+    description = "Stages libmpv-2.dll, vulkan-1.dll, and Anime4K GLSL shaders into Compose appResourcesRootDir so both MSI and portable ZIP embed them."
+    into(layout.buildDirectory.dir("generated-app-resources/windows-x64"))
+    if (nativeWinX64Dir.isDirectory) {
+        from(nativeWinX64Dir) {
+            include("libmpv-2.dll", "vulkan-1.dll", "SHA256SUMS.txt")
+            into("native/win-x64")
         }
-        if (anime4KAssetsDir.isDirectory) {
-            inputs.dir(anime4KAssetsDir)
+    }
+    if (anime4KAssetsDir.isDirectory) {
+        from(anime4KAssetsDir) {
+            include("*.glsl", "LICENSE")
+            into("anime4k")
         }
-        doLast {
-            val appImageDir = destinationDir.get().asFile.resolve(packageName.get())
-            if (nativeWinX64Dir.isDirectory) {
-                val targetNativeDir = appImageDir.resolve("native/win-x64")
-                targetNativeDir.mkdirs()
-                listOf("libmpv-2.dll", "vulkan-1.dll", "SHA256SUMS.txt").forEach { fileName ->
-                    val src = nativeWinX64Dir.resolve(fileName)
-                    if (src.isFile) {
-                        src.copyTo(targetNativeDir.resolve(fileName), overwrite = true)
-                    }
-                }
-            }
-            if (anime4KAssetsDir.isDirectory) {
-                val targetAnime4kDir = appImageDir.resolve("anime4k")
-                targetAnime4kDir.mkdirs()
-                anime4KAssetsDir.listFiles()
-                    ?.filter {
-                        it.isFile && (it.extension.equals("glsl", ignoreCase = true) || it.name == "LICENSE")
-                    }
-                    ?.forEach { src ->
-                        src.copyTo(targetAnime4kDir.resolve(src.name), overwrite = true)
-                    }
-            }
-        }
+    }
+}
+
+tasks.configureEach {
+    if (name == "prepareAppResources") {
+        dependsOn(preparePackagedAppResources)
     }
 }
 
@@ -185,11 +174,12 @@ val stagePortableBundle = tasks.register<Sync>("stagePortableBundle") {
     description = "Assembles self-contained Win10 x64 portable BiliPai bundle with jlink runtime, libmpv, Anime4K shaders, and portable data/ marker."
     dependsOn("createDistributable")
 
+    val stageDirProvider = portableAppStageDir
     from(layout.buildDirectory.dir("compose/binaries/main/app/BiliPai"))
-    into(portableAppStageDir)
+    into(stageDirProvider)
 
     doLast {
-        val stageRoot = portableAppStageDir.get().asFile
+        val stageRoot = stageDirProvider.get().asFile
         val dataRoot = stageRoot.resolve("data")
         listOf("config", "db", "cache", "cache/image", "downloads", "logs").forEach { sub ->
             dataRoot.resolve(sub).mkdirs()

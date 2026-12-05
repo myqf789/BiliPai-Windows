@@ -45,9 +45,14 @@ object LibMpvLoader {
         addIfNonBlank(overrideDir)
         addIfNonBlank(System.getProperty(PROP_NATIVE_DIR))
         addIfNonBlank(System.getenv(ENV_NATIVE_DIR))
+        System.getProperty("compose.application.resources.dir")?.takeIf { it.isNotBlank() }?.let { resDir ->
+            list.add(Paths.get(resDir.trim()).toAbsolutePath().normalize().resolve("native").resolve("win-x64"))
+        }
 
         val baseDir = AppPaths.resolveAppBaseDir()
         list.add(baseDir.resolve("native").resolve("win-x64"))
+        list.add(baseDir.resolve("app").resolve("resources").resolve("native").resolve("win-x64"))
+        list.add(baseDir.resolve("resources").resolve("native").resolve("win-x64"))
         list.add(baseDir.resolve("app").resolve("native").resolve("win-x64"))
         list.add(baseDir.resolve("app"))
         list.add(baseDir)

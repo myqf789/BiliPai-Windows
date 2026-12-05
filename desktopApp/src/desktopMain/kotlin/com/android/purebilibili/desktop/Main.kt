@@ -42,6 +42,7 @@ import com.android.purebilibili.plugin.sdk.DesktopPluginPlatformContext
 import com.android.purebilibili.plugin.sdk.PluginPlatformContext
 import java.awt.Dimension
 import java.awt.Frame
+import kotlin.system.exitProcess
 
 fun main(args: Array<String>) {
     val storageConfig = PortableDataPaths.loadOrInitialize()
@@ -84,12 +85,31 @@ fun main(args: Array<String>) {
     println("BiliPai portable config file: ${storageConfig.configFile}")
 
     if ("--headless-check" in args) {
-        return
+        System.out.flush()
+        System.err.flush()
+        exitProcess(0)
     }
 
     if ("--smoke-player" in args) {
-        DesktopPlayerSmokeRunner.run(storageConfig)
-        return
+        val exitCode = runCatching {
+            val diag = DesktopPlayerSmokeRunner.run(storageConfig)
+            logger.info(
+                "Smoke Verification PASSED: mpvApi=${diag.mpvApiVersion}, " +
+                    "shaders=${diag.anime4kShaderCount}, " +
+                    "danmaku=${diag.danmakuCount}/${diag.assRenderedCount}, " +
+                    "subtitles=${diag.subtitleCueCount}, " +
+                    "listenMode=${diag.listenModeVid}/${diag.listenModeVo}->${diag.restoredVid}, " +
+                    "rssBytes=${diag.processRssBytes}, cpuMs=${diag.processCpuMs}"
+            )
+            0
+        }.getOrElse { error ->
+            logger.severe("Smoke Verification FAILED: ${error.message}")
+            error.printStackTrace()
+            1
+        }
+        System.out.flush()
+        System.err.flush()
+        exitProcess(exitCode)
     }
 
     application {
