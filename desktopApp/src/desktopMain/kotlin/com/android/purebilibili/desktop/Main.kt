@@ -21,8 +21,10 @@ import com.android.purebilibili.core.network.policy.GithubMirrorSettings
 import com.android.purebilibili.core.platform.AppRuntimeContext
 import com.android.purebilibili.core.platform.LocalPlatformContext
 import com.android.purebilibili.core.platform.PlatformContext
+import com.android.purebilibili.core.store.AppThemeSettings
 import com.android.purebilibili.core.store.DEFAULT_PLAYBACK_SPEED_OPTIONS
 import com.android.purebilibili.core.store.SettingsManager
+import com.android.purebilibili.core.store.TokenManager
 import com.android.purebilibili.core.theme.PureBiliBiliTheme
 import com.android.purebilibili.desktop.player.DesktopPlayerSessionController
 import com.android.purebilibili.desktop.player.DesktopPlayerSmokeRunner
@@ -32,6 +34,7 @@ import com.android.purebilibili.desktop.shell.DesktopShellScreen
 import com.android.purebilibili.desktop.shell.Win10NativeWindowSupport
 import com.android.purebilibili.desktop.shell.Win10SnapSide
 import com.android.purebilibili.desktop.tray.DesktopTrayController
+import com.android.purebilibili.feature.download.DownloadManager
 import com.android.purebilibili.feature.settings.AppThemeMode
 import com.android.purebilibili.feature.settings.DarkThemeStyle
 import com.android.purebilibili.feature.settings.Md3ColorSource
@@ -59,6 +62,7 @@ fun main(args: Array<String>) {
     }
     CoreFeatureRuntime.isDebugBuild = false
     SharedFeatureInit.ensureWired()
+    TokenManager.init(AppRuntimeContext.require())
     val runtimePolicy = Win10Compatibility.resolveRuntimePolicy()
     DesktopCoilConfig.configure(storageConfig.imageCacheDir)
 
@@ -89,6 +93,22 @@ fun main(args: Array<String>) {
     }
 
     application {
+        val platformContext = remember { AppRuntimeContext.require() }
+        val initialThemeSettings = remember(platformContext) {
+            SettingsManager.getInitialAppThemeSettings(platformContext)
+        }
+        val appThemeSettings by remember(platformContext) {
+            SettingsManager.getAppThemeSettings(platformContext)
+        }.collectAsState(initial = initialThemeSettings)
+        val useDarkTheme = when (appThemeSettings.themeMode) {
+            AppThemeMode.LIGHT -> false
+            AppThemeMode.DARK -> true
+            AppThemeMode.FOLLOW_SYSTEM -> true
+        }
+        LaunchedEffect(platformContext) {
+            DownloadManager.init(platformContext)
+        }
+
         val powerController = remember { DesktopPowerController() }
         val controller = remember {
             DesktopPlayerSessionController.createDefault(
@@ -152,9 +172,11 @@ fun main(args: Array<String>) {
         ) {
             LaunchedEffect(window, runtimePolicy.buildInfo) {
                 window.minimumSize = Dimension(640, 480)
+            }
+            LaunchedEffect(window, useDarkTheme, runtimePolicy.buildInfo) {
                 Win10NativeWindowSupport.applyDarkTitleBar(
                     window = window,
-                    dark = true,
+                    dark = useDarkTheme,
                     buildInfo = runtimePolicy.buildInfo,
                 )
             }
@@ -168,7 +190,11 @@ fun main(args: Array<String>) {
                 }
             }
 
-            DesktopAppTheme {
+            DesktopAppTheme(
+                platformContext = platformContext,
+                appThemeSettings = appThemeSettings,
+                useDarkTheme = useDarkTheme,
+            ) {
                 Surface {
                     DesktopShellScreen(
                         controller = controller,
@@ -205,7 +231,11 @@ fun main(args: Array<String>) {
         }
 
         if (pipActive) {
-            DesktopAppTheme {
+            DesktopAppTheme(
+                platformContext = platformContext,
+                appThemeSettings = appThemeSettings,
+                useDarkTheme = useDarkTheme,
+            ) {
                 DesktopPiPWindow(
                     controller = controller,
                     onRestoreToMainWindow = {
@@ -225,20 +255,11 @@ fun main(args: Array<String>) {
 
 @Composable
 private fun DesktopAppTheme(
+    platformContext: PlatformContext,
+    appThemeSettings: AppThemeSettings,
+    useDarkTheme: Boolean,
     content: @Composable () -> Unit,
 ) {
-    val platformContext = AppRuntimeContext.require()
-    val initialThemeSettings = remember(platformContext) {
-        SettingsManager.getInitialAppThemeSettings(platformContext)
-    }
-    val appThemeSettings by remember(platformContext) {
-        SettingsManager.getAppThemeSettings(platformContext)
-    }.collectAsState(initial = initialThemeSettings)
-    val useDarkTheme = when (appThemeSettings.themeMode) {
-        AppThemeMode.LIGHT -> false
-        AppThemeMode.DARK -> true
-        AppThemeMode.FOLLOW_SYSTEM -> true
-    }
     CompositionLocalProvider(LocalPlatformContext provides platformContext) {
         PureBiliBiliTheme(
             uiStyle = appThemeSettings.uiStyle,

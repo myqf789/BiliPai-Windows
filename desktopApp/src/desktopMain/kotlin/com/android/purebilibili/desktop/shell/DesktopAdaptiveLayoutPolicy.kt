@@ -2,6 +2,11 @@ package com.android.purebilibili.desktop.shell
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.android.purebilibili.core.util.AppDisplayContext
+import com.android.purebilibili.core.util.AppWindowAdaptiveInfo
+import com.android.purebilibili.core.util.WindowSizeClass
+import com.android.purebilibili.core.util.resolveWindowHeightSizeClass
+import com.android.purebilibili.core.util.resolveWindowWidthSizeClass
 import com.android.purebilibili.navigation3.BiliPaiNavKey
 
 enum class DesktopNavDestination(
@@ -108,15 +113,49 @@ object DesktopAdaptiveLayoutPolicy {
         )
     }
 
+    fun resolveAdaptiveInfo(widthDp: Dp, heightDp: Dp): AppWindowAdaptiveInfo {
+        val widthClass = resolveWindowWidthSizeClass(widthDp)
+        val heightClass = resolveWindowHeightSizeClass(heightDp)
+        val sizeClass = WindowSizeClass(
+            widthSizeClass = widthClass,
+            heightSizeClass = heightClass,
+            widthDp = widthDp,
+            heightDp = heightDp,
+            deviceWidthSizeClass = widthClass,
+        )
+        return AppWindowAdaptiveInfo(
+            windowSizeClass = sizeClass,
+            displayContext = AppDisplayContext(
+                currentWindowWidthDp = widthDp.value.toInt(),
+                currentWindowHeightDp = heightDp.value.toInt(),
+            ),
+            precisePointerConnected = true,
+            hardwareKeyboardConnected = true,
+        )
+    }
+
     fun destinationForNavKey(key: BiliPaiNavKey): DesktopNavDestination = when (key) {
         is BiliPaiNavKey.MainHost,
-        is BiliPaiNavKey.Home -> DesktopNavDestination.HOME
+        is BiliPaiNavKey.Home,
+        is BiliPaiNavKey.Search,
+        is BiliPaiNavKey.SearchTrending,
+        is BiliPaiNavKey.TopicDetail,
+        is BiliPaiNavKey.Partition,
+        is BiliPaiNavKey.Category,
+        is BiliPaiNavKey.WeeklySeries,
+        is BiliPaiNavKey.Subscriptions,
+        is BiliPaiNavKey.Bangumi,
+        is BiliPaiNavKey.BangumiDetail,
+        is BiliPaiNavKey.BangumiReview -> DesktopNavDestination.HOME
         is BiliPaiNavKey.Dynamic,
         is BiliPaiNavKey.DynamicDetail,
         is BiliPaiNavKey.ArticleDetail,
         is BiliPaiNavKey.ArticleCollection -> DesktopNavDestination.DYNAMIC
         is BiliPaiNavKey.ListenVideo,
-        is BiliPaiNavKey.AudioMode -> DesktopNavDestination.LISTEN_VIDEO
+        is BiliPaiNavKey.AudioMode,
+        is BiliPaiNavKey.BgmDetail,
+        is BiliPaiNavKey.MusicDetail,
+        is BiliPaiNavKey.NativeMusic -> DesktopNavDestination.LISTEN_VIDEO
         is BiliPaiNavKey.LiveList,
         is BiliPaiNavKey.Live,
         is BiliPaiNavKey.LiveSearch,
@@ -134,10 +173,21 @@ object DesktopAdaptiveLayoutPolicy {
         is BiliPaiNavKey.History,
         is BiliPaiNavKey.HistorySearch,
         is BiliPaiNavKey.LikedVideos,
+        is BiliPaiNavKey.PersonalRecap,
+        is BiliPaiNavKey.PersonalRecapUps,
+        is BiliPaiNavKey.SeasonSeriesDetail,
         is BiliPaiNavKey.WatchLater,
         is BiliPaiNavKey.WatchLaterSearch,
         is BiliPaiNavKey.Profile,
-        is BiliPaiNavKey.Space -> DesktopNavDestination.LIBRARY
+        is BiliPaiNavKey.ProfileAccountEdit,
+        is BiliPaiNavKey.AccountLedger,
+        is BiliPaiNavKey.Following,
+        is BiliPaiNavKey.UpowerRank,
+        is BiliPaiNavKey.MemberGuard,
+        is BiliPaiNavKey.AicuQuery,
+        is BiliPaiNavKey.Login,
+        is BiliPaiNavKey.Space,
+        is BiliPaiNavKey.SpaceWebVideos -> DesktopNavDestination.LIBRARY
         is BiliPaiNavKey.Inbox,
         is BiliPaiNavKey.ReplyMe,
         is BiliPaiNavKey.AtMe,
@@ -148,7 +198,9 @@ object DesktopAdaptiveLayoutPolicy {
         is BiliPaiNavKey.BuiltinPluginSettings,
         is BiliPaiNavKey.JsonPluginEditor,
         is BiliPaiNavKey.PluginSkinCatalog,
-        is BiliPaiNavKey.JsPluginContent -> DesktopNavDestination.PLUGINS
+        is BiliPaiNavKey.ContentFilterHistory,
+        is BiliPaiNavKey.JsPluginContent,
+        is BiliPaiNavKey.ExternalMedia -> DesktopNavDestination.PLUGINS
         is BiliPaiNavKey.Settings,
         is BiliPaiNavKey.SettingsCategory,
         is BiliPaiNavKey.SettingsSearch,
@@ -163,9 +215,13 @@ object DesktopAdaptiveLayoutPolicy {
         is BiliPaiNavKey.MessageNotificationSettings,
         is BiliPaiNavKey.CustomPushSettings,
         is BiliPaiNavKey.BottomBarSettings,
+        is BiliPaiNavKey.SettingsShare,
         is BiliPaiNavKey.WebDavBackup,
+        is BiliPaiNavKey.TipsSettings,
         is BiliPaiNavKey.KeyboardShortcutsSettings,
         is BiliPaiNavKey.GamepadControlSettings,
+        is BiliPaiNavKey.OpenSourceLicenses,
+        is BiliPaiNavKey.Onboarding,
         is BiliPaiNavKey.ProcessMemory,
         is BiliPaiNavKey.PerformanceHistory -> DesktopNavDestination.SETTINGS
         is BiliPaiNavKey.VideoDetail,

@@ -94,7 +94,7 @@ private val KEEPSAKE_DATE_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPat
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PersonalRecapScreen(
+fun PersonalRecapScreen(
     onBack: () -> Unit,
     onUpClick: (Long) -> Unit,
     onShowAllUps: (PersonalRecapWindow, PersonalVideoRecapStats) -> Unit,

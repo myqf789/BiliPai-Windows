@@ -19,7 +19,7 @@ import com.android.purebilibili.core.util.responsiveContentWidth
 import com.android.purebilibili.data.model.response.ArticleCollectionInfo
 
 @Composable
-internal fun ArticleCollectionScreen(
+fun ArticleCollectionScreen(
     collectionId: Long,
     initialTitle: String,
     onBack: () -> Unit,

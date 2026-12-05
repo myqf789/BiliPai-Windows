@@ -21,7 +21,7 @@ import com.android.purebilibili.core.ui.rememberAppBackIcon
 import com.android.purebilibili.data.model.AccountLedgerKind
 
 @Composable
-internal fun AccountLedgerScreen(
+fun AccountLedgerScreen(
     initialKind: AccountLedgerKind,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,

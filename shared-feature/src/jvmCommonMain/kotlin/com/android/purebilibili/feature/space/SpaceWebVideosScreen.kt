@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 @Composable
-internal fun SpaceWebVideosScreen(
+fun SpaceWebVideosScreen(
     mid: Long,
     ownerName: String,
     collectionType: String,

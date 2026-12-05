@@ -20,6 +20,18 @@ import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
 import java.awt.Window
 
+private interface DesktopUser32 : User32 {
+    fun ReleaseCapture(): Boolean
+
+    companion object {
+        val INSTANCE: DesktopUser32 = Native.load(
+            "user32",
+            DesktopUser32::class.java,
+            W32APIOptions.DEFAULT_OPTIONS,
+        )
+    }
+}
+
 private interface DwmapiLibrary : StdCallLibrary {
     fun DwmSetWindowAttribute(
         hwnd: HWND,
@@ -123,7 +135,7 @@ object Win10NativeWindowSupport {
         if (!isWindows) return false
         val hwnd = resolveWindowHandle(window) ?: return false
         return runCatching {
-            User32.INSTANCE.ReleaseCapture()
+            DesktopUser32.INSTANCE.ReleaseCapture()
             User32.INSTANCE.SendMessage(hwnd, WM_NCLBUTTONDOWN, WPARAM(HTCAPTION.toLong()), LPARAM(0L))
             true
         }.getOrDefault(false)

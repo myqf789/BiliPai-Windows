@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-internal data class WeeklySeriesUiState(
+data class WeeklySeriesUiState(
     val number: Int? = null,
     val periods: List<PopularSeriesPeriod> = emptyList(),
     val videos: List<VideoItem> = emptyList(),
@@ -27,7 +27,7 @@ internal data class WeeklySeriesUiState(
 internal fun resolveWeeklyInitialNumber(requested: Int?, periods: List<PopularSeriesPeriod>): Int? =
     requested?.takeIf { it > 0 } ?: periods.maxOfOrNull { it.number }?.takeIf { it > 0 }
 
-internal class WeeklySeriesViewModel(private val savedState: SavedStateHandle) : ViewModel() {
+class WeeklySeriesViewModel(private val savedState: SavedStateHandle) : ViewModel() {
     private val mutableState = MutableStateFlow(WeeklySeriesUiState())
     val state = mutableState.asStateFlow()
     private var loadJob: Job? = null

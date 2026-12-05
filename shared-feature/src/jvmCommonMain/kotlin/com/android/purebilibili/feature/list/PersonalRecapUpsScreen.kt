@@ -46,7 +46,7 @@ import kotlin.math.roundToInt
 
 /** 使用入口的统计快照，确保完整列表与回顾卡片的时间范围、排序和占比一致。 */
 @Composable
-internal fun PersonalRecapUpsScreen(
+fun PersonalRecapUpsScreen(
     window: PersonalRecapWindow,
     stats: PersonalVideoRecapStats,
     onBack: () -> Unit,

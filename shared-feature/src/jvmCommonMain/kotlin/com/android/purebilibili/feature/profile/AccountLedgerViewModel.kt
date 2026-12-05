@@ -12,13 +12,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-internal data class AccountLedgerSection(
+data class AccountLedgerSection(
     val entries: List<AccountLedgerEntry>? = null,
     val loading: Boolean = false,
     val error: String? = null,
 )
 
-internal data class AccountLedgerState(
+data class AccountLedgerState(
     val identity: AccountSessionIdentity = TokenManager.accountIdentity.value,
     val sections: Map<AccountLedgerKind, AccountLedgerSection> = emptyMap(),
 ) {
@@ -26,7 +26,7 @@ internal data class AccountLedgerState(
     fun withSection(kind: AccountLedgerKind, section: AccountLedgerSection): AccountLedgerState = copy(sections = sections + (kind to section))
 }
 
-internal class AccountLedgerViewModel : ViewModel() {
+class AccountLedgerViewModel : ViewModel() {
     private val requests = AccountScopedRequests(viewModelScope)
     private val mutableState = MutableStateFlow(AccountLedgerState())
     val state = mutableState.asStateFlow()

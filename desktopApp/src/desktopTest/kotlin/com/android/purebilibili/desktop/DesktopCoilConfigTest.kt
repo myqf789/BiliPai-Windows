@@ -3,7 +3,6 @@ package com.android.purebilibili.desktop
 import coil3.Image
 import coil3.PlatformContext
 import coil3.memory.MemoryCache
-import coil3.request.precision
 import coil3.size.Precision
 import org.jetbrains.skia.Canvas
 import org.junit.jupiter.api.Assertions.assertEquals

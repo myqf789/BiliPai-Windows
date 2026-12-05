@@ -50,7 +50,7 @@ import com.android.purebilibili.data.model.response.VideoItem
 import com.android.purebilibili.feature.home.components.cards.ElegantVideoCard
 
 @Composable
-internal fun WeeklySeriesScreen(
+fun WeeklySeriesScreen(
     initialNumber: Int?,
     onBack: () -> Unit,
     onVideoClick: (VideoItem, List<VideoItem>) -> Unit,

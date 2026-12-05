@@ -5,6 +5,7 @@ import com.android.purebilibili.core.platform.PushNotificationPayload
 import com.android.purebilibili.desktop.player.DesktopPlayerSessionController
 import com.android.purebilibili.desktop.power.DesktopPowerController
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -197,7 +198,7 @@ class DesktopTrayController(
             mutableState.update { it.copy(installed = installed) }
         }
         if (notificationJob == null) {
-            notificationJob = scope.launch {
+            notificationJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 PushNotificationBridge.observeDesktopNotifications().collect { payload ->
                     onDesktopNotification(payload)
                 }

@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
+import com.android.purebilibili.core.ui.AppContentColors
+import com.android.purebilibili.core.ui.AppSurfaceTokens
 import com.android.purebilibili.core.ui.rememberAppBackIcon
 import com.android.purebilibili.desktop.power.DesktopPowerSavingState
 import java.awt.MouseInfo
@@ -63,8 +65,12 @@ fun Win10TitleBar(
     var dragStartMouseX by remember { mutableStateOf(0) }
     var dragStartMouseY by remember { mutableStateOf(0) }
 
-    val bgColor = Color(0xFF151821)
-    val borderColor = Color(0xFF262C38)
+    val bgColor = AppSurfaceTokens.chromeBackground()
+    val borderColor = AppSurfaceTokens.divider()
+    val primaryTextColor = AppContentColors.primaryText()
+    val secondaryTextColor = AppContentColors.secondaryText()
+    val accentColor = MaterialTheme.colorScheme.primary
+    val onAccentColor = MaterialTheme.colorScheme.onPrimary
 
     Row(
         modifier = modifier
@@ -83,7 +89,7 @@ fun Win10TitleBar(
                     Icon(
                         imageVector = rememberAppBackIcon(),
                         contentDescription = "返回",
-                        tint = Color.White,
+                        tint = primaryTextColor,
                         modifier = Modifier.size(14.dp),
                     )
                 },
@@ -148,19 +154,19 @@ fun Win10TitleBar(
                 modifier = Modifier
                     .size(18.dp)
                     .clip(RoundedCornerShape(5.dp))
-                    .background(Color(0xFFFB7299)),
+                    .background(accentColor),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = "B",
-                    color = Color.White,
+                    color = onAccentColor,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                 )
             }
             Text(
                 text = title,
-                color = Color(0xFFE7ECF4),
+                color = primaryTextColor,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -168,7 +174,7 @@ fun Win10TitleBar(
             )
             Text(
                 text = powerState.targetComposeFpsLabel,
-                color = Color(0xFF8C96A6),
+                color = secondaryTextColor,
                 style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
             )
@@ -178,7 +184,7 @@ fun Win10TitleBar(
         TitleBarChipButton(
             label = if (pipActive) "恢复主窗" else "置顶小窗",
             highlighted = pipActive,
-            highlightColor = Color(0xFFFB7299),
+            highlightColor = accentColor,
             onClick = onTogglePiP,
         )
 
@@ -211,17 +217,32 @@ fun Win10TitleBar(
 private fun TitleBarChipButton(
     label: String,
     highlighted: Boolean = false,
-    highlightColor: Color = Color(0xFFFB7299),
+    highlightColor: Color = MaterialTheme.colorScheme.primary,
     icon: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
+    val containerColor = if (highlighted) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        AppSurfaceTokens.cardContainer()
+    }
+    val strokeColor = if (highlighted) {
+        highlightColor
+    } else {
+        AppSurfaceTokens.divider()
+    }
+    val contentColor = if (highlighted) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        AppContentColors.primaryText()
+    }
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(6.dp))
-            .background(if (highlighted) highlightColor.copy(alpha = 0.28f) else Color(0xFF222733))
+            .background(containerColor)
             .border(
                 width = 0.5.dp,
-                color = if (highlighted) highlightColor else Color(0xFF333B4C),
+                color = strokeColor,
                 shape = RoundedCornerShape(6.dp),
             )
             .clickable(onClick = onClick)
@@ -232,7 +253,7 @@ private fun TitleBarChipButton(
         icon?.invoke()
         Text(
             text = label,
-            color = Color.White,
+            color = contentColor,
             style = MaterialTheme.typography.labelSmall,
             maxLines = 1,
         )
@@ -246,17 +267,27 @@ private fun WindowCaptionControlButton(
     isClose: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val containerColor = if (isClose) {
+        MaterialTheme.colorScheme.errorContainer
+    } else {
+        AppSurfaceTokens.cardContainer()
+    }
+    val contentColor = if (isClose) {
+        MaterialTheme.colorScheme.onErrorContainer
+    } else {
+        AppContentColors.primaryText()
+    }
     Box(
         modifier = Modifier
             .size(width = 32.dp, height = 26.dp)
             .clip(RoundedCornerShape(5.dp))
-            .background(if (isClose) Color(0x33E53935) else Color(0xFF202530))
+            .background(containerColor)
             .clickable(onClickLabel = contentDescription, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            color = if (isClose) Color(0xFFFF8A80) else Color(0xFFD5DCE6),
+            color = contentColor,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Medium,
         )

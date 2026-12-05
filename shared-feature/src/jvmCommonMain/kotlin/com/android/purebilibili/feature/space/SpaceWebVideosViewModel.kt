@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 
 internal const val SPACE_WEB_PAGE_SIZE = 30
 
-internal data class SpaceWebVideosState(
+data class SpaceWebVideosState(
     val items: List<VideoItem> = emptyList(),
     val count: Int? = null,
     val page: Int = 1,
@@ -32,7 +32,7 @@ internal data class SpaceWebVideosState(
     val hasMore: Boolean get() = totalPages?.let { page < it } == true
 }
 
-internal class SpaceWebVideosViewModel : ViewModel() {
+class SpaceWebVideosViewModel : ViewModel() {
     private val _state = MutableStateFlow(SpaceWebVideosState())
     val state = _state.asStateFlow()
     private var identity: Triple<Long, String, Long>? = null

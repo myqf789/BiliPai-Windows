@@ -77,7 +77,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 @Composable
-internal fun AicuRoute(
+fun AicuRoute(
     uid: Long?,
     initialCategory: AicuCategory,
     onBack: () -> Unit,
