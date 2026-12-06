@@ -8,6 +8,7 @@ import com.android.purebilibili.core.cache.PlayUrlCache
 import com.android.purebilibili.core.coroutines.AppScope
 import com.android.purebilibili.core.network.AccountCookieSession
 import com.android.purebilibili.core.network.AppSignUtils
+import com.android.purebilibili.core.network.BuvidManager
 import com.android.purebilibili.core.network.NetworkModule
 import com.android.purebilibili.core.network.TokenRefreshHelper
 import com.android.purebilibili.core.network.WbiKeyManager
@@ -736,38 +737,15 @@ object VideoRepository {
             )
 
             if (orderedSources.size == 1) {
-                val single = orderedSources.single()
-                val sourceIdx = cursorFor(single)
-                return when (single) {
-                    HomeFeedSource.WEB -> fetchWebFeed(sourceIdx, refreshCount).map {
-                        HomeFeedPage(it, setOf(HomeFeedSource.WEB))
-                    }
-                    HomeFeedSource.DESKTOP -> fetchDesktopFeed(sourceIdx).map {
-                        HomeFeedPage(it, setOf(HomeFeedSource.DESKTOP))
-                    }
-                    HomeFeedSource.MOBILE -> {
-                        val mobileIndex = sourceCursors?.indexFor(HomeFeedSource.MOBILE) ?: hdFeedIndex
-                        val mobileResult = fetchMobileFeed(
-                            idx = sourceIdx,
-                            flush = flush,
-                            hdFeedIndex = mobileIndex,
-                            wideMobileCovers = wideMobileCovers,
-                            allowAnonymous = true,
-                        )
-                        if (mobileResult.getOrNull()?.isNotEmpty() == true) {
-                            Result.success(HomeFeedPage(mobileResult.getOrThrow(), setOf(HomeFeedSource.MOBILE)))
-                        } else {
-                            fetchWebFeed(idx, refreshCount).map {
-                                HomeFeedPage(
-                                    videos = it,
-                                    sources = setOf(HomeFeedSource.WEB),
-                                    notice = "手机端推荐不可用，已使用网页端推荐",
-                                    succeededSources = emptySet(),
-                                )
-                            }
-                        }
-                    }
-                }
+                return fetchSingleSourceWithFallback(
+                    primary = orderedSources.single(),
+                    idx = idx,
+                    refreshCount = refreshCount,
+                    flush = flush,
+                    wideMobileCovers = wideMobileCovers,
+                    hdFeedIndex = hdFeedIndex,
+                    sourceCursors = sourceCursors,
+                )
             }
 
             return coroutineScope {
@@ -801,53 +779,197 @@ object VideoRepository {
         }
     }
 
+    private suspend fun fetchSingleSourceWithFallback(
+        primary: HomeFeedSource,
+        idx: Int,
+        refreshCount: Int,
+        flush: Int,
+        wideMobileCovers: Boolean,
+        hdFeedIndex: Int,
+        sourceCursors: HomeFeedSourceCursors?,
+    ): Result<HomeFeedPage> {
+        fun cursorFor(source: HomeFeedSource): Int =
+            sourceCursors?.indexFor(source) ?: idx
+
+        suspend fun fetchSource(source: HomeFeedSource): Result<List<VideoItem>> {
+            val sourceIdx = cursorFor(source)
+            return when (source) {
+                HomeFeedSource.WEB -> fetchWebFeed(sourceIdx, refreshCount)
+                HomeFeedSource.DESKTOP -> fetchDesktopFeed(sourceIdx)
+                HomeFeedSource.MOBILE -> fetchMobileFeed(
+                    idx = sourceIdx,
+                    flush = flush,
+                    hdFeedIndex = sourceCursors?.indexFor(HomeFeedSource.MOBILE) ?: hdFeedIndex,
+                    wideMobileCovers = wideMobileCovers,
+                    allowAnonymous = true,
+                )
+            }
+        }
+
+        val primaryResult = fetchSource(primary)
+        val primaryVideos = primaryResult.getOrNull().orEmpty()
+        if (primaryVideos.isNotEmpty()) {
+            return Result.success(HomeFeedPage(primaryVideos, setOf(primary)))
+        }
+
+        var firstFailure: Throwable? = primaryResult.exceptionOrNull()
+        val hasAccessToken = !TokenManager.accessTokenCache.isNullOrBlank()
+        for (fallback in resolveSingleSourceFallbackOrder(primary, hasAccessToken)) {
+            val fallbackResult = fetchSource(fallback)
+            val fallbackVideos = fallbackResult.getOrNull().orEmpty()
+            if (fallbackVideos.isNotEmpty()) {
+                return Result.success(
+                    HomeFeedPage(
+                        videos = fallbackVideos,
+                        sources = setOf(fallback),
+                        notice = resolveSingleSourceFallbackNotice(primary, fallback),
+                        succeededSources = emptySet(),
+                    )
+                )
+            }
+            if (firstFailure == null) {
+                firstFailure = fallbackResult.exceptionOrNull()
+            }
+        }
+
+        val guestResult = fetchGuestWebFeed(idx, refreshCount)
+        val guestVideos = guestResult.getOrNull().orEmpty()
+        if (guestVideos.isNotEmpty()) {
+            return Result.success(
+                HomeFeedPage(
+                    videos = guestVideos,
+                    sources = setOf(HomeFeedSource.WEB),
+                    notice = "${primary.label}推荐受限，已临时展示游客推荐",
+                    succeededSources = emptySet(),
+                )
+            )
+        }
+        if (firstFailure == null) {
+            firstFailure = guestResult.exceptionOrNull()
+        }
+        return Result.failure(firstFailure ?: IllegalStateException("暂无可用推荐视频，请刷新重试"))
+    }
+
+    private fun parseRecommendItems(
+        rawItems: List<RecommendItem>,
+        sourceLabel: String,
+    ): List<VideoItem> {
+        if (rawItems.isNotEmpty()) {
+            val dropped = rawItems.filter { !it.isSupportedRecommendation }
+            com.android.purebilibili.core.util.Logger.d(
+                "HomeFeed",
+                "$sourceLabel 原始=${rawItems.size} 丢弃=${dropped.size} " +
+                    "原因=" + dropped.groupingBy { item ->
+                        when {
+                            item.adInfo != null -> "ad_info"
+                            item.businessInfo != null -> "business_info"
+                            item.cardType == "cm" -> "card_type=cm"
+                            else -> "goto=${item.goto ?: "null"}"
+                        }
+                    }.eachCount(),
+            )
+        }
+        return rawItems.filter { it.isSupportedRecommendation }
+            .map { it.toVideoItem() }
+            .filter { it.bvid.isNotEmpty() }
+    }
+
     //  Web / PC 端推荐流共用 WBI 签名与过滤转换
     private suspend fun fetchWbiFeed(
         params: Map<String, String>,
         sourceLabel: String,
     ): Result<List<VideoItem>> {
-        try {
-            val cachedKeys = WbiKeyManager.getWbiKeys().getOrNull()
-            val navWbiImg = if (cachedKeys == null) api.getNavInfo().data?.wbi_img else null
-            val resolvedKeys = resolveHomeFeedWbiKeys(
-                cachedKeys = cachedKeys,
-                navWbiImg = navWbiImg
-            ) ?: throw Exception("无法获取 Key")
-            val (imgKey, subKey) = resolvedKeys
+        val isLoggedIn = !TokenManager.sessDataCache.isNullOrBlank()
+        if (isLoggedIn) {
+            try {
+                BuvidManager.ensureWebRiskCookies(forceRefresh = false)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+            }
+        }
 
-            val signedParams = WbiUtils.sign(params, imgKey, subKey)
-            val feedResp = SharedContentRepository.recommendationResponse(signedParams)
+        var lastError: Exception? = null
+        for (attempt in 0..1) {
+            try {
+                if (attempt == 1) {
+                    WbiKeyManager.invalidateCache()
+                    runCatching { WbiKeyManager.refreshKeys() }
+                    if (isLoggedIn) {
+                        runCatching { BuvidManager.ensureWebRiskCookies(forceRefresh = true) }
+                    }
+                }
+                val cachedKeys = WbiKeyManager.getWbiKeys().getOrNull()
+                val navWbiImg = if (cachedKeys == null) api.getNavInfo().data?.wbi_img else null
+                val resolvedKeys = resolveHomeFeedWbiKeys(
+                    cachedKeys = cachedKeys,
+                    navWbiImg = navWbiImg
+                ) ?: throw Exception("无法获取 Key")
+                val (imgKey, subKey) = resolvedKeys
+
+                val signedParams = WbiUtils.sign(
+                    params = params,
+                    imgKey = imgKey,
+                    subKey = subKey,
+                    includeRiskFingerprint = true,
+                )
+                val feedResp = SharedContentRepository.recommendationResponse(signedParams)
+                val rawItems = feedResp.data?.item.orEmpty()
+                val list = parseRecommendItems(rawItems, sourceLabel)
+
+                if (shouldRetryWbiFeedAfterRefresh(feedResp.code, list.size, attempt)) {
+                    com.android.purebilibili.core.util.Logger.w(
+                        "VideoRepo",
+                        " ${sourceLabel}推荐首次异常 code=${feedResp.code}, count=${list.size}, refreshing WBI/SPI and retrying"
+                    )
+                    continue
+                }
+
+                if (feedResp.code != 0) {
+                    throw ContentRequestException(feedResp.code, resolveBiliApiFriendlyErrorMessage(feedResp.code, feedResp.message))
+                }
+
+                com.android.purebilibili.core.util.Logger.d("VideoRepo", " ${sourceLabel}推荐: total=${list.size}")
+                return Result.success(list)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                lastError = e
+                if (attempt == 0) {
+                    com.android.purebilibili.core.util.Logger.w(
+                        "VideoRepo",
+                        " ${sourceLabel}推荐首次失败(${e.message})，刷新 WBI/SPI 后重试"
+                    )
+                    continue
+                }
+                e.printStackTrace()
+                return Result.failure(e)
+            }
+        }
+        return Result.failure(lastError ?: Exception("获取推荐流失败"))
+    }
+
+    private suspend fun fetchGuestWebFeed(idx: Int, refreshCount: Int): Result<List<VideoItem>> {
+        return try {
+            val cachedKeys = WbiKeyManager.getWbiKeys().getOrNull()
+            val navWbiImg = if (cachedKeys == null) NetworkModule.guestApi.getNavInfo().data?.wbi_img else null
+            val (imgKey, subKey) = resolveHomeFeedWbiKeys(cachedKeys, navWbiImg)
+                ?: throw Exception("无法获取 Key")
+            val signedParams = WbiUtils.sign(
+                params = buildHomeWebFeedParams(idx, refreshCount),
+                imgKey = imgKey,
+                subKey = subKey,
+                includeRiskFingerprint = true,
+            )
+            val feedResp = NetworkModule.guestApi.getRecommendParams(signedParams)
             if (feedResp.code != 0) {
                 throw ContentRequestException(feedResp.code, resolveBiliApiFriendlyErrorMessage(feedResp.code, feedResp.message))
             }
-
-            val rawItems = feedResp.data?.item.orEmpty()
-            if (rawItems.isNotEmpty()) {
-                val dropped = rawItems.filter { !it.isSupportedRecommendation }
-                com.android.purebilibili.core.util.Logger.d(
-                    "HomeFeed",
-                    "$sourceLabel 原始=${rawItems.size} 丢弃=${dropped.size} " +
-                        "原因=" + dropped.groupingBy { item ->
-                            when {
-                                item.adInfo != null -> "ad_info"
-                                item.businessInfo != null -> "business_info"
-                                item.cardType == "cm" -> "card_type=cm"
-                                else -> "goto=${item.goto ?: "null"}"
-                            }
-                        }.eachCount(),
-                )
-            }
-            val list = rawItems.filter { it.isSupportedRecommendation }
-                .map { it.toVideoItem() }
-                .filter { it.bvid.isNotEmpty() }
-
-            com.android.purebilibili.core.util.Logger.d("VideoRepo", " ${sourceLabel}推荐: total=${list.size}")
-            return Result.success(list)
+            Result.success(parseRecommendItems(feedResp.data?.item.orEmpty(), "guest-web"))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            e.printStackTrace()
-            return Result.failure(e)
+            Result.failure(e)
         }
     }
 
@@ -951,7 +1073,12 @@ object VideoRepository {
 
             if (feedResp.code != 0) {
                 com.android.purebilibili.core.util.Logger.d("VideoRepo", " App feed error: code=${feedResp.code}, msg=${feedResp.message}")
-                return Result.failure(Exception(feedResp.message))
+                return Result.failure(
+                    ContentRequestException(
+                        feedResp.code,
+                        resolveBiliApiFriendlyErrorMessage(feedResp.code, feedResp.message),
+                    )
+                )
             }
 
             val list = feedResp.data?.items

@@ -10,37 +10,39 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
-import com.android.purebilibili.core.bridge.CoreFeatureRuntime
-import com.android.purebilibili.core.bridge.SharedFeatureInit
-import com.android.purebilibili.core.network.WbiKeyManager
 import com.android.purebilibili.core.network.policy.GithubMirrorSettings
 import com.android.purebilibili.core.platform.AppRuntimeContext
 import com.android.purebilibili.core.platform.LocalPlatformContext
 import com.android.purebilibili.core.platform.PlatformContext
-import com.android.purebilibili.core.plugin.PluginManager
 import com.android.purebilibili.core.plugin.skin.LocalUiSkinState
 import com.android.purebilibili.core.plugin.skin.rememberUiSkinState
 import com.android.purebilibili.core.store.AppThemeSettings
-import com.android.purebilibili.core.store.ContentFilterRules
 import com.android.purebilibili.core.store.DEFAULT_PLAYBACK_SPEED_OPTIONS
 import com.android.purebilibili.core.store.HomeSettings
+import com.android.purebilibili.core.store.HomeWallpaperEffectMode
+import com.android.purebilibili.core.store.HomeWallpaperEffectScope
 import com.android.purebilibili.core.store.SettingsManager
-import com.android.purebilibili.core.store.TokenManager
 import com.android.purebilibili.core.store.resolveEffectiveHomeSettings
+import com.android.purebilibili.core.theme.LocalDisplayMetricsSnapshot
 import com.android.purebilibili.core.theme.PureBiliBiliTheme
 import com.android.purebilibili.core.theme.ThemeSwitchSnapshotHost
+import com.android.purebilibili.core.theme.buildDisplayMetricsSnapshot
 import com.android.purebilibili.core.theme.rememberScheduledDarkTheme
+import com.android.purebilibili.core.theme.withDensityScale
 import com.android.purebilibili.core.ui.AppThemeConfig
 import com.android.purebilibili.core.ui.LocalCommentHideSearchKeywords
 import com.android.purebilibili.core.ui.LocalCommentIpLocationEnabled
 import com.android.purebilibili.core.ui.LocalCommentReplyPreviewVisible
 import com.android.purebilibili.core.ui.LocalCommentSexEnabled
 import com.android.purebilibili.core.ui.LocalDetailedCommentTimeEnabled
+import com.android.purebilibili.core.ui.LocalGlobalWallpaperBackdropVisible
 import com.android.purebilibili.core.ui.LocalMainHazeState
 import com.android.purebilibili.core.ui.LocalSubReplyPreviewLikesEnabled
 import com.android.purebilibili.core.ui.LocalSystemReduceMotion
@@ -49,7 +51,9 @@ import com.android.purebilibili.core.ui.blur.ProvideUnifiedBlurIntensity
 import com.android.purebilibili.core.ui.blur.rememberRecoverableHazeState
 import com.android.purebilibili.core.ui.common.ProvideAppTextSelectionHost
 import com.android.purebilibili.core.ui.motion.rememberSystemReduceMotion
-import com.android.purebilibili.data.repository.BlockedUpRepository
+import com.android.purebilibili.core.ui.wallpaper.HomeWallpaperSelection
+import com.android.purebilibili.core.ui.wallpaper.LocalGlobalWallpaperUri
+import com.android.purebilibili.core.ui.wallpaper.LocalHomeWallpaperSelection
 import com.android.purebilibili.desktop.player.DesktopPlayerSessionController
 import com.android.purebilibili.desktop.player.DesktopPlayerSmokeRunner
 import com.android.purebilibili.desktop.power.DesktopPowerController
@@ -66,22 +70,17 @@ import com.android.purebilibili.feature.home.components.cards.LocalHomeCardDynam
 import com.android.purebilibili.feature.home.components.cards.LocalHomeCardFixedBlurEnabled
 import com.android.purebilibili.feature.home.components.cards.LocalHomeCardFrostedGlassEnabled
 import com.android.purebilibili.feature.home.components.resolveLiquidGlassTuning
+import com.android.purebilibili.feature.home.resolveHomeWallpaperUri
 import com.android.purebilibili.feature.settings.DarkThemeStyle
 import com.android.purebilibili.feature.settings.LocalSettingsThemeConfiguration
 import com.android.purebilibili.feature.settings.Md3ColorSource
 import com.android.purebilibili.feature.settings.resolveThemePreferenceState
 import com.android.purebilibili.plugin.sdk.DesktopPluginPlatformContext
 import com.android.purebilibili.plugin.sdk.PluginPlatformContext
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import java.awt.Dimension
 import java.awt.Frame
+import kotlin.math.roundToInt
 import kotlin.system.exitProcess
-
-private val desktopBootstrapScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 fun main(args: Array<String>) {
     val storageConfig = PortableDataPaths.loadOrInitialize()
@@ -100,25 +99,8 @@ fun main(args: Array<String>) {
     com.android.purebilibili.core.util.CoreLogger.sink = { tag, message ->
         logger.info("[$tag] $message")
     }
-    CoreFeatureRuntime.isDebugBuild = false
-    SharedFeatureInit.ensureWired()
     val appPlatformContext = AppRuntimeContext.require()
-    TokenManager.init(appPlatformContext)
-    ContentFilterRules.prepareProcessCollector()
-    desktopBootstrapScope.launch {
-        runCatching { WbiKeyManager.prewarmStorage(appPlatformContext) }
-        runCatching {
-            PluginManager.awaitPluginReady(
-                "bilipai_feed_filter",
-                awaitContentRules = false,
-            )
-        }
-        ContentFilterRules.collect(
-            appPlatformContext,
-            BlockedUpRepository(appPlatformContext).getAllBlockedUps()
-                .map { users -> users.map { it.mid }.toSet() },
-        )
-    }
+    DesktopRuntimeBootstrap.initialize(appPlatformContext = appPlatformContext)
     val runtimePolicy = Win10Compatibility.resolveRuntimePolicy()
     DesktopCoilConfig.configure(storageConfig.imageCacheDir)
 
@@ -264,6 +246,7 @@ fun main(args: Array<String>) {
             ) {
                 LaunchedEffect(window, runtimePolicy.buildInfo) {
                     window.minimumSize = Dimension(640, 480)
+                    Win10NativeWindowSupport.installBorderlessAeroSnap(window)
                 }
                 LaunchedEffect(window, useDarkTheme, runtimePolicy.buildInfo) {
                     Win10NativeWindowSupport.applyDarkTitleBar(
@@ -366,6 +349,27 @@ fun DesktopAppTheme(
     val commentDisplaySettings by remember(platformContext) {
         SettingsManager.getCommentDisplaySettings(platformContext)
     }.collectAsState(initial = SettingsManager.CommentDisplaySettings())
+    val homeWallpaperSelection by remember(platformContext) {
+        SettingsManager.getHomeWallpaperSelection(platformContext)
+    }.collectAsState(initial = HomeWallpaperSelection())
+    val splashWallpaperUri by remember(platformContext) {
+        SettingsManager.getSplashWallpaperUri(platformContext)
+    }.collectAsState(initial = "")
+    val globalWallpaperUri = remember(homeWallpaperSelection.uri, splashWallpaperUri) {
+        resolveHomeWallpaperUri(
+            homeWallpaperUri = homeWallpaperSelection.uri,
+            splashWallpaperUri = splashWallpaperUri,
+        )
+    }
+    val globalWallpaperVisible = remember(
+        homeSettings.homeWallpaperEffectMode,
+        homeSettings.homeWallpaperEffectScope,
+        globalWallpaperUri,
+    ) {
+        homeSettings.homeWallpaperEffectMode != HomeWallpaperEffectMode.OFF &&
+            homeSettings.homeWallpaperEffectScope == HomeWallpaperEffectScope.GLOBAL &&
+            globalWallpaperUri.isNotBlank()
+    }
     val effectiveHomeSettings = remember(homeSettings, appThemeConfig) {
         resolveEffectiveHomeSettings(
             homeSettings = homeSettings,
@@ -394,6 +398,33 @@ fun DesktopAppTheme(
         initialBlurEnabled = true,
     )
     val systemReduceMotion = rememberSystemReduceMotion()
+    val systemDensity = LocalDensity.current
+    val windowContainerSize = LocalWindowInfo.current.containerSize
+    val systemDensityDpi = remember(systemDensity.density) {
+        (systemDensity.density * 160f).roundToInt().coerceAtLeast(120)
+    }
+    val smallestScreenWidthDp = remember(windowContainerSize, systemDensity.density) {
+        val minPx = minOf(windowContainerSize.width, windowContainerSize.height)
+        if (minPx > 0) (minPx / systemDensity.density).roundToInt().coerceAtLeast(360) else 780
+    }
+    val displayMetricsSnapshot = remember(
+        systemDensityDpi,
+        smallestScreenWidthDp,
+        appThemeSettings.appUiScalePreset,
+        appThemeSettings.appFontSizePreset,
+        appThemeSettings.appDpiOverridePercent,
+    ) {
+        buildDisplayMetricsSnapshot(
+            systemDensityDpi = systemDensityDpi,
+            smallestScreenWidthDp = smallestScreenWidthDp,
+            uiScalePreset = appThemeSettings.appUiScalePreset,
+            fontSizePreset = appThemeSettings.appFontSizePreset,
+            dpiOverridePercent = appThemeSettings.appDpiOverridePercent.takeIf { it > 0 },
+        )
+    }
+    val effectiveDensity = remember(systemDensity, displayMetricsSnapshot.effectiveDensityMultiplier) {
+        systemDensity.withDensityScale(displayMetricsSnapshot.effectiveDensityMultiplier)
+    }
 
     CompositionLocalProvider(LocalPlatformContext provides platformContext) {
         ProvideDesktopViewModelOwner {
@@ -409,11 +440,7 @@ fun DesktopAppTheme(
                     dynamicColor = false,
                     amoledDarkTheme = useAmoledDarkTheme,
                     themeColorIndex = appThemeSettings.themeColorIndex,
-                    md3ColorSource = if (appThemeSettings.md3ColorSource == Md3ColorSource.FOLLOW_WALLPAPER) {
-                        Md3ColorSource.CUSTOM
-                    } else {
-                        appThemeSettings.md3ColorSource
-                    },
+                    md3ColorSource = appThemeSettings.md3ColorSource,
                     md3CustomColorHex = appThemeSettings.md3CustomColorHex,
                     themeRoleOverrides = appThemeSettings.themeRoleOverrides,
                     wallpaperPaletteOverrides = appThemeSettings.wallpaperPaletteOverrides,
@@ -433,6 +460,8 @@ fun DesktopAppTheme(
                     ProvideUnifiedBlurIntensity {
                         ProvideAppTextSelectionHost {
                             CompositionLocalProvider(
+                                LocalDensity provides effectiveDensity,
+                                LocalDisplayMetricsSnapshot provides displayMetricsSnapshot,
                                 LocalSystemReduceMotion provides systemReduceMotion,
                                 LocalSettingsThemeConfiguration provides appThemeSettings,
                                 LocalLiquidGlassRenderConfig provides liquidGlassRenderConfig,
@@ -440,6 +469,9 @@ fun DesktopAppTheme(
                                 LocalHomeCardFixedBlurEnabled provides effectiveHomeSettings.homeCardFixedBlurEnabled,
                                 LocalHomeCardFrostedGlassEnabled provides effectiveHomeSettings.homeCardFrostedGlassEnabled,
                                 LocalUiSkinState provides uiSkinState,
+                                LocalHomeWallpaperSelection provides homeWallpaperSelection,
+                                LocalGlobalWallpaperUri provides globalWallpaperUri,
+                                LocalGlobalWallpaperBackdropVisible provides globalWallpaperVisible,
                                 LocalMainHazeState provides mainHazeState,
                                 LocalWallpaperHazeState provides null,
                                 LocalSubReplyPreviewLikesEnabled provides commentDisplaySettings.subReplyPreviewLikesEnabled,

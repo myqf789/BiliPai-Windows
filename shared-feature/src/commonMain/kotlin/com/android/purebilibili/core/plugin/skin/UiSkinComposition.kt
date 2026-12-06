@@ -28,6 +28,45 @@ fun UiSkinState.assetPath(
     return skin.assetFilePath(selector(skin.manifest.assets))
 }
 
+data class UiSkinExtendedSurfaceInfo(
+    val skinId: String,
+    val displayName: String,
+    val accentColor: Color,
+    val secondaryColor: Color,
+    val coverImagePath: String? = null,
+    val commentCardBgPath: String? = null,
+    val fanCardImagePath: String? = null,
+)
+
+fun UiSkinState.resolveExtendedSurfaceInfo(fallbackAccent: Color): UiSkinExtendedSurfaceInfo? {
+    val skin = activeSkin?.takeIf { enabled } ?: return null
+    val colors = skin.manifest.colors
+    val primary = listOf(
+        colors.topAtmosphereTint,
+        colors.bottomBarSelectedTint,
+        colors.bottomBarTrimTint,
+        colors.liquidGlassSurfaceTint,
+    ).firstNotNullOfOrNull { raw ->
+        parseUiSkinColor(raw, Color.Unspecified).takeUnless { it == Color.Unspecified }
+    } ?: fallbackAccent
+    val secondary = listOf(
+        colors.bottomBarTrimTint,
+        colors.sideBackgroundTint,
+        colors.searchCapsuleTint,
+    ).firstNotNullOfOrNull { raw ->
+        parseUiSkinColor(raw, Color.Unspecified).takeUnless { it == Color.Unspecified }
+    } ?: primary
+    return UiSkinExtendedSurfaceInfo(
+        skinId = skin.skinId,
+        displayName = skin.displayName,
+        accentColor = primary,
+        secondaryColor = secondary,
+        coverImagePath = skin.assetFilePath(skin.manifest.assets.coverImage),
+        commentCardBgPath = assetPath(UiSkinSurface.COMMENT_CARD) { it.commentCardBgImage },
+        fanCardImagePath = assetPath(UiSkinSurface.COMMENT_CARD) { it.fanCardImage },
+    )
+}
+
 @Composable
 expect fun UiSkinAnimatedAsset(
     path: String,

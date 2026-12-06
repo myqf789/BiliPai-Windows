@@ -537,18 +537,26 @@ fun PartitionScreen(
             )
         }
     ) { paddingValues ->
-        PartitionContent(
-            contentPadding = PaddingValues(
-                top = paddingValues.calculateTopPadding() + 8.dp,
-                bottom = paddingValues.calculateBottomPadding() + 16.dp,
-                start = 16.dp,
-                end = 16.dp
-            ),
-            hazeState = hazeState,
-            onVideoClick = { video -> onVideoClick(video.bvid, video.cid, video.pic) },
-            onBangumiClick = onBangumiClick,
-            onBangumiSeasonClick = onBangumiSeasonClick,
-        )
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (!LocalGlobalWallpaperBackdropVisible.current) {
+                com.android.purebilibili.core.theme.ThemeAtmosphereBackdrop(
+                    showSkinTopArtwork = true,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            PartitionContent(
+                contentPadding = PaddingValues(
+                    top = paddingValues.calculateTopPadding() + 8.dp,
+                    bottom = paddingValues.calculateBottomPadding() + 16.dp,
+                    start = 16.dp,
+                    end = 16.dp
+                ),
+                hazeState = hazeState,
+                onVideoClick = { video -> onVideoClick(video.bvid, video.cid, video.pic) },
+                onBangumiClick = onBangumiClick,
+                onBangumiSeasonClick = onBangumiSeasonClick,
+            )
+        }
     }
 }
 

@@ -1,5 +1,9 @@
 package com.android.purebilibili.desktop.player
 
+import com.android.purebilibili.core.platform.AppPaths
+import com.android.purebilibili.core.platform.AppRuntimeContext
+import com.android.purebilibili.core.platform.PlatformContext
+import com.android.purebilibili.core.platform.PortableStorageConfig
 import com.android.purebilibili.core.player.Anime4KPresetMode
 import com.android.purebilibili.core.player.BiliPlayerEngine
 import com.android.purebilibili.core.player.PlaybackMediaSource
@@ -7,6 +11,10 @@ import com.android.purebilibili.core.player.PlayerDecoderBackend
 import com.android.purebilibili.core.player.PlayerDecoderStats
 import com.android.purebilibili.core.player.PlayerEngineState
 import com.android.purebilibili.core.player.PlayerEngineStatus
+import com.android.purebilibili.core.player.mpv.MpvPlayerEngine
+import com.android.purebilibili.core.plugin.BuiltinPluginIds
+import com.android.purebilibili.core.plugin.PluginManager
+import com.android.purebilibili.core.store.SettingsManager
 import com.android.purebilibili.core.subtitle.SubtitleCue
 import com.android.purebilibili.danmaku.engine.DANMAKU_LAYER_SCROLL
 import com.android.purebilibili.danmaku.engine.DANMAKU_LAYER_TOP
@@ -17,11 +25,21 @@ import com.android.purebilibili.data.model.response.DashVideo
 import com.android.purebilibili.data.model.response.FormatItem
 import com.android.purebilibili.data.model.response.PlayUrlData
 import com.android.purebilibili.desktop.PortableDataPaths
+import com.android.purebilibili.feature.plugin.Anime4KPlugin
 import com.android.purebilibili.feature.video.danmaku.DANMAKU_DEFAULT_OPACITY
+import com.android.purebilibili.plugin.sdk.Anime4KPreset
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -53,6 +71,8 @@ class DesktopPlayerSessionControllerTest {
 
         var reloadDanmakuCalls = 0
         var lastLoadedSource: PlaybackMediaSource? = null
+        var hwDecodeEnabled: Boolean? = null
+        var hwDecodeCalls = 0
 
         override fun load(source: PlaybackMediaSource, playWhenReady: Boolean) {
             lastLoadedSource = source
@@ -96,6 +116,23 @@ class DesktopPlayerSessionControllerTest {
                     decoderStats = it.decoderStats.copy(
                         videoOutputDriver = if (enabled) "gpu" else "null",
                         backend = if (enabled) PlayerDecoderBackend.HARDWARE else PlayerDecoderBackend.DISABLED,
+                    ),
+                )
+            }
+        }
+
+        override fun setHardwareDecodeEnabled(enabled: Boolean) {
+            hwDecodeEnabled = enabled
+            hwDecodeCalls++
+            mutableState.update {
+                it.copy(
+                    decoderStats = it.decoderStats.copy(
+                        hwdecCurrent = if (enabled) "d3d11va" else "no",
+                        backend = when {
+                            !it.videoEnabled -> PlayerDecoderBackend.DISABLED
+                            enabled -> PlayerDecoderBackend.HARDWARE
+                            else -> PlayerDecoderBackend.SOFTWARE
+                        },
                     ),
                 )
             }
@@ -577,6 +614,179 @@ class DesktopPlayerSessionControllerTest {
             assertEquals("null", diag.listenModeVo)
             assertTrue(diag.restoredVid == "auto" || diag.restoredVid == "1")
         } finally {
+            tempDir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `setHardwareDecodeEnabled toggles mpv hwdec property and engine decoder backend`() {
+        val fakeEngine = FakeBiliPlayerEngine()
+        fakeEngine.setHardwareDecodeEnabled(false)
+        assertEquals(false, fakeEngine.hwDecodeEnabled)
+        assertEquals("no", fakeEngine.state.value.decoderStats.hwdecCurrent)
+        assertEquals(PlayerDecoderBackend.SOFTWARE, fakeEngine.state.value.decoderStats.backend)
+
+        fakeEngine.setHardwareDecodeEnabled(true)
+        assertEquals(true, fakeEngine.hwDecodeEnabled)
+        assertEquals("d3d11va", fakeEngine.state.value.decoderStats.hwdecCurrent)
+        assertEquals(PlayerDecoderBackend.HARDWARE, fakeEngine.state.value.decoderStats.backend)
+
+        MpvPlayerEngine(headless = true).use { mpvEngine ->
+            assertEquals("d3d11va,dxva2", mpvEngine.getPropertyString("hwdec"))
+            mpvEngine.setHardwareDecodeEnabled(false)
+            assertEquals("no", mpvEngine.getPropertyString("hwdec"))
+            assertEquals(PlayerDecoderBackend.SOFTWARE, mpvEngine.state.value.decoderStats.backend)
+
+            mpvEngine.setHardwareDecodeEnabled(true)
+            assertEquals("d3d11va,dxva2", mpvEngine.getPropertyString("hwdec"))
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `observePlatformSettings syncs hwDecode speed danmaku settings and Anime4K plugin presets`() {
+        val buildTmp = Paths.get("build", "tmp").toAbsolutePath().normalize()
+        Files.createDirectories(buildTmp)
+        val tempDir = Files.createTempDirectory(buildTmp, "bilipai-settings-sync-test")
+        val testDispatcher = UnconfinedTestDispatcher()
+        Dispatchers.setMain(testDispatcher)
+        try {
+            val storage = PortableDataPaths.loadOrInitialize(
+                PortableDataPaths.resolve(overrideDataDir = tempDir.resolve("data").toString())
+            )
+            val testContext = PlatformContext(
+                PortableStorageConfig(
+                    rootDir = storage.rootDir.toString(),
+                    configDir = storage.configDir.toString(),
+                    dbDir = storage.dbDir.toString(),
+                    cacheDir = storage.cacheDir.toString(),
+                    imageCacheDir = storage.imageCacheDir.toString(),
+                    downloadsDir = storage.downloadsDir.toString(),
+                    logsDir = storage.logsDir.toString(),
+                    configFile = storage.configFile.toString(),
+                )
+            )
+            val pluginHostContext = runCatching { AppRuntimeContext.require() }.getOrElse {
+                PlatformContext(AppPaths.resolve()).also { AppRuntimeContext.set(it) }
+            }
+            PluginManager.initialize(pluginHostContext)
+            if (PluginManager.pluginsFlow.value.none { it.plugin is Anime4KPlugin }) {
+                PluginManager.register(Anime4KPlugin())
+            }
+
+            runBlocking {
+                withTimeout(3_000L) {
+                    PluginManager.awaitPluginReady(BuiltinPluginIds.VIDEO_ENHANCEMENT, awaitContentRules = false)
+                }
+                val pluginInfoBefore = PluginManager.pluginsFlow.value.first {
+                    it.plugin.id == BuiltinPluginIds.VIDEO_ENHANCEMENT
+                }
+                val anime4kPlugin = pluginInfoBefore.plugin as Anime4KPlugin
+                val previousEnabled = pluginInfoBefore.enabled
+                val previousPreset = anime4kPlugin.configState.value.preset
+                if (previousEnabled) {
+                    PluginManager.setEnabled(BuiltinPluginIds.VIDEO_ENHANCEMENT, false)
+                }
+
+                val engine = FakeBiliPlayerEngine()
+                DesktopPlayerSessionController(
+                    engine = engine,
+                    storageConfig = storage,
+                    observePlatformSettings = true,
+                    appContext = testContext,
+                ).use { controller ->
+                    try {
+                        suspend fun awaitCondition(description: String, condition: () -> Boolean) {
+                            withTimeout(3_000L) {
+                                while (!condition()) {
+                                    delay(15L)
+                                }
+                            }
+                            assertTrue(condition(), description)
+                        }
+
+                        // 1. Hardware decode sync
+                        SettingsManager.setHwDecode(testContext, false)
+                        awaitCondition("hwDecode false synced to engine") {
+                            engine.hwDecodeEnabled == false
+                        }
+                        SettingsManager.setHwDecode(testContext, true)
+                        awaitCondition("hwDecode true synced to engine") {
+                            engine.hwDecodeEnabled == true
+                        }
+
+                        // 2. Default playback speed sync (sets live playSpeedPercent = 150)
+                        SettingsManager.setDefaultPlaybackSpeed(testContext, 1.5f)
+                        awaitCondition("default playback speed 1.5x synced") {
+                            engine.state.value.speed == 1.5f &&
+                                controller.uiState.value.danmakuStyle.playSpeedPercent == 150
+                        }
+
+                        // 3. Danmaku settings sync without overwriting live playSpeedPercent
+                        SettingsManager.setDanmakuEnabled(testContext, false)
+                        SettingsManager.setDanmakuOpacity(testContext, 0.35f)
+                        SettingsManager.setDanmakuFontScale(testContext, 1.25f)
+                        SettingsManager.setDanmakuScrollDurationSeconds(testContext, 10f)
+                        SettingsManager.setDanmakuStaticDurationSeconds(testContext, 6f)
+                        SettingsManager.setDanmakuArea(testContext, 0.75f)
+                        SettingsManager.setDanmakuStrokeWidth(testContext, 3.0f)
+                        SettingsManager.setDanmakuFontWeight(testContext, 8)
+                        SettingsManager.setDanmakuLineHeight(testContext, 1.6f)
+                        SettingsManager.setDanmakuMassiveMode(testContext, true)
+                        SettingsManager.setDanmakuAllowScroll(testContext, false)
+                        SettingsManager.setDanmakuAllowTop(testContext, false)
+                        SettingsManager.setDanmakuAllowBottom(testContext, false)
+                        SettingsManager.setDanmakuAllowColorful(testContext, false)
+                        SettingsManager.setDanmakuAllowSpecial(testContext, false)
+
+                        awaitCondition("danmaku settings synced cleanly") {
+                            val ui = controller.uiState.value
+                            val style = ui.danmakuStyle
+                            !ui.danmakuVisible &&
+                                kotlin.math.abs(style.opacity - 0.35f) < 0.01f &&
+                                kotlin.math.abs(style.fontScale - 1.25f) < 0.01f &&
+                                style.scrollDurationMs == 10_000L &&
+                                style.pinnedDurationMs == 6_000L &&
+                                kotlin.math.abs(style.displayAreaRatio - 0.75f) < 0.01f &&
+                                kotlin.math.abs(style.strokeWidth - 3.0f) < 0.01f &&
+                                style.bold &&
+                                kotlin.math.abs(style.lineHeightMultiplier - 1.6f) < 0.01f &&
+                                style.massiveMode &&
+                                !style.blockTypes.allowScroll &&
+                                !style.blockTypes.allowTop &&
+                                !style.blockTypes.allowBottom &&
+                                !style.blockTypes.allowColorful &&
+                                !style.blockTypes.allowSpecial
+                        }
+                        assertEquals(150, controller.uiState.value.danmakuStyle.playSpeedPercent)
+
+                        // 4. Anime4KPlugin enable + preset switching sync
+                        anime4kPlugin.setPreset(Anime4KPreset.FAST)
+                        PluginManager.setEnabled(BuiltinPluginIds.VIDEO_ENHANCEMENT, true)
+                        awaitCondition("Anime4K FAST -> EFFICIENCY synced") {
+                            controller.uiState.value.anime4KPreset == Anime4KPresetMode.EFFICIENCY &&
+                                engine.state.value.activeAnime4KShaders.size == 7
+                        }
+
+                        anime4kPlugin.setPreset(Anime4KPreset.QUALITY)
+                        awaitCondition("Anime4K QUALITY synced") {
+                            controller.uiState.value.anime4KPreset == Anime4KPresetMode.QUALITY &&
+                                engine.state.value.activeAnime4KShaders.size == 6
+                        }
+
+                        PluginManager.setEnabled(BuiltinPluginIds.VIDEO_ENHANCEMENT, false)
+                        awaitCondition("Anime4K disabled -> OFF synced") {
+                            controller.uiState.value.anime4KPreset == Anime4KPresetMode.OFF &&
+                                engine.state.value.activeAnime4KShaders.isEmpty()
+                        }
+                    } finally {
+                        anime4kPlugin.setPreset(previousPreset)
+                        PluginManager.setEnabled(BuiltinPluginIds.VIDEO_ENHANCEMENT, previousEnabled)
+                    }
+                }
+            }
+        } finally {
+            Dispatchers.resetMain()
             tempDir.toFile().deleteRecursively()
         }
     }

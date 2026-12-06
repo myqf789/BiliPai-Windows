@@ -1,8 +1,10 @@
 package com.android.purebilibili.desktop
 
+import com.android.purebilibili.desktop.shell.Win10EdgeSnapTarget
 import com.android.purebilibili.desktop.shell.Win10NativeWindowSupport
 import com.sun.jna.Pointer
 import com.sun.jna.platform.win32.WinDef.HWND
+import java.awt.Rectangle
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -89,5 +91,38 @@ class Win10DwmCompatibilityTest {
                 value = 1,
             )
         }
+    }
+
+    @Test
+    fun `edge snap and border hit-test resolve left right top maximize and corners cleanly`() {
+        val workArea = Rectangle(0, 0, 1920, 1040)
+        assertEquals(
+            Win10EdgeSnapTarget.LEFT,
+            Win10NativeWindowSupport.resolveWindowEdgeSnapTarget(4, 300, workArea),
+        )
+        assertEquals(
+            Win10EdgeSnapTarget.RIGHT,
+            Win10NativeWindowSupport.resolveWindowEdgeSnapTarget(1915, 300, workArea),
+        )
+        assertEquals(
+            Win10EdgeSnapTarget.MAXIMIZE,
+            Win10NativeWindowSupport.resolveWindowEdgeSnapTarget(800, 3, workArea),
+        )
+        assertEquals(
+            Win10EdgeSnapTarget.NONE,
+            Win10NativeWindowSupport.resolveWindowEdgeSnapTarget(800, 300, workArea),
+        )
+
+        assertEquals(
+            13, // HTTOPLEFT
+            Win10NativeWindowSupport.resolveBorderHitTestCode(102, 103, 100, 100, 1300, 800),
+        )
+        assertEquals(
+            17, // HTBOTTOMRIGHT
+            Win10NativeWindowSupport.resolveBorderHitTestCode(1298, 798, 100, 100, 1300, 800),
+        )
+        assertNull(
+            Win10NativeWindowSupport.resolveBorderHitTestCode(500, 400, 100, 100, 1300, 800),
+        )
     }
 }

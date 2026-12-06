@@ -1294,7 +1294,9 @@ private fun VerticalDockEntries(
         }
     }
 
-    val tabsBackdropSource = if (isLiquidGlassMode) {
+    val supportsOffscreenCapture =
+        com.android.purebilibili.core.platform.platformSupportsOffscreenBackdropCapture()
+    val tabsBackdropSource = if (isLiquidGlassMode && supportsOffscreenCapture) {
         rememberChromeBackdropSource(drawContentToScreen = false)
     } else {
         null
@@ -1351,7 +1353,8 @@ private fun VerticalDockEntries(
                 val effectiveSelected = if (skinIconPath != null) {
                     routeSelected
                 } else {
-                    isCaptureLayer || (!isLiquidGlassMode && visualSelectedIndex == index)
+                    isCaptureLayer || (!supportsOffscreenCapture && visualSelectedIndex == index) ||
+                        (!isLiquidGlassMode && visualSelectedIndex == index)
                 }
                 val itemSelectedTint = resolveBottomBarSelectedContentColor(
                     item,
@@ -1366,7 +1369,7 @@ private fun VerticalDockEntries(
                     }
                 )
                 val slotAlpha: () -> Float = {
-                    if (isCaptureLayer || !isLiquidGlassMode || skinIconPath != null) {
+                    if (isCaptureLayer || !isLiquidGlassMode || !supportsOffscreenCapture || skinIconPath != null) {
                         1f
                     } else {
                         val coverage = (1f - abs(index.toFloat() - indicator.value)).coerceIn(0f, 1f)
@@ -1427,7 +1430,7 @@ private fun VerticalDockEntries(
                     Icons.Outlined.Search
                 }
                 val slotAlpha: () -> Float = {
-                    if (isCaptureLayer || !isLiquidGlassMode) {
+                    if (isCaptureLayer || !isLiquidGlassMode || !supportsOffscreenCapture) {
                         1f
                     } else {
                         val coverage = (1f - abs(searchIndex.toFloat() - indicator.value)).coerceIn(0f, 1f)
@@ -1460,7 +1463,8 @@ private fun VerticalDockEntries(
                     SharedBottomBarTabVisual(
                         item = null,
                         label = searchLabel,
-                        selected = isCaptureLayer || (!isLiquidGlassMode && visualSelectedIndex == searchIndex),
+                        selected = isCaptureLayer || (!supportsOffscreenCapture && visualSelectedIndex == searchIndex) ||
+                            (!isLiquidGlassMode && visualSelectedIndex == searchIndex),
                         showIcon = showIcon,
                         showText = showText,
                         iconStyle = iconStyle,
@@ -1509,8 +1513,8 @@ private fun VerticalDockEntries(
                 .size(indicatorWidth, indicatorHeight)
             Box(
                 when {
-                    // 透镜在前景显示采样内容，普通选中底色随布局顺序画在图标下方。
-                    combinedBackdrop != null -> indicatorLayout.zIndex(2f).floatingDockIndicatorOptics(
+                    // 透镜在前景显示采样内容，桌面无离屏捕获时置于底层并让图标位于上层。
+                    combinedBackdrop != null -> indicatorLayout.zIndex(if (supportsOffscreenCapture) 2f else 0f).floatingDockIndicatorOptics(
                         backdrop = combinedBackdrop,
                         shape = indicatorShape,
                         thickness = indicatorWidth,

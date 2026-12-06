@@ -1,5 +1,6 @@
 package com.android.purebilibili.desktop.player
 
+import com.android.purebilibili.core.platform.AppRuntimeContext
 import com.android.purebilibili.core.platform.PlatformContext
 import com.android.purebilibili.core.player.Anime4KController
 import com.android.purebilibili.core.player.Anime4KPresetMode
@@ -17,6 +18,9 @@ import com.android.purebilibili.core.player.SystemMediaPlaybackState
 import com.android.purebilibili.core.player.NoOpSystemMediaBridge
 import com.android.purebilibili.core.player.dash.buildLocalDashManifest
 import com.android.purebilibili.core.player.mpv.MpvPlayerEngine
+import com.android.purebilibili.core.plugin.BuiltinPluginIds
+import com.android.purebilibili.core.plugin.PluginManager
+import com.android.purebilibili.core.store.SettingsManager
 import com.android.purebilibili.core.subtitle.SubtitleCue
 import com.android.purebilibili.danmaku.engine.AssDanmakuDocument
 import com.android.purebilibili.danmaku.engine.DANMAKU_LAYER_SCROLL
@@ -34,15 +38,25 @@ import com.android.purebilibili.data.model.response.getBestAudio
 import com.android.purebilibili.data.model.response.getBestVideo
 import com.android.purebilibili.desktop.PortableDataPaths
 import com.android.purebilibili.desktop.PortableStorageConfig
+import com.android.purebilibili.feature.plugin.Anime4KPlugin
 import com.android.purebilibili.feature.video.danmaku.DANMAKU_DEFAULT_OPACITY
 import com.android.purebilibili.feature.video.danmaku.normalizeDanmakuOpacity
+import com.android.purebilibili.feature.video.danmaku.resolveDanmakuPinnedDurationMillis
+import com.android.purebilibili.feature.video.danmaku.resolveDanmakuScrollDurationMillis
+import com.android.purebilibili.plugin.sdk.Anime4KPreset
+import com.android.purebilibili.plugin.sdk.VideoEnhancementPluginApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.net.URI
@@ -139,6 +153,8 @@ class DesktopPlayerSessionController(
     danmakuEngineOverride: DesktopLibAssDanmakuEngine? = null,
     val systemMediaBridge: SystemMediaBridge = NoOpSystemMediaBridge,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    private val observePlatformSettings: Boolean = false,
+    private val appContext: PlatformContext? = null,
 ) : AutoCloseable {
 
     val anime4KController: Anime4KController = PlayerEngineAnime4KController(engine)
@@ -164,16 +180,19 @@ class DesktopPlayerSessionController(
     val uiState: StateFlow<DesktopPlayerUiState> = mutableUiState.asStateFlow()
 
     private val localDanmakuIdCounter = AtomicLong(-1L)
+    private val danmakuStyleLock = Any()
     private var userDanmakuStyle: DanmakuStyleConfig = DanmakuStyleConfig(opacity = DANMAKU_DEFAULT_OPACITY)
     private var loadedDanmakuItems: List<DanmakuItem> = emptyList()
     private var activePlayUrlData: PlayUrlData? = null
     private var activeRawSubtitleText: String? = null
     private var speedBeforeBoost: Float = 1f
     private var volumeBeforeMute: Float = 1f
+    @Volatile
     private var closed = false
 
     init {
-        runCatching { progressManager.init(PlatformContext.Default) }
+        val resolvedContext = appContext ?: runCatching { AppRuntimeContext.require() }.getOrElse { PlatformContext.Default }
+        runCatching { progressManager.init(resolvedContext) }
         danmakuEngine.setPlaybackPositionProvider(PlatformLongSupplier { engine.state.value.positionMs })
 
         systemMediaBridge.setCommandHandler { command, positionMs ->
@@ -205,6 +224,10 @@ class DesktopPlayerSessionController(
                     )
                 )
             }
+        }
+
+        if (observePlatformSettings && !closed) {
+            observeSettingsFlows(resolvedContext)
         }
     }
 
@@ -538,10 +561,12 @@ class DesktopPlayerSessionController(
         engine.setSpeed(clamped)
         // Preserve user danmaku style (including custom opacity) when adjusting playback speed.
         val speedPercent = (clamped * 100f).toInt().coerceIn(25, 400)
-        if (userDanmakuStyle.playSpeedPercent != speedPercent) {
-            userDanmakuStyle = userDanmakuStyle.copy(playSpeedPercent = speedPercent)
-            mutableUiState.update { it.copy(danmakuStyle = userDanmakuStyle) }
-            applyEffectiveDanmakuStyle()
+        synchronized(danmakuStyleLock) {
+            if (userDanmakuStyle.playSpeedPercent != speedPercent) {
+                userDanmakuStyle = userDanmakuStyle.copy(playSpeedPercent = speedPercent)
+                mutableUiState.update { it.copy(danmakuStyle = userDanmakuStyle) }
+                applyEffectiveDanmakuStyle()
+            }
         }
     }
 
@@ -663,21 +688,25 @@ class DesktopPlayerSessionController(
     }
 
     fun setDanmakuVisible(visible: Boolean) {
-        mutableUiState.update {
-            it.copy(
-                danmakuVisible = visible,
-                activeDanmakuMenu = if (!visible) null else it.activeDanmakuMenu,
-                statusBanner = if (visible) "弹幕已开启" else "弹幕已隐藏",
-            )
+        synchronized(danmakuStyleLock) {
+            mutableUiState.update {
+                it.copy(
+                    danmakuVisible = visible,
+                    activeDanmakuMenu = if (!visible) null else it.activeDanmakuMenu,
+                    statusBanner = if (visible) "弹幕已开启" else "弹幕已隐藏",
+                )
+            }
+            applyEffectiveDanmakuStyle()
         }
-        applyEffectiveDanmakuStyle()
     }
 
     fun updateDanmakuStyle(transform: (DanmakuStyleConfig) -> DanmakuStyleConfig) {
-        val updated = transform(userDanmakuStyle)
-        userDanmakuStyle = updated.copy(opacity = normalizeDanmakuOpacity(updated.opacity))
-        mutableUiState.update { it.copy(danmakuStyle = userDanmakuStyle) }
-        applyEffectiveDanmakuStyle()
+        synchronized(danmakuStyleLock) {
+            val updated = transform(userDanmakuStyle)
+            userDanmakuStyle = updated.copy(opacity = normalizeDanmakuOpacity(updated.opacity))
+            mutableUiState.update { it.copy(danmakuStyle = userDanmakuStyle) }
+            applyEffectiveDanmakuStyle()
+        }
     }
 
     fun setDanmakuOpacity(opacity: Float) {
@@ -769,66 +798,70 @@ class DesktopPlayerSessionController(
 
     fun blockDanmaku(item: DanmakuItem) {
         val userHash = item.userHash.trim()
-        val updatedBlockedHashes = if (userHash.isNotEmpty()) {
-            userDanmakuStyle.blockedUserHashes + userHash
-        } else {
-            userDanmakuStyle.blockedUserHashes
-        }
-        val updatedHiddenIds = if (item.danmakuId != 0L) {
-            userDanmakuStyle.hiddenIds + item.danmakuId
-        } else {
-            userDanmakuStyle.hiddenIds
-        }
-        val updatedHiddenTexts = if (userHash.isEmpty() && item.danmakuId == 0L) {
-            userDanmakuStyle.hiddenTexts + cleanDanmakuText(item)
-        } else {
-            userDanmakuStyle.hiddenTexts
-        }
-        userDanmakuStyle = userDanmakuStyle.copy(
-            blockedUserHashes = updatedBlockedHashes,
-            hiddenIds = updatedHiddenIds,
-            hiddenTexts = updatedHiddenTexts,
-        )
-        mutableUiState.update {
-            it.copy(
-                danmakuStyle = userDanmakuStyle,
+        synchronized(danmakuStyleLock) {
+            val updatedBlockedHashes = if (userHash.isNotEmpty()) {
+                userDanmakuStyle.blockedUserHashes + userHash
+            } else {
+                userDanmakuStyle.blockedUserHashes
+            }
+            val updatedHiddenIds = if (item.danmakuId != 0L) {
+                userDanmakuStyle.hiddenIds + item.danmakuId
+            } else {
+                userDanmakuStyle.hiddenIds
+            }
+            val updatedHiddenTexts = if (userHash.isEmpty() && item.danmakuId == 0L) {
+                userDanmakuStyle.hiddenTexts + cleanDanmakuText(item)
+            } else {
+                userDanmakuStyle.hiddenTexts
+            }
+            userDanmakuStyle = userDanmakuStyle.copy(
                 blockedUserHashes = updatedBlockedHashes,
-                activeDanmakuMenu = null,
-                statusBanner = if (userHash.isNotEmpty()) "已屏蔽弹幕发送者 ($userHash)" else "已屏蔽该条弹幕",
+                hiddenIds = updatedHiddenIds,
+                hiddenTexts = updatedHiddenTexts,
             )
+            mutableUiState.update {
+                it.copy(
+                    danmakuStyle = userDanmakuStyle,
+                    blockedUserHashes = updatedBlockedHashes,
+                    activeDanmakuMenu = null,
+                    statusBanner = if (userHash.isNotEmpty()) "已屏蔽弹幕发送者 ($userHash)" else "已屏蔽该条弹幕",
+                )
+            }
+            applyEffectiveDanmakuStyle()
         }
-        applyEffectiveDanmakuStyle()
         hooks.onBlockDanmaku(item)
     }
 
     fun recallDanmaku(item: DanmakuItem) {
-        val updatedHiddenIds = if (item.danmakuId != 0L) {
-            userDanmakuStyle.hiddenIds + item.danmakuId
-        } else {
-            userDanmakuStyle.hiddenIds
-        }
-        val updatedHiddenTexts = if (item.danmakuId == 0L) {
-            userDanmakuStyle.hiddenTexts + cleanDanmakuText(item)
-        } else {
-            userDanmakuStyle.hiddenTexts
-        }
-        userDanmakuStyle = userDanmakuStyle.copy(
-            hiddenIds = updatedHiddenIds,
-            hiddenTexts = updatedHiddenTexts,
-        )
-        mutableUiState.update { current ->
-            current.copy(
-                danmakuStyle = userDanmakuStyle,
-                recalledDanmakuIds = if (item.danmakuId != 0L) {
-                    current.recalledDanmakuIds + item.danmakuId
-                } else {
-                    current.recalledDanmakuIds
-                },
-                activeDanmakuMenu = null,
-                statusBanner = "已撤回弹幕: ${cleanDanmakuText(item)}",
+        synchronized(danmakuStyleLock) {
+            val updatedHiddenIds = if (item.danmakuId != 0L) {
+                userDanmakuStyle.hiddenIds + item.danmakuId
+            } else {
+                userDanmakuStyle.hiddenIds
+            }
+            val updatedHiddenTexts = if (item.danmakuId == 0L) {
+                userDanmakuStyle.hiddenTexts + cleanDanmakuText(item)
+            } else {
+                userDanmakuStyle.hiddenTexts
+            }
+            userDanmakuStyle = userDanmakuStyle.copy(
+                hiddenIds = updatedHiddenIds,
+                hiddenTexts = updatedHiddenTexts,
             )
+            mutableUiState.update { current ->
+                current.copy(
+                    danmakuStyle = userDanmakuStyle,
+                    recalledDanmakuIds = if (item.danmakuId != 0L) {
+                        current.recalledDanmakuIds + item.danmakuId
+                    } else {
+                        current.recalledDanmakuIds
+                    },
+                    activeDanmakuMenu = null,
+                    statusBanner = "已撤回弹幕: ${cleanDanmakuText(item)}",
+                )
+            }
+            applyEffectiveDanmakuStyle()
         }
-        applyEffectiveDanmakuStyle()
         hooks.onRecallDanmaku(item)
     }
 
@@ -930,6 +963,96 @@ class DesktopPlayerSessionController(
         engine.close()
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun observeSettingsFlows(resolvedContext: PlatformContext) {
+        scope.launch {
+            SettingsManager.getHwDecode(resolvedContext)
+                .distinctUntilChanged()
+                .collect { enabled ->
+                    if (!closed) {
+                        engine.setHardwareDecodeEnabled(enabled)
+                    }
+                }
+        }
+        scope.launch {
+            SettingsManager.getDefaultPlaybackSpeed(resolvedContext)
+                .distinctUntilChanged()
+                .collect { speed ->
+                    if (!closed) {
+                        setSpeed(speed)
+                    }
+                }
+        }
+        scope.launch {
+            SettingsManager.getDanmakuSettings(resolvedContext)
+                .distinctUntilChanged()
+                .collect { settings ->
+                    if (closed) return@collect
+                    synchronized(danmakuStyleLock) {
+                        if (closed) return@synchronized
+                        val updatedStyle = userDanmakuStyle.copy(
+                            opacity = normalizeDanmakuOpacity(settings.opacity),
+                            fontScale = settings.fontScale,
+                            scrollDurationMs = resolveDanmakuScrollDurationMillis(
+                                scrollDurationSeconds = settings.scrollDurationSeconds,
+                                speedFactor = settings.speed,
+                                scrollFixedVelocity = settings.scrollFixedVelocity,
+                                viewportWidthPx = userDanmakuStyle.resolutionWidth,
+                            ),
+                            pinnedDurationMs = resolveDanmakuPinnedDurationMillis(settings.staticDurationSeconds),
+                            displayAreaRatio = settings.displayArea,
+                            strokeWidth = settings.strokeWidth,
+                            bold = settings.fontWeight >= 7,
+                            lineHeightMultiplier = settings.lineHeight,
+                            massiveMode = settings.massiveMode,
+                            blockTypes = userDanmakuStyle.blockTypes.copy(
+                                allowScroll = settings.allowScroll,
+                                allowTop = settings.allowTop,
+                                allowBottom = settings.allowBottom,
+                                allowColorful = settings.allowColorful,
+                                allowSpecial = settings.allowSpecial,
+                            ),
+                        )
+                        userDanmakuStyle = updatedStyle
+                        mutableUiState.update {
+                            it.copy(
+                                danmakuVisible = settings.enabled,
+                                danmakuStyle = updatedStyle,
+                            )
+                        }
+                        applyEffectiveDanmakuStyle()
+                    }
+                }
+        }
+        scope.launch {
+            PluginManager.pluginsFlow
+                .map { infos ->
+                    infos.firstOrNull {
+                        it.plugin is Anime4KPlugin || it.plugin.id == BuiltinPluginIds.VIDEO_ENHANCEMENT
+                    }
+                }
+                .flatMapLatest { info ->
+                    val enhancementPlugin = info?.plugin as? VideoEnhancementPluginApi
+                    if (info == null || !info.enabled || enhancementPlugin == null) {
+                        flowOf(Anime4KPresetMode.OFF)
+                    } else {
+                        enhancementPlugin.configState.map { config ->
+                            when (config.preset) {
+                                Anime4KPreset.FAST -> Anime4KPresetMode.EFFICIENCY
+                                Anime4KPreset.QUALITY -> Anime4KPresetMode.QUALITY
+                            }
+                        }
+                    }
+                }
+                .distinctUntilChanged()
+                .collect { preset ->
+                    if (!closed && mutableUiState.value.anime4KPreset != preset) {
+                        setAnime4KPreset(preset)
+                    }
+                }
+        }
+    }
+
     private fun applyEffectiveDanmakuStyle() {
         val visible = mutableUiState.value.danmakuVisible
         val effective = if (visible) {
@@ -1013,6 +1136,8 @@ class DesktopPlayerSessionController(
             anime4KOverrideDir: String? = null,
             hooks: DesktopPlaybackHooks = DesktopPlaybackHooks(),
             systemMediaBridge: SystemMediaBridge = com.android.purebilibili.desktop.media.DesktopSmtcBridge.createOrFallback(headless = headless),
+            appContext: PlatformContext? = null,
+            observePlatformSettings: Boolean = !headless,
         ): DesktopPlayerSessionController {
             val engine = MpvPlayerEngine(
                 initialWindowHandle = 0L,
@@ -1025,6 +1150,8 @@ class DesktopPlayerSessionController(
                 anime4KOverrideDir = anime4KOverrideDir,
                 hooks = hooks,
                 systemMediaBridge = systemMediaBridge,
+                observePlatformSettings = observePlatformSettings,
+                appContext = appContext,
             )
         }
 

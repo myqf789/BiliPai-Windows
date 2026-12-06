@@ -34,6 +34,8 @@ actual fun platformSdkInt(): Int = Build.VERSION.SDK_INT
 
 actual fun platformSupportsGraphicsBlurEffect(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
+actual fun platformSupportsOffscreenBackdropCapture(): Boolean = true
+
 actual fun platformDynamicDarkColorScheme(context: PlatformContext): ColorScheme? =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) dynamicDarkColorScheme(context) else null
 

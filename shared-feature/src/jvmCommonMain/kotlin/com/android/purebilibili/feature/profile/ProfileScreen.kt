@@ -509,23 +509,30 @@ private fun ProfileScreenContent(
     val photoState = remember(
         accountIdentity.mid, windowSizeClass.shouldUseSplitLayout, (if (LocalWindowSizeClass.current.heightDp >= LocalWindowSizeClass.current.widthDp) 1 else 2), LocalDensity.current,
     ) { ProfileAvatarExpansionState() }
+    val uiSkinDecoration = com.android.purebilibili.feature.home.components.rememberHomeUiSkinDecoration(
+        com.android.purebilibili.core.plugin.skin.LocalUiSkinState.current
+    )
+    val effectiveSkinBackgroundImagePath = skinBackgroundImagePath ?: uiSkinDecoration?.profileBackgroundImagePath
+    val effectiveSkinSquaredBackgroundImagePath = skinSquaredBackgroundImagePath ?: uiSkinDecoration?.profileSquaredBackgroundImagePath
+    val effectiveSkinVideoBackgroundPath = skinVideoBackgroundPath ?: uiSkinDecoration?.profileVideoBackgroundPath
+    val effectiveSkinVideoPlayMode = skinVideoPlayMode ?: uiSkinDecoration?.profileVideoPlayMode
     val skinProfileBackgroundPath = remember(
         windowSizeClass.shouldUseSplitLayout,
-        skinBackgroundImagePath,
-        skinSquaredBackgroundImagePath,
+        effectiveSkinBackgroundImagePath,
+        effectiveSkinSquaredBackgroundImagePath,
     ) {
         resolveProfileSkinBackgroundImagePath(
             useSplitLayout = windowSizeClass.shouldUseSplitLayout,
-            wideImagePath = skinBackgroundImagePath,
-            squaredImagePath = skinSquaredBackgroundImagePath,
+            wideImagePath = effectiveSkinBackgroundImagePath,
+            squaredImagePath = effectiveSkinSquaredBackgroundImagePath,
         )
     }
     val preferSkinBackground by remember(context) { SettingsManager.getProfileBgUseSkin(context) }
         .collectAsStateWithLifecycle(initialValue = false)
-    val hasSkinBackground = skinProfileBackgroundPath != null || !skinVideoBackgroundPath.isNullOrBlank()
+    val hasSkinBackground = skinProfileBackgroundPath != null || !effectiveSkinVideoBackgroundPath.isNullOrBlank()
     val useSkinBackground = preferSkinBackground && hasSkinBackground
     val selectedSkinImagePath = skinProfileBackgroundPath.takeIf { useSkinBackground }
-    val selectedSkinVideoPath = skinVideoBackgroundPath.takeIf { useSkinBackground }
+    val selectedSkinVideoPath = effectiveSkinVideoBackgroundPath.takeIf { useSkinBackground }
     val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val signedInProfile = state as? ProfileUiState.Success
     val accountHeaderImages = signedInProfile?.accountHeaderImages
@@ -708,8 +715,8 @@ private fun ProfileScreenContent(
                                 user = guestUser,
                                 viewModel = viewModel,
                                 deferImmersiveRenderBudget = deferImmersiveRenderBudget,
-                                skinVideoBackgroundPath = skinVideoBackgroundPath,
-                                skinVideoPlayMode = skinVideoPlayMode,
+                                skinVideoBackgroundPath = effectiveSkinVideoBackgroundPath,
+                                skinVideoPlayMode = effectiveSkinVideoPlayMode,
                                 playSkinVideo = isCurrentPage && !initialEditAccount,
                             )
                         },
@@ -1010,7 +1017,7 @@ private fun ProfileScreenContent(
                                     viewModel = viewModel,
                                     deferImmersiveRenderBudget = deferImmersiveRenderBudget,
                                     skinVideoBackgroundPath = selectedSkinVideoPath,
-                                    skinVideoPlayMode = skinVideoPlayMode,
+                                    skinVideoPlayMode = effectiveSkinVideoPlayMode,
                                     playSkinVideo = isCurrentPage && !initialEditAccount,
                                     tabletBannerHeight = tabletBannerHeight,
                                 )
@@ -1088,7 +1095,7 @@ private fun ProfileScreenContent(
                                         viewModel = viewModel,
                                         deferImmersiveRenderBudget = deferImmersiveRenderBudget,
                                         skinVideoBackgroundPath = selectedSkinVideoPath,
-                                        skinVideoPlayMode = skinVideoPlayMode,
+                                        skinVideoPlayMode = effectiveSkinVideoPlayMode,
                                         playSkinVideo = isCurrentPage && !initialEditAccount,
                                     )
                                 }
@@ -1166,7 +1173,11 @@ private fun BoxScope.ProfileBackground(
     }
 
     if (!globalWallpaperVisible) {
-        Box(Modifier.fillMaxSize().background(colorScheme.surface))
+        com.android.purebilibili.core.theme.ThemeAtmosphereBackdrop(
+            baseColor = colorScheme.surface,
+            showSkinTopArtwork = !hasWallpaper,
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 
     Box(

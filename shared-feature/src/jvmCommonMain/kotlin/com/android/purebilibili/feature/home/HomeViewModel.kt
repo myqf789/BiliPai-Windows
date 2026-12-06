@@ -2117,7 +2117,13 @@ class HomeViewModel : ViewModel() {
             // No suspension from this identity check through the synchronous state update.
             val incomingVideos = merge.incomingVideos
             val addedCount = merge.addedCount
-            if (incomingVideos.isNotEmpty() || useIncrementalRecommendRefresh || mergeWithLoadedPages) {
+            if (shouldCommitHomeFeedMerge(
+                    incomingCount = incomingVideos.size,
+                    mergedCount = merge.videos.size,
+                    useIncrementalRecommendRefresh = useIncrementalRecommendRefresh,
+                    preserveLoadedPages = mergeWithLoadedPages,
+                )
+            ) {
                 val updateContent: (CategoryContent) -> CategoryContent = { oldState ->
                     oldState.copy(
                         videos = merge.videos,

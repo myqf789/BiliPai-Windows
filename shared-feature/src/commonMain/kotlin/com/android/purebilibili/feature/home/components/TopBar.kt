@@ -1846,7 +1846,9 @@ private fun LightweightHomeTopTabs(
                 !hasSkinStickerIcons
         // Record the glass export without a transparent graphics layer: navigation
         // fades must not let the renderer skip the labels sampled by the capsule.
-        val topTabCaptureSource = if (shouldPrimeTopTabLiquidGlassCapture) {
+        val supportsOffscreenCapture =
+            com.android.purebilibili.core.platform.platformSupportsOffscreenBackdropCapture()
+        val topTabCaptureSource = if (shouldPrimeTopTabLiquidGlassCapture && supportsOffscreenCapture) {
             rememberChromeBackdropSource(drawContentToScreen = false)
         } else null
         val topTabMiuixContentBackdrop = topTabCaptureSource?.backdrop
@@ -1890,7 +1892,7 @@ private fun LightweightHomeTopTabs(
         val useTopTabGlassColorPath = resolveTopTabUsesGlassExportForSelectedGlyphs(
             liquidGlassEnabled = shouldUseLiquidGlassIndicator,
         )
-        val topTabVisibleContentZIndex = if (useTopTabGlassColorPath) 0f else 2f
+        val topTabVisibleContentZIndex = if (useTopTabGlassColorPath && supportsOffscreenCapture) 0f else 2f
         val topTabThemeColor = AppContentColors.selectionAccent(shouldUseLiquidGlassIndicator)
         val stableTopTabExportTintColor = resolveAndroidNativeExportTintColor(
             themeColor = topTabThemeColor,

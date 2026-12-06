@@ -22,6 +22,25 @@ fun isRetryableDynamicApiError(code: Int, message: String): Boolean {
     return false
 }
 
+fun shouldRefreshWebRiskForDynamicError(
+    attempt: Int,
+    code: Int,
+    message: String,
+    isLoggedIn: Boolean,
+): Boolean = attempt == 1 && isLoggedIn && (
+    code == -101 ||
+        isDynamicRiskControlApiError(code = code, message = message) ||
+        isDynamicRateLimitApiError(code = code, message = message)
+    )
+
+fun shouldRefreshWebRiskForDynamicException(
+    attempt: Int,
+    error: Throwable,
+    isLoggedIn: Boolean,
+): Boolean = attempt == 1 && isLoggedIn &&
+    error is HttpException &&
+    error.code() in setOf(403, 412)
+
 fun isRetryableDynamicException(error: Throwable): Boolean {
     return when (error) {
         is HttpException -> error.code() in setOf(500, 502, 503, 504)

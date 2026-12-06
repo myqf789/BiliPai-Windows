@@ -176,6 +176,34 @@ internal fun buildHomeDesktopFeedParams(
     "pc_wx_gm_install" to "0",
 )
 
+internal fun shouldRetryWbiFeedAfterRefresh(
+    code: Int,
+    itemCount: Int,
+    attempt: Int,
+): Boolean = attempt == 0 && (code != 0 || itemCount == 0)
+
+internal fun resolveSingleSourceFallbackOrder(
+    primary: HomeFeedSource,
+    hasAccessToken: Boolean,
+): List<HomeFeedSource> = when (primary) {
+    HomeFeedSource.WEB -> if (hasAccessToken) {
+        listOf(HomeFeedSource.MOBILE, HomeFeedSource.DESKTOP)
+    } else {
+        listOf(HomeFeedSource.DESKTOP, HomeFeedSource.MOBILE)
+    }
+    HomeFeedSource.DESKTOP -> listOf(HomeFeedSource.WEB, HomeFeedSource.MOBILE)
+    HomeFeedSource.MOBILE -> listOf(HomeFeedSource.WEB, HomeFeedSource.DESKTOP)
+}
+
+internal fun resolveSingleSourceFallbackNotice(
+    primary: HomeFeedSource,
+    fallback: HomeFeedSource,
+): String = if (primary == HomeFeedSource.MOBILE && fallback == HomeFeedSource.WEB) {
+    "手机端推荐不可用，已使用网页端推荐"
+} else {
+    "${primary.label}推荐暂不可用，已切换${fallback.label}推荐"
+}
+
 internal fun mergeHomeFeedResults(
     web: Result<List<VideoItem>>,
     mobile: Result<List<VideoItem>>,

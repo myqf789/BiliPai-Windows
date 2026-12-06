@@ -1,6 +1,10 @@
 package com.android.purebilibili.desktop.shell
 
 import androidx.compose.ui.unit.dp
+import com.android.purebilibili.core.store.AppNavigationSettings
+import com.android.purebilibili.core.store.HomeSettings
+import com.android.purebilibili.core.store.navigation.PhoneDockPlacement
+import com.android.purebilibili.core.store.navigation.SidebarPlacement
 import com.android.purebilibili.navigation.AppSystemBackAction
 import com.android.purebilibili.navigation.DesktopBackNavigationPolicy
 import com.android.purebilibili.navigation3.BiliPaiNavBackStackController
@@ -149,6 +153,62 @@ class DesktopNavigationAndLayoutTest {
             BiliPaiNavKey.History,
             DesktopAdaptiveLayoutPolicy.navKeyForSidebarItem(
                 com.android.purebilibili.feature.home.components.BottomNavItem.HISTORY,
+            ),
+        )
+    }
+
+    @Test
+    fun `navigation layout mode resolves sidebar and dock placements`() {
+        val homeSettings = HomeSettings()
+
+        assertEquals(
+            DesktopNavigationBarLayoutMode.LEFT_SIDEBAR,
+            DesktopAdaptiveLayoutPolicy.resolveNavigationLayoutMode(
+                navigationSettings = AppNavigationSettings(
+                    tabletUseSidebar = true,
+                    sidebarPlacement = SidebarPlacement.Left,
+                ),
+                homeSettings = homeSettings,
+            ),
+        )
+        assertEquals(
+            DesktopNavigationBarLayoutMode.RIGHT_SIDEBAR,
+            DesktopAdaptiveLayoutPolicy.resolveNavigationLayoutMode(
+                navigationSettings = AppNavigationSettings(
+                    tabletUseSidebar = true,
+                    sidebarPlacement = SidebarPlacement.Right,
+                ),
+                homeSettings = homeSettings,
+            ),
+        )
+        assertEquals(
+            DesktopNavigationBarLayoutMode.BOTTOM_DOCK,
+            DesktopAdaptiveLayoutPolicy.resolveNavigationLayoutMode(
+                navigationSettings = AppNavigationSettings(
+                    tabletUseSidebar = false,
+                    phoneDockPlacement = PhoneDockPlacement.Horizontal,
+                ),
+                homeSettings = homeSettings,
+            ),
+        )
+        assertEquals(
+            DesktopNavigationBarLayoutMode.LEFT_SIDEBAR,
+            DesktopAdaptiveLayoutPolicy.resolveNavigationLayoutMode(
+                navigationSettings = AppNavigationSettings(
+                    tabletUseSidebar = false,
+                    phoneDockPlacement = PhoneDockPlacement.Left,
+                ),
+                homeSettings = homeSettings,
+            ),
+        )
+        assertEquals(
+            DesktopNavigationBarLayoutMode.RIGHT_SIDEBAR,
+            DesktopAdaptiveLayoutPolicy.resolveNavigationLayoutMode(
+                navigationSettings = AppNavigationSettings(
+                    tabletUseSidebar = false,
+                    phoneDockPlacement = PhoneDockPlacement.Right,
+                ),
+                homeSettings = homeSettings,
             ),
         )
     }

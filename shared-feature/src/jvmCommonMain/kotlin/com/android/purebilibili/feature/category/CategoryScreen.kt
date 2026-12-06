@@ -285,6 +285,12 @@ fun CategoryScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
+            if (!com.android.purebilibili.core.ui.LocalGlobalWallpaperBackdropVisible.current) {
+                com.android.purebilibili.core.theme.ThemeAtmosphereBackdrop(
+                    showSkinTopArtwork = true,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             if (videos.isEmpty() && isLoading) {
                 ContentVideoGridSkeletonFixedColumns(
                     columns = gridColumns,

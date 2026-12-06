@@ -7,12 +7,15 @@ import com.android.purebilibili.core.platform.PlatformStringResolver
 
 internal object FeatureStringValues {
     val defaultZhCn: Map<String, String> = mapOf(
+        "appearance_card_open_up_space_title" to "点击视频卡片 UP 主名",
         "appearance_home_wallpaper_apply" to "设为页面壁纸",
         "appearance_home_wallpaper_choose" to "选择页面壁纸",
         "appearance_wallpaper_alpine_daylight" to "晴空雪山",
         "bottom_nav_dynamic" to "动态",
         "bottom_nav_favorite" to "收藏",
         "bottom_nav_favorite_desc" to "收藏夹",
+        "bottom_nav_favorite_subscribed" to "合集订阅",
+        "bottom_nav_favorite_subscribed_desc" to "订阅合集与收藏夹",
         "bottom_nav_history" to "历史",
         "bottom_nav_history_desc" to "历史记录",
         "bottom_nav_home" to "推荐",
@@ -23,6 +26,8 @@ internal object FeatureStringValues {
         "bottom_nav_profile_desc" to "个人中心",
         "bottom_nav_settings" to "设置",
         "bottom_nav_story" to "刷视频",
+        "bottom_nav_subscriptions" to "订阅",
+        "bottom_nav_subscriptions_desc" to "订阅源",
         "bottom_nav_watch_later" to "稍后看",
         "bottom_nav_watch_later_desc" to "稍后再看",
         "cancel" to "取消",
@@ -55,7 +60,14 @@ internal object FeatureStringValues {
         "home_today_watch_mode_relax" to "今晚轻松看",
         "message_close_conversation" to "关闭会话",
         "message_select_conversation" to "选择一个会话",
+        "navigation_dock_placement_title" to "导航栏位置",
+        "notify_item_master" to "后台消息通知",
+        "notify_master_subtitle_off" to "已关闭",
         "plugins_center_title" to "插件中心 (Beta)",
+        "process_memory_decimal" to "%1\$.2f",
+        "process_memory_unavailable" to "不可用",
+        "process_memory_value_with_unit" to "%1\$s %2\$s",
+        "process_memory_whole" to "%1\$d",
         "profile_disable_skin_background" to "停用皮肤背景",
         "profile_use_skin_background" to "使用皮肤背景",
         "profile_view_account_space_header" to "查看空间头图",
@@ -72,6 +84,8 @@ internal object FeatureStringValues {
         "search_filter_publish_time" to "发布时间",
         "search_filter_to" to "至",
         "search_filter_zone" to "内容分区",
+        "search_history_clear_message" to "将删除全部搜索记录。",
+        "search_history_clear_title" to "清空搜索历史？",
         "search_history_clipboard_empty" to "剪贴板中没有可导入的文本。",
         "search_history_copied" to "搜索历史已复制",
         "search_history_copy" to "导出至剪贴板",
@@ -139,6 +153,7 @@ internal object FeatureStringValues {
         "space_block_user" to "屏蔽 UP 主",
         "space_title" to "空间",
         "space_unblock_user" to "解除屏蔽",
+        "vertical_dock_expand" to "展开导航栏",
     )
 }
 

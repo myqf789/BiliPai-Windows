@@ -696,7 +696,9 @@ fun FloatingBottomBar(
             colors.containerColor
         }
 
-    val tabsBackdropSource = if (isLiquidGlassMode) {
+    val supportsOffscreenTabsCapture =
+        com.android.purebilibili.core.platform.platformSupportsOffscreenBackdropCapture()
+    val tabsBackdropSource = if (isLiquidGlassMode && supportsOffscreenTabsCapture) {
         rememberChromeBackdropSource(drawContentToScreen = false)
     } else null
     val tabsBackdrop = tabsBackdropSource?.backdrop
@@ -1828,40 +1830,90 @@ fun FloatingBottomBar(
                             }
                         }
                         .clearAndSetSemantics {}
-                        .floatingDockIndicatorOptics(
-                            backdrop = combinedBackdrop,
-                            shape = indicatorShape,
-                            thickness = fittedIndicatorHeight,
-                            shellExtent = shellHeight,
-                            // 玻璃指示器沿完整透镜边缘分色，不限制在壳体外溢缝隙。
-                            gapOnlyDispersion = false,
-                            tuning = liquidGlassTuning,
-                            darkTheme = isInDark,
-                            progressProvider = indicatorOpticalProgressProvider,
-                            scaleXProvider = indicatorScaleXProvider,
-                            scaleYProvider = indicatorScaleYProvider,
-                            shellScaleProvider = {
-                                val shellWidth = totalWidthPx.coerceAtLeast(1f)
-                                val shellHeightPx = with(density) { shellHeight.toPx().coerceAtLeast(1f) }
-                                val shellBloom = 1f + pressBloomPx / shellWidth * dampedDragAnimation.pressProgress
-                                val dragY = abs(interactiveHighlight?.offset?.y ?: 0f)
-                                val shellStretch = (with(density) { 4.dp.toPx() } / shellHeightPx) *
-                                    (dragY / shellWidth) * (shellHeightPx / shellWidth).coerceAtMost(1f) * DOCK_SHELL_ELASTIC_GAIN
-                                if (drawShell && !inheritDeformation) {
-                                    shellBloom + shellStretch.coerceAtMost(DOCK_SHELL_MAX_EXTRA_STRETCH)
-                                } else 1f
-                            },
-                            highlightProvider = {
-                                if (isLiquidGlassMode || indicatorHighlightFromDrag) pillHighlight?.value else null
-                            },
-                            highlightAlphaProvider = {
-                                indicatorOpticalProgressProvider()
-                            },
-                            idleColor = indicatorIdleSurfaceColorOverride,
-                        )
                         .height(fittedIndicatorHeight)
-                        .then(indicatorWidthModifier)
-                )
+                        .then(indicatorWidthModifier),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Box(
+                        Modifier
+                            .matchParentSize()
+                            .floatingDockIndicatorOptics(
+                                backdrop = combinedBackdrop,
+                                shape = indicatorShape,
+                                thickness = fittedIndicatorHeight,
+                                shellExtent = shellHeight,
+                                // 玻璃指示器沿完整透镜边缘分色，不限制在壳体外溢缝隙。
+                                gapOnlyDispersion = false,
+                                tuning = liquidGlassTuning,
+                                darkTheme = isInDark,
+                                progressProvider = indicatorOpticalProgressProvider,
+                                scaleXProvider = indicatorScaleXProvider,
+                                scaleYProvider = indicatorScaleYProvider,
+                                shellScaleProvider = {
+                                    val shellWidth = totalWidthPx.coerceAtLeast(1f)
+                                    val shellHeightPx = with(density) { shellHeight.toPx().coerceAtLeast(1f) }
+                                    val shellBloom = 1f + pressBloomPx / shellWidth * dampedDragAnimation.pressProgress
+                                    val dragY = abs(interactiveHighlight?.offset?.y ?: 0f)
+                                    val shellStretch = (with(density) { 4.dp.toPx() } / shellHeightPx) *
+                                        (dragY / shellWidth) * (shellHeightPx / shellWidth).coerceAtMost(1f) * DOCK_SHELL_ELASTIC_GAIN
+                                    if (drawShell && !inheritDeformation) {
+                                        shellBloom + shellStretch.coerceAtMost(DOCK_SHELL_MAX_EXTRA_STRETCH)
+                                    } else 1f
+                                },
+                                highlightProvider = {
+                                    if (isLiquidGlassMode || indicatorHighlightFromDrag) pillHighlight?.value else null
+                                },
+                                highlightAlphaProvider = {
+                                    indicatorOpticalProgressProvider()
+                                },
+                                idleColor = indicatorIdleSurfaceColorOverride,
+                            )
+                    )
+                    // On Skiko/Desktop where drawContentToScreen=false offscreen layers are not replayed
+                    // inside drawBackdrop, render the clipped active-colored labels cleanly above the glass lens.
+                    if (!supportsOffscreenTabsCapture) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .clip(indicatorShape),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            CompositionLocalProvider(
+                                LocalFloatingBottomBarContentColor provides colors.activeContentColor,
+                                LocalFloatingBottomBarActiveContent provides true,
+                                LocalFloatingBottomBarIndicatorPosition provides visualIndicatorPositionProvider,
+                                LocalFloatingBottomBarItemAlignmentOffset provides itemAlignmentOffsetProvider,
+                            ) {
+                                Row(
+                                    Modifier
+                                        .wrapContentWidth(align = Alignment.Start, unbounded = true)
+                                        .requiredWidth(
+                                            with(density) {
+                                                (totalWidthPx - (horizontalPadding * 2).toPx()).coerceAtLeast(0f).toDp()
+                                            }
+                                        )
+                                        .requiredHeight(capturedContentHeight)
+                                        .graphicsLayer {
+                                            val contentTranslationPx =
+                                                resolveFloatingDockClippedContentTranslationPx(
+                                                    position = visualIndicatorPositionProvider(),
+                                                    tabWidthPx = tabWidthPx,
+                                                    tabsCount = safeTabsCount,
+                                                    indicatorWidthPx = indicatorWidthPxProvider(),
+                                                )
+                                            translationX = if (isLtr) {
+                                                contentTranslationPx
+                                            } else {
+                                                -contentTranslationPx
+                                            }
+                                        },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    content = { content(this) }
+                                )
+                            }
+                        }
+                    }
+                }
             } else {
                 Box(
                     modifier = Modifier

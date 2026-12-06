@@ -5282,6 +5282,56 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
         }
         .distinctUntilChanged()
 
+    private val KEY_DESKTOP_VISUAL_DEFAULTS_V1 = booleanPreferencesKey("desktop_visual_defaults_v1")
+    private val KEY_DESKTOP_VISUAL_DEFAULTS_V2 = booleanPreferencesKey("desktop_visual_defaults_v2")
+
+    suspend fun applyDesktopRecommendedVisualDefaultsIfNeeded(context: PlatformContext) {
+        context.settingsDataStore.edit { preferences ->
+            if (preferences[KEY_DESKTOP_VISUAL_DEFAULTS_V1] != true) {
+                preferences[KEY_DESKTOP_VISUAL_DEFAULTS_V1] = true
+                if (KEY_HEADER_BLUR_ENABLED !in preferences) {
+                    preferences[KEY_HEADER_BLUR_ENABLED] = true
+                }
+                if (KEY_HOME_HEADER_BLUR_MODE !in preferences) {
+                    preferences[KEY_HOME_HEADER_BLUR_MODE] = HomeHeaderBlurMode.FOLLOW_PRESET.value
+                }
+                if (KEY_BOTTOM_BAR_BLUR_ENABLED !in preferences) {
+                    preferences[KEY_BOTTOM_BAR_BLUR_ENABLED] = true
+                }
+                if (KEY_TOP_BAR_LIQUID_GLASS_ENABLED !in preferences) {
+                    preferences[KEY_TOP_BAR_LIQUID_GLASS_ENABLED] = true
+                }
+                if (KEY_HOME_SEARCH_LIQUID_GLASS_ENABLED !in preferences) {
+                    preferences[KEY_HOME_SEARCH_LIQUID_GLASS_ENABLED] = true
+                }
+                if (KEY_BOTTOM_BAR_LIQUID_GLASS_ENABLED !in preferences) {
+                    preferences[KEY_BOTTOM_BAR_LIQUID_GLASS_ENABLED] = true
+                }
+                if (KEY_ANDROID_NATIVE_LIQUID_GLASS_ENABLED !in preferences) {
+                    preferences[KEY_ANDROID_NATIVE_LIQUID_GLASS_ENABLED] = true
+                }
+                if (KEY_HOME_FEED_CARD_WIDTH_PRESET !in preferences) {
+                    preferences[KEY_HOME_FEED_CARD_WIDTH_PRESET] = HomeFeedCardWidthPreset.WIDE.value
+                }
+                if (KEY_CARD_ANIMATION_ENABLED !in preferences) {
+                    preferences[KEY_CARD_ANIMATION_ENABLED] = true
+                }
+                if (KEY_UI_ENTRANCE_ANIMATION_ENABLED !in preferences) {
+                    preferences[KEY_UI_ENTRANCE_ANIMATION_ENABLED] = true
+                }
+            }
+            if (preferences[KEY_DESKTOP_VISUAL_DEFAULTS_V2] != true) {
+                preferences[KEY_DESKTOP_VISUAL_DEFAULTS_V2] = true
+                if (KEY_TABLET_NAVIGATION_MODE !in preferences) {
+                    preferences[KEY_TABLET_NAVIGATION_MODE] = true
+                }
+            }
+        }
+        getHomeSettings(context).first()
+        getAppThemeConfig(context).first()
+        getAppNavigationSettings(context).first()
+    }
+
     suspend fun setHeaderBlurEnabled(context: PlatformContext, value: Boolean) {
         context.settingsDataStore.edit { preferences ->
             preferences[KEY_HEADER_BLUR_ENABLED] = value

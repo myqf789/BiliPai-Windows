@@ -2,8 +2,11 @@ package com.android.purebilibili.desktop
 
 import coil3.Image
 import coil3.PlatformContext
+import coil3.Uri
 import coil3.memory.MemoryCache
+import coil3.network.NetworkFetcher
 import coil3.size.Precision
+import com.android.purebilibili.core.util.BiliImageQualityInterceptor
 import org.jetbrains.skia.Canvas
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -87,6 +90,36 @@ class DesktopCoilConfigTest {
             assertEquals(beforeClear + 1, afterClear)
             assertEquals(0L, cache.size)
             loader.shutdown()
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @OptIn(ExperimentalPathApi::class)
+    @Test
+    fun `buildImageLoader registers BiliImageQualityInterceptor and OkHttpNetworkFetcher factory`() {
+        val buildTmp = Paths.get("build", "tmp").toAbsolutePath().normalize()
+        Files.createDirectories(buildTmp)
+        val tempDir = Files.createTempDirectory(buildTmp, "bilipai-coil-components-test")
+        try {
+            val loader = DesktopCoilConfig.buildImageLoader(
+                context = PlatformContext.INSTANCE,
+                imageCacheDir = tempDir,
+            )
+            try {
+                assertTrue(
+                    loader.components.interceptors.any { it is BiliImageQualityInterceptor },
+                    "Desktop ImageLoader must register BiliImageQualityInterceptor",
+                )
+                assertTrue(
+                    loader.components.fetcherFactories.any { (factory, targetType) ->
+                        factory is NetworkFetcher.Factory && targetType == Uri::class
+                    },
+                    "Desktop ImageLoader must register OkHttpNetworkFetcher factory for Uri",
+                )
+            } finally {
+                loader.shutdown()
+            }
         } finally {
             tempDir.deleteRecursively()
         }

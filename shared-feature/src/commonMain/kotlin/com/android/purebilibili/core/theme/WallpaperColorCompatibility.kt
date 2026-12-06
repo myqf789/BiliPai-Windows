@@ -38,7 +38,7 @@ fun isManualWallpaperSeedCurrent(currentId: Int, savedId: Int?): Boolean =
 
 /** Notifications reuse the last completed read; never do wallpaper IPC on their main thread. */
 @Volatile var latestWallpaperColorCompatibility = WallpaperColorCompatibility()
-    private set
+    internal set
 
 /** A large hue mismatch is a compatibility heuristic, not proof that an overlay is stale.
  * Respect explicit preset palettes. Only wallpaper-selected palettes may use this fallback. */

@@ -298,6 +298,33 @@ class MpvPlayerEngine(
         }
     }
 
+    override fun setHardwareDecodeEnabled(enabled: Boolean) {
+        if (closed.get()) return
+        val targetHwdec = if (enabled) "d3d11va,dxva2" else "no"
+        synchronized(commandLock) {
+            if (closed.get()) return
+            setStringPropertyLocked("hwdec", targetHwdec)
+        }
+        mutableState.update { current ->
+            val updatedHwdec = if (enabled) {
+                current.decoderStats.hwdecCurrent.takeUnless { it.equals("no", ignoreCase = true) }.orEmpty()
+            } else {
+                "no"
+            }
+            val updatedBackend = when {
+                !current.videoEnabled -> PlayerDecoderBackend.DISABLED
+                !enabled -> PlayerDecoderBackend.SOFTWARE
+                else -> current.decoderStats.backend
+            }
+            current.copy(
+                decoderStats = current.decoderStats.copy(
+                    hwdecCurrent = updatedHwdec,
+                    backend = updatedBackend,
+                ),
+            )
+        }
+    }
+
     override fun setAnime4KShaders(paths: List<String>) {
         if (closed.get()) return
         val cleaned = paths.map { it.trim() }.filter { it.isNotEmpty() }

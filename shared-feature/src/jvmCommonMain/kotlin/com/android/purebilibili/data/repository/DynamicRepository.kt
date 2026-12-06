@@ -2,9 +2,11 @@
 package com.android.purebilibili.data.repository
 
 import com.android.purebilibili.core.network.AccountCookieSession
+import com.android.purebilibili.core.network.BuvidManager
 import com.android.purebilibili.core.network.NetworkModule
 import com.android.purebilibili.core.network.OPUS_DETAIL_FEATURES
 import com.android.purebilibili.core.network.WbiUtils
+import com.android.purebilibili.core.network.grpc.DynamicPersonalFeedApi
 import com.android.purebilibili.core.store.AccountSessionIdentity
 import com.android.purebilibili.core.store.TokenManager
 import com.android.purebilibili.core.util.Logger
@@ -12,6 +14,9 @@ import com.android.purebilibili.data.model.response.DynamicFeedResponse
 import com.android.purebilibili.data.model.response.DynamicItem
 import com.android.purebilibili.data.model.response.DynamicStatModule
 import com.android.purebilibili.feature.article.shouldFetchArticleFallbackForOpus
+import com.android.purebilibili.feature.dynamic.shouldIncludeDynamicItemInArticleTab
+import com.android.purebilibili.feature.dynamic.shouldIncludeDynamicItemInPgcTab
+import com.android.purebilibili.feature.dynamic.shouldIncludeDynamicItemInVideoTab
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -198,8 +203,17 @@ object DynamicRepository {
         updateBaseline: String = "",
         hostMid: Long? = null,
     ): Result<DynamicFeedFetchResult> = withContext(Dispatchers.IO) {
+        TokenManager.awaitRestore()
         val identity = TokenManager.accountIdentity.value
         try {
+            if (!TokenManager.sessDataCache.isNullOrBlank()) {
+                try {
+                    BuvidManager.ensureWebRiskCookies(forceRefresh = false)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                }
+            }
             val blockGoods = goodsDynamicFilterEnabled()
             val items = mutableListOf<DynamicItem>()
             val useBaseline = hostMid == null && offset.isBlank() && updateBaseline.isNotBlank()
@@ -209,9 +223,10 @@ object DynamicRepository {
             var pagesFetched = 0
             var receivedItemCount = 0
             var hasMore: Boolean
+            var webFailure: Exception? = null
             while (true) {
                 val previousOffset = requestOffset
-                val response = fetchDynamicFeedPageWithRetry {
+                val pageResult = fetchDynamicFeedPageWithRetry {
                     ensureCurrentAccount(identity)
                     if (hostMid != null) {
                         NetworkModule.dynamicApi.getUserDynamicFeed(
@@ -224,7 +239,14 @@ object DynamicRepository {
                             updateBaseline = updateBaseline.takeIf { useBaseline && pagesFetched == 0 }.orEmpty()
                         )
                     }
-                }.getOrThrow()
+                }
+                val response = pageResult.getOrNull()
+                if (response == null) {
+                    webFailure = pageResult.exceptionOrNull() as? Exception
+                        ?: Exception(pageResult.exceptionOrNull()?.message ?: "加载失败")
+                    hasMore = false
+                    break
+                }
                 ensureCurrentAccount(identity)
                 val data = response.data
                 if (data == null) {
@@ -237,13 +259,7 @@ object DynamicRepository {
                 hasMore = data.has_more
                 receivedItemCount += data.items.size
                 // 折叠卡片仍保留在时间线中，供展开操作恢复对应内容。
-                items += data.items.filterNot { item ->
-                    val blocked = blockGoods && isGoodsDynamic(item)
-                    if (blocked) {
-                        recordFilteredDynamic(item, com.android.purebilibili.core.store.ContentFilterReason.GOODS_DYNAMIC)
-                    }
-                    blocked
-                }
+                items += filterDynamicItemsForFeed(data.items, type = "all", blockGoods = blockGoods)
                 pagesFetched += 1
                 val fetchNext = if (useBaseline) {
                     shouldContinueDynamicIncrementalFetch(receivedItemCount, updateNum, hasMore, previousOffset, requestOffset)
@@ -252,6 +268,24 @@ object DynamicRepository {
                 }
                 if (!fetchNext) break
             }
+
+            if (webFailure != null || (hostMid == null && !useBaseline && pagesFetched > 0 && items.isEmpty())) {
+                val fallback = if (hostMid == null && !useBaseline) {
+                    tryLoadPersonalGrpcFallback(
+                        identity = identity,
+                        type = type,
+                        initialOffset = offset,
+                        blockGoods = blockGoods,
+                    )
+                } else null
+                if (fallback != null && (webFailure != null || fallback.items.isNotEmpty())) {
+                    return@withContext Result.success(fallback)
+                }
+                if (webFailure != null) {
+                    throw webFailure
+                }
+            }
+
             val enriched = DynamicCommentPreviewRepository.enrich(items)
             ensureCurrentAccount(identity)
             Result.success(DynamicFeedFetchResult(
@@ -266,6 +300,82 @@ object DynamicRepository {
             throw cancelled
         } catch (failure: Exception) {
             Result.failure(failure)
+        }
+    }
+
+    private fun filterDynamicItemsForFeed(
+        rawItems: List<DynamicItem>,
+        type: String,
+        blockGoods: Boolean,
+    ): List<DynamicItem> = rawItems
+        .filter { item ->
+            when (type) {
+                "video" -> shouldIncludeDynamicItemInVideoTab(item)
+                "pgc" -> shouldIncludeDynamicItemInPgcTab(item)
+                "article" -> shouldIncludeDynamicItemInArticleTab(item)
+                else -> true
+            }
+        }
+        .filterNot { item ->
+            val blocked = blockGoods && isGoodsDynamic(item)
+            if (blocked) {
+                recordFilteredDynamic(item, com.android.purebilibili.core.store.ContentFilterReason.GOODS_DYNAMIC)
+            }
+            blocked
+        }
+
+    private suspend fun tryLoadPersonalGrpcFallback(
+        identity: AccountSessionIdentity,
+        type: String,
+        initialOffset: String,
+        blockGoods: Boolean,
+    ): DynamicFeedFetchResult? {
+        val mid = TokenManager.midCache?.takeIf { it > 0L } ?: return null
+        if (TokenManager.accessTokenCache.isNullOrBlank()) return null
+        return try {
+            val collected = mutableListOf<DynamicItem>()
+            var requestOffset = initialOffset
+            var pagesFetched = 0
+            var hasMore: Boolean
+            while (true) {
+                ensureCurrentAccount(identity)
+                val previousOffset = requestOffset
+                val page = DynamicPersonalFeedApi.load(
+                    hostUid = mid,
+                    offset = previousOffset,
+                    page = pagesFetched + 1,
+                )
+                ensureCurrentAccount(identity)
+                requestOffset = page.offset
+                hasMore = page.hasMore
+                collected += filterDynamicItemsForFeed(page.items, type = type, blockGoods = blockGoods)
+                pagesFetched += 1
+                if (!shouldContinueDynamicFetchAfterFilter(
+                        accumulatedVisibleCount = collected.size,
+                        hasMore = hasMore,
+                        previousOffset = previousOffset,
+                        nextOffset = requestOffset,
+                        pagesFetched = pagesFetched,
+                    )
+                ) {
+                    break
+                }
+            }
+            val enriched = DynamicCommentPreviewRepository.enrich(collected)
+            ensureCurrentAccount(identity)
+            DynamicFeedFetchResult(
+                items = enriched,
+                updateNum = 0,
+                usedUpdateBaseline = false,
+                nextOffset = requestOffset,
+                hasMore = hasMore,
+                updateBaseline = "",
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Logger.w("DynamicRepo", "gRPC dynamic fallback failed: ${error.message}")
+            null
         }
     }
 

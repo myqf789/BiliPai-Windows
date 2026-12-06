@@ -230,6 +230,9 @@ fun SettingsPageScaffold(
     val miuixWallpaperPage = LocalAppUiStyle.current == AppUiStyle.MIUIX &&
         LocalGlobalWallpaperBackdropVisible.current && pageBackgroundModifier == null
     val showsRootMovingWallpaper = LocalGlobalWallpaperBackdropVisible.current && LocalRootOwnsMovingWallpaper.current
+    val showSettingsThemeAtmosphere = pageBackgroundModifier == null &&
+        !showsRootMovingWallpaper &&
+        !LocalGlobalWallpaperBackdropVisible.current
     val usesTransparentChrome = pageBackgroundModifier != null || miuixWallpaperPage
     val headerMaterial = if (hazeState != null) {
         Modifier
@@ -351,6 +354,12 @@ fun SettingsPageScaffold(
                                 modifier = scrollModifier,
                                 contentAlignment = Alignment.TopCenter
                             ) {
+                                if (showSettingsThemeAtmosphere) {
+                                    com.android.purebilibili.core.theme.ThemeAtmosphereBackdrop(
+                                        showSkinTopArtwork = true,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
                                 LazyColumn(
                                     state = listState,
                                     modifier = Modifier
@@ -382,6 +391,12 @@ fun SettingsPageScaffold(
                                     modifier = scrollModifier,
                                     contentAlignment = Alignment.TopCenter
                                 ) {
+                                    if (showSettingsThemeAtmosphere) {
+                                        com.android.purebilibili.core.theme.ThemeAtmosphereBackdrop(
+                                            showSkinTopArtwork = true,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    }
                                     Column(
                                         modifier = Modifier
                                             .fillMaxHeight()

@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import com.android.purebilibili.core.ui.components.appVerticalScroll as verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -49,9 +50,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import coil3.compose.AsyncImage
+import com.android.purebilibili.core.plugin.skin.LocalUiSkinState
+import com.android.purebilibili.core.theme.ThemeAtmosphereSpec
+import com.android.purebilibili.core.theme.rememberThemeAtmosphereSpec
+import com.android.purebilibili.feature.home.localFileImageModel
 import com.android.purebilibili.feature.common.featureString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -87,6 +100,123 @@ internal fun performHomeSideBarItemTap(
     onClick()
 }
 
+internal data class SideBarSkinVisuals(
+    val backgroundImagePath: String? = null,
+    val bottomTrimImagePath: String? = null,
+    val tintColor: Color = Color.Unspecified,
+    val selectedAccentColor: Color = Color.Unspecified,
+    val hasSkinOverlay: Boolean = false,
+)
+
+internal fun resolveSideBarSkinVisuals(
+    bottomBarDecoration: BottomBarUiSkinDecoration?,
+    homeDecoration: HomeUiSkinDecoration?,
+): SideBarSkinVisuals {
+    val backgroundImagePath = homeDecoration?.sideBackgroundImagePath
+    val bottomTrimImagePath = homeDecoration?.sideBottomTrimImagePath
+        ?: bottomBarDecoration?.bottomTrimImagePath
+    val tintColor = listOfNotNull(
+        homeDecoration?.sideBackgroundTint?.takeIf { it != Color.Transparent && it != Color.Unspecified },
+        bottomBarDecoration?.liquidGlassSurfaceTint?.takeIf { it != Color.Unspecified },
+        bottomBarDecoration?.bottomTrimTint?.takeIf { it != Color.Unspecified },
+        homeDecoration?.topAtmosphereTint?.takeIf { it != Color.Unspecified },
+    ).firstOrNull() ?: Color.Unspecified
+    val selectedAccentColor = listOfNotNull(
+        bottomBarDecoration?.bottomSelectedTint?.takeIf { it != Color.Unspecified },
+        bottomBarDecoration?.bottomTrimAccent?.takeIf { it != Color.Unspecified },
+        homeDecoration?.topAtmosphereTint?.takeIf { it != Color.Unspecified },
+    ).firstOrNull() ?: Color.Unspecified
+    val hasSkinOverlay = !backgroundImagePath.isNullOrBlank() ||
+        !bottomTrimImagePath.isNullOrBlank() ||
+        tintColor != Color.Unspecified
+    return SideBarSkinVisuals(
+        backgroundImagePath = backgroundImagePath,
+        bottomTrimImagePath = bottomTrimImagePath,
+        tintColor = tintColor,
+        selectedAccentColor = selectedAccentColor,
+        hasSkinOverlay = hasSkinOverlay,
+    )
+}
+
+private val SideBarBottomTrimTopFeatherBrush = Brush.verticalGradient(
+    0.00f to Color.Transparent,
+    0.35f to Color.Black.copy(alpha = 0.55f),
+    0.72f to Color.Black,
+    1.00f to Color.Black,
+)
+
+@Composable
+private fun BoxScope.SideBarSkinAtmosphereLayer(
+    visuals: SideBarSkinVisuals,
+    atmosphereSpec: ThemeAtmosphereSpec,
+    isDark: Boolean,
+) {
+    val ambientWashColor = if (visuals.tintColor != Color.Unspecified) {
+        visuals.tintColor
+    } else {
+        atmosphereSpec.primaryGlow
+    }
+    val topAlpha = if (visuals.tintColor != Color.Unspecified) {
+        if (isDark) 0.16f else 0.14f
+    } else {
+        if (isDark) 0.10f else 0.07f
+    }
+    val bottomAlpha = if (visuals.tintColor != Color.Unspecified) {
+        if (isDark) 0.22f else 0.18f
+    } else {
+        if (isDark) 0.12f else 0.08f
+    }
+    Box(
+        modifier = Modifier
+            .matchParentSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        ambientWashColor.copy(alpha = topAlpha),
+                        Color.Transparent,
+                        ambientWashColor.copy(alpha = bottomAlpha),
+                    )
+                )
+            )
+            .clearAndSetSemantics {},
+    )
+    visuals.backgroundImagePath?.takeIf { it.isNotBlank() }?.let { bgPath ->
+        AsyncImage(
+            model = localFileImageModel(bgPath),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alpha = if (isDark) 0.18f else 0.22f,
+            modifier = Modifier
+                .matchParentSize()
+                .clearAndSetSemantics {},
+        )
+    }
+    visuals.bottomTrimImagePath?.takeIf { it.isNotBlank() }?.let { trimPath ->
+        AsyncImage(
+            model = localFileImageModel(trimPath),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alignment = Alignment.BottomCenter,
+            alpha = if (isDark) 0.34f else 0.44f,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .heightIn(max = AppSpacingTokens.TripleExtraLarge * 2)
+                .graphicsLayer {
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(
+                        brush = SideBarBottomTrimTopFeatherBrush,
+                        blendMode = BlendMode.DstIn,
+                    )
+                }
+                .clearAndSetSemantics {},
+        )
+    }
+}
+
 @Composable
 fun FrostedSideBar(
     currentItem: BottomNavItem = BottomNavItem.HOME,
@@ -114,6 +244,12 @@ fun FrostedSideBar(
     if (foldPosture == AppFoldPosture.Tabletop) {
         return
     }
+    val uiSkinState = LocalUiSkinState.current
+    val homeSkinDecoration = rememberHomeUiSkinDecoration(uiSkinState)
+    val skinVisuals = remember(uiSkinDecoration, homeSkinDecoration) {
+        resolveSideBarSkinVisuals(uiSkinDecoration, homeSkinDecoration)
+    }
+    val atmosphereSpec = rememberThemeAtmosphereSpec()
     val groupedModifier = modifier.focusGroup()
     ProvideBottomBarSkinMotion(uiSkinDecoration) {
         if (rememberAppNavigationCapabilities().usePlatformSideRail) {
@@ -128,6 +264,8 @@ fun FrostedSideBar(
                 visibleItems = visibleItems,
                 itemLabels = itemLabels,
                 uiSkinDecoration = uiSkinDecoration,
+                skinVisuals = skinVisuals,
+                atmosphereSpec = atmosphereSpec,
                 sidebarExpanded = sidebarExpanded,
                 onSidebarExpandedChange = onSidebarExpandedChange,
                 onToggleSidebar = onToggleSidebar,
@@ -136,7 +274,7 @@ fun FrostedSideBar(
         } else if (
             com.android.purebilibili.core.theme.LocalAppUiStyle.current == com.android.purebilibili.core.theme.AppUiStyle.MATERIAL3 &&
             !com.android.purebilibili.core.ui.LocalAppThemeConfig.current.liquidGlassEnabled &&
-            uiSkinDecoration == null && itemColorIndices.isEmpty()
+            uiSkinDecoration == null && !skinVisuals.hasSkinOverlay && itemColorIndices.isEmpty()
         ) {
             MaterialSideBar(
                 currentItem = currentItem,
@@ -164,6 +302,8 @@ fun FrostedSideBar(
                 visibleItems = visibleItems,
                 itemLabels = itemLabels,
                 uiSkinDecoration = uiSkinDecoration,
+                skinVisuals = skinVisuals,
+                atmosphereSpec = atmosphereSpec,
                 sidebarExpanded = sidebarExpanded,
                 onSidebarExpandedChange = onSidebarExpandedChange,
                 onToggleSidebar = onToggleSidebar,
@@ -185,6 +325,8 @@ private fun MiuixSideBar(
     visibleItems: List<BottomNavItem>,
     itemLabels: Map<String, String>,
     uiSkinDecoration: BottomBarUiSkinDecoration?,
+    skinVisuals: SideBarSkinVisuals,
+    atmosphereSpec: ThemeAtmosphereSpec,
     sidebarExpanded: Boolean,
     onSidebarExpandedChange: (Boolean) -> Unit,
     onToggleSidebar: (() -> Unit)?,
@@ -197,11 +339,12 @@ private fun MiuixSideBar(
             foldPosture = LocalAppWindowAdaptiveInfo.current.posture,
         ),
     )
+    val isDark = com.android.purebilibili.core.ui.isAppInDarkTheme()
     val chromeBackground = AppSurfaceTokens.surface()
     val globalWallpaperVisible = LocalGlobalWallpaperBackdropVisible.current
     val blurIntensity = com.android.purebilibili.core.ui.blur.currentUnifiedBlurIntensity()
     val backgroundAlpha = com.android.purebilibili.core.ui.blur.BlurStyles.getBackgroundAlpha(blurIntensity)
-    val railColor = if (hazeState != null) {
+    val railBaseColor = if (hazeState != null) {
         val rawColor = chromeBackground.copy(alpha = backgroundAlpha)
         if (globalWallpaperVisible) {
             val protectiveColor = resolveGlobalWallpaperProtectiveColor(
@@ -216,29 +359,46 @@ private fun MiuixSideBar(
     } else {
         chromeBackground
     }
+    val railColor = if (skinVisuals.hasSkinOverlay) {
+        railBaseColor.copy(alpha = minOf(railBaseColor.alpha, 0.76f))
+    } else {
+        railBaseColor.copy(alpha = minOf(railBaseColor.alpha, 0.92f))
+    }
     var lastHomeClickMs by remember { mutableLongStateOf(0L) }
     var lastDynamicClickMs by remember { mutableLongStateOf(0L) }
 
-    AppPlatformNavigationRail(
-        expanded = expandable,
-        initiallyExpanded = sidebarExpanded,
-        onExpandedChange = onSidebarExpandedChange,
+    Box(
         modifier = modifier
             .fillMaxHeight()
             .then(
                 if (hazeState != null) {
                     Modifier.unifiedBlur(hazeState, shape = androidx.compose.ui.graphics.RectangleShape)
                 } else {
-                    Modifier
+                    Modifier.background(chromeBackground)
                 }
             ),
-        color = railColor,
-        showDivider = true,
     ) {
+        SideBarSkinAtmosphereLayer(
+            visuals = skinVisuals,
+            atmosphereSpec = atmosphereSpec,
+            isDark = isDark,
+        )
+        AppPlatformNavigationRail(
+            expanded = expandable,
+            initiallyExpanded = sidebarExpanded,
+            onExpandedChange = onSidebarExpandedChange,
+            modifier = Modifier.fillMaxHeight(),
+            color = railColor,
+            showDivider = true,
+        ) {
         visibleItems.forEachIndexed { itemIndex, item ->
             val isSelected = item == currentItem
             val itemLabel = resolveBottomNavItemLabel(item, itemLabels)
-            val skinIconPath = uiSkinDecoration?.iconPathFor(item, selected = isSelected)
+            val skinIconPath = uiSkinDecoration?.iconPathFor(
+                item = item,
+                selected = isSelected,
+                visibleItems = visibleItems,
+            )
             val itemModifier = if (itemIndex == 0) firstItemModifier else Modifier
             val selectionTransform = rememberNavigationSelectionTransform(
                 selected = isSelected,
@@ -325,6 +485,7 @@ private fun MiuixSideBar(
                 label = "切换到底栏",
             )
         }
+        }
     }
 }
 
@@ -408,6 +569,8 @@ private fun FrostedSideBarContent(
     visibleItems: List<BottomNavItem>,
     itemLabels: Map<String, String>,
     uiSkinDecoration: BottomBarUiSkinDecoration?,
+    skinVisuals: SideBarSkinVisuals,
+    atmosphereSpec: ThemeAtmosphereSpec,
     sidebarExpanded: Boolean,
     onSidebarExpandedChange: (Boolean) -> Unit,
     onToggleSidebar: (() -> Unit)?,
@@ -421,11 +584,12 @@ private fun FrostedSideBarContent(
         foldPosture = LocalAppWindowAdaptiveInfo.current.posture,
     )
     val isExpanded = canExpand && sidebarExpanded
+    val isDark = com.android.purebilibili.core.ui.isAppInDarkTheme()
     val blurIntensity = com.android.purebilibili.core.ui.blur.currentUnifiedBlurIntensity()
     val backgroundAlpha = com.android.purebilibili.core.ui.blur.BlurStyles.getBackgroundAlpha(blurIntensity)
     val chromeBackground = AppSurfaceTokens.chromeBackground()
     val globalWallpaperVisible = LocalGlobalWallpaperBackdropVisible.current
-    val sideBarContainerColor = if (hazeState != null) {
+    val baseContainerColor = if (hazeState != null) {
         val rawColor = chromeBackground.copy(alpha = backgroundAlpha)
         if (globalWallpaperVisible) {
             val protectiveColor = resolveGlobalWallpaperProtectiveColor(
@@ -439,6 +603,11 @@ private fun FrostedSideBarContent(
         }
     } else {
         chromeBackground.copy(alpha = 0.95f)
+    }
+    val sideBarContainerColor = if (skinVisuals.tintColor != Color.Unspecified) {
+        lerp(baseContainerColor, skinVisuals.tintColor.copy(alpha = baseContainerColor.alpha), 0.14f)
+    } else {
+        baseContainerColor
     }
 
     val collapsedWidth = AppSpacingTokens.TripleExtraLarge + AppSpacingTokens.DoubleExtraLarge
@@ -478,6 +647,12 @@ private fun FrostedSideBarContent(
             )
         }
     ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+        SideBarSkinAtmosphereLayer(
+            visuals = skinVisuals,
+            atmosphereSpec = atmosphereSpec,
+            isDark = isDark,
+        )
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -522,9 +697,14 @@ private fun FrostedSideBarContent(
                 val isSelected = item == currentItem
                 val itemLabel = resolveBottomNavItemLabel(item, itemLabels)
 
-                val primaryColor = AppContentColors.accent()
+                val primaryColor = skinVisuals.selectedAccentColor.takeIf { it != Color.Unspecified }
+                    ?: AppContentColors.accent()
                 val unselectedColor = AppContentColors.primaryText().copy(alpha = 0.65f)
-                val skinIconPath = uiSkinDecoration?.iconPathFor(item, selected = isSelected)
+                val skinIconPath = uiSkinDecoration?.iconPathFor(
+                    item = item,
+                    selected = isSelected,
+                    visibleItems = visibleItems,
+                )
                 val selectionTransform = rememberNavigationSelectionTransform(
                     selected = isSelected,
                     label = "${item.name}_md3_side_bar",
@@ -692,6 +872,7 @@ private fun FrostedSideBarContent(
                     )
                 }
             }
+        }
         }
     }
 }

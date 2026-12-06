@@ -222,12 +222,39 @@ object TokenManager {
                     val prefs = appContext.dataStore.data.first()
                     val dsSess = prefs[SESSDATA_KEY]?.let(SessionStorageCipher::decrypt)
                     val dsBuvid = prefs[BUVID3_KEY]?.let(SessionStorageCipher::decrypt)
+                    val dsMid = prefs[MID_KEY]?.takeIf { it > 0L }
+                    val dsCsrf = prefs[CSRF_KEY]?.let(SessionStorageCipher::decrypt)
+                    val dsAccess = prefs[ACCESS_KEY]?.let(SessionStorageCipher::decrypt)
+                    val dsRefresh = prefs[REFRESH_KEY]?.let(SessionStorageCipher::decrypt)
+                    val dsPlatform = prefs[PLATFORM_KEY]?.takeIf { it.isNotBlank() }
 
-                    // 更新内存 -  [修复] 只有 DataStore 有值时才更新，避免覆盖 SP 的备份值
-                    if (!dsSess.isNullOrEmpty() && dsSess != sessDataCache) {
+                    // 更新内存 - [修复] DataStore 恢复完整会话字段，避免仅恢复 SESSDATA 而丢失 mid/csrf/token
+                    if (!dsSess.isNullOrEmpty()) {
+                        var identityChanged = false
                         synchronized(this@TokenManager) {
-                            sessDataCache = dsSess
-                            publishAccountIdentity()
+                            if (dsSess != sessDataCache) {
+                                sessDataCache = dsSess
+                                identityChanged = true
+                            }
+                            if (dsMid != null && midCache != dsMid) {
+                                midCache = dsMid
+                                identityChanged = true
+                            }
+                            if (!dsCsrf.isNullOrEmpty() && csrfCache.isNullOrEmpty()) {
+                                csrfCache = dsCsrf
+                            }
+                            if (!dsAccess.isNullOrEmpty() && accessTokenCache.isNullOrEmpty()) {
+                                accessTokenCache = dsAccess
+                            }
+                            if (!dsRefresh.isNullOrEmpty() && refreshTokenCache.isNullOrEmpty()) {
+                                refreshTokenCache = dsRefresh
+                            }
+                            if (dsPlatform != null && (identityChanged || accessTokenPlatformCache.isBlank())) {
+                                accessTokenPlatformCache = dsPlatform
+                            }
+                            if (identityChanged) {
+                                publishAccountIdentity()
+                            }
                         }
                     }
 
@@ -239,13 +266,15 @@ object TokenManager {
                     }
 
                     val sp = KeyValueStoreFactory.open(appContext, SP_NAME)
-                    //  数据同步：如果 DataStore 有值但 SP 没值 (或值不同)，同步写入 SP (从 V1 迁移到 V2)
-                    if (sessDataCache != null && sessDataCache != sp.getString(SP_KEY_SESS, null)) {
+                    val spSess = sp.getString(SP_KEY_SESS, null)?.let(SessionStorageCipher::decrypt)
+                    val spBuvid = sp.getString(SP_KEY_BUVID, null)?.let(SessionStorageCipher::decrypt)
+                    // 数据同步：如果 DataStore 有值但 SP 解密值不同，同步写入 SP (从 V1 迁移到 V2)
+                    if (sessDataCache != null && sessDataCache != spSess) {
                         sessDataCache?.let(SessionStorageCipher::encrypt)?.let { encrypted ->
                             sp.edit { putString(SP_KEY_SESS, encrypted) }
                         }
                     }
-                    if (buvid3Cache != null && buvid3Cache != sp.getString(SP_KEY_BUVID, null)) {
+                    if (buvid3Cache != null && buvid3Cache != spBuvid) {
                         buvid3Cache?.let(SessionStorageCipher::encrypt)?.let { encrypted ->
                             sp.edit { putString(SP_KEY_BUVID, encrypted) }
                         }
@@ -469,6 +498,7 @@ object TokenManager {
             }
             if (accountChanged || forceEvictHttpCache) {
                 com.android.purebilibili.core.network.NetworkModule.clearRuntimeCookies()
+                com.android.purebilibili.core.network.WbiKeyManager.invalidateCache()
                 com.android.purebilibili.core.network.NetworkModule.evictHttpCache(context)
             }
 
@@ -524,6 +554,7 @@ object TokenManager {
                 lastNotificationPreferences = null
             }
             com.android.purebilibili.core.network.NetworkModule.clearRuntimeCookies()
+            com.android.purebilibili.core.network.WbiKeyManager.invalidateCache()
             if (shouldClearPlaybackAccountClient()) {
                 com.android.purebilibili.core.network.NetworkModule.clearPlaybackAccountClient()
             }

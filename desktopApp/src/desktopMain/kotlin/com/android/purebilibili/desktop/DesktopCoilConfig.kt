@@ -1,13 +1,22 @@
 package com.android.purebilibili.desktop
 
+import coil3.EventListener
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.CachePolicy
+import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.size.Precision
+import com.android.purebilibili.core.network.NetworkModule
+import com.android.purebilibili.core.platform.PlatformLog
+import com.android.purebilibili.core.util.BiliImageQualityInterceptor
+import okhttp3.Dispatcher
+import okhttp3.OkHttpClient
 import okio.Path.Companion.toOkioPath
 import java.nio.file.Files
 import java.nio.file.Path
@@ -38,6 +47,17 @@ object DesktopCoilConfig {
         }
     }
 
+    private val imageCallFactory: OkHttpClient by lazy {
+        NetworkModule.okHttpClient.newBuilder()
+            .dispatcher(
+                Dispatcher().apply {
+                    maxRequests = 32
+                    maxRequestsPerHost = 16
+                }
+            )
+            .build()
+    }
+
     fun buildImageLoader(
         context: PlatformContext,
         imageCacheDir: Path,
@@ -48,6 +68,10 @@ object DesktopCoilConfig {
             MAX_ALLOWED_MEMORY_CACHE_BYTES,
         )
         return ImageLoader.Builder(context)
+            .components {
+                add(BiliImageQualityInterceptor())
+                add(OkHttpNetworkFetcherFactory(callFactory = { imageCallFactory }))
+            }
             .memoryCache {
                 MemoryCache.Builder()
                     .maxSizeBytes(boundedMemoryBytes)
@@ -59,9 +83,18 @@ object DesktopCoilConfig {
                     .maxSizeBytes(DEFAULT_DISK_CACHE_MAX_BYTES)
                     .build()
             }
+            .memoryCachePolicy(CachePolicy.ENABLED)
+            .diskCachePolicy(CachePolicy.ENABLED)
             // Allow component-dimension downsampling to keep decoded bitmaps compact on Win10.
             .precision(Precision.INEXACT)
             .crossfade(false)
+            .eventListener(
+                object : EventListener() {
+                    override fun onError(request: ImageRequest, result: ErrorResult) {
+                        PlatformLog.w("DesktopCoil", "Image load failed: ${request.data}", result.throwable)
+                    }
+                }
+            )
             .build()
     }
 

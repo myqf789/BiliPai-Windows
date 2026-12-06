@@ -1,5 +1,13 @@
 package com.android.purebilibili.desktop.shell
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -56,14 +64,20 @@ import com.android.purebilibili.core.platform.LocalPlatformContext
 import com.android.purebilibili.core.platform.PlatformToastBridge
 import com.android.purebilibili.core.player.DefaultPlaybackHeaders
 import com.android.purebilibili.core.player.PlaybackMediaSource
+import com.android.purebilibili.core.plugin.skin.LocalUiSkinState
 import com.android.purebilibili.core.store.HomeTopTabSettings
 import com.android.purebilibili.core.store.SettingsManager
 import com.android.purebilibili.core.store.TokenManager
+import com.android.purebilibili.core.theme.rememberThemeAtmosphereSpec
+import com.android.purebilibili.core.theme.themeAtmosphereBackground
 import com.android.purebilibili.core.ui.AppContentColors
 import com.android.purebilibili.core.ui.AppShapes
 import com.android.purebilibili.core.ui.AppSurfaceTokens
+import com.android.purebilibili.core.ui.AppThemeConfig
 import com.android.purebilibili.core.ui.ContainerLevel
+import com.android.purebilibili.core.ui.LocalAppThemeConfig
 import com.android.purebilibili.core.ui.LocalMainHazeState
+import com.android.purebilibili.core.ui.LocalSystemReduceMotion
 import com.android.purebilibili.core.ui.components.AppButton
 import com.android.purebilibili.core.ui.components.AppCard
 import com.android.purebilibili.core.ui.components.AppSurface
@@ -116,6 +130,8 @@ import com.android.purebilibili.feature.home.HomeHeaderControl
 import com.android.purebilibili.feature.home.HomeScreen
 import com.android.purebilibili.feature.home.HomeViewModel
 import com.android.purebilibili.feature.home.WeeklySeriesScreen
+import com.android.purebilibili.feature.home.components.rememberDynamicPublishSkinDecoration
+import com.android.purebilibili.feature.home.components.rememberHomeUiSkinDecoration
 import com.android.purebilibili.feature.home.subscription.SubscriptionBottomTabScreen
 import com.android.purebilibili.feature.list.BaseListViewModel
 import com.android.purebilibili.feature.list.CommonListScreen
@@ -297,26 +313,64 @@ internal fun DesktopFeatureRouteHost(
     onNavigate: (BiliPaiNavKey) -> Unit,
     onReplaceTop: (BiliPaiNavKey) -> Unit,
     onBack: () -> Unit,
+    appThemeConfig: AppThemeConfig = LocalAppThemeConfig.current,
 ) {
-    if (isDesktopPlayerRoute(currentKey)) {
-        DesktopPlayerRouteWorkspace(
-            key = currentKey,
-            controller = controller,
-            powerController = powerController,
-            layoutSpec = layoutSpec,
-            pipActive = pipActive,
-            narrowPaneTab = narrowPaneTab,
-            onNarrowPaneTabChange = onNarrowPaneTabChange,
-            dualPaneSideTab = dualPaneSideTab,
-            onDualPaneSideTabChange = onDualPaneSideTabChange,
-            onRestoreFromPiP = onRestoreFromPiP,
-            onRequestFullscreenToggle = onRequestFullscreenToggle,
-            onNavigate = onNavigate,
-            onBack = onBack,
-        )
-        return
-    }
+    val animationsEnabled = appThemeConfig.uiEntranceAnimationEnabled &&
+        !LocalSystemReduceMotion.current
 
+    AnimatedContent(
+        targetState = currentKey,
+        transitionSpec = {
+            if (
+                !animationsEnabled ||
+                isDesktopPlayerRoute(targetState) ||
+                isDesktopPlayerRoute(initialState)
+            ) {
+                EnterTransition.None togetherWith ExitTransition.None
+            } else {
+                (fadeIn(animationSpec = tween(180)) +
+                    slideInHorizontally(animationSpec = tween(220)) { it / 16 }) togetherWith
+                    fadeOut(animationSpec = tween(140))
+            }
+        },
+        label = "desktopRouteContent",
+    ) { routeKey ->
+        if (isDesktopPlayerRoute(routeKey)) {
+            DesktopPlayerRouteWorkspace(
+                key = routeKey,
+                controller = controller,
+                powerController = powerController,
+                layoutSpec = layoutSpec,
+                pipActive = pipActive,
+                narrowPaneTab = narrowPaneTab,
+                onNarrowPaneTabChange = onNarrowPaneTabChange,
+                dualPaneSideTab = dualPaneSideTab,
+                onDualPaneSideTabChange = onDualPaneSideTabChange,
+                onRestoreFromPiP = onRestoreFromPiP,
+                onRequestFullscreenToggle = onRequestFullscreenToggle,
+                onNavigate = onNavigate,
+                onBack = onBack,
+            )
+        } else {
+            DesktopNonPlayerRouteContent(
+                currentKey = routeKey,
+                controller = controller,
+                onNavigate = onNavigate,
+                onReplaceTop = onReplaceTop,
+                onBack = onBack,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DesktopNonPlayerRouteContent(
+    currentKey: BiliPaiNavKey,
+    controller: DesktopPlayerSessionController,
+    onNavigate: (BiliPaiNavKey) -> Unit,
+    onReplaceTop: (BiliPaiNavKey) -> Unit,
+    onBack: () -> Unit,
+) {
     val context = LocalPlatformContext.current
     val scope = rememberCoroutineScope()
     val homeViewModel: HomeViewModel = viewModel()
@@ -424,6 +478,7 @@ internal fun DesktopFeatureRouteHost(
             }
 
             is BiliPaiNavKey.Dynamic -> {
+                val publishSkinDecoration = rememberDynamicPublishSkinDecoration(LocalUiSkinState.current)
                 DynamicScreen(
                     onVideoClick = { bvid -> onNavigate(BiliPaiNavKey.VideoDetail(bvid = bvid)) },
                     onBangumiClick = { seasonId, epId ->
@@ -454,6 +509,8 @@ internal fun DesktopFeatureRouteHost(
                     onOpenLink = { url -> openBilibiliLinkOnDesktop(url, onNavigate) },
                     onBack = onBack,
                     onLoginClick = { onNavigate(BiliPaiNavKey.Login) },
+                    publishSkinDecoration = publishSkinDecoration,
+                    globalHazeState = mainHazeState,
                 )
             }
 
@@ -667,6 +724,7 @@ internal fun DesktopFeatureRouteHost(
 
             is BiliPaiNavKey.Profile,
             is BiliPaiNavKey.ProfileAccountEdit -> {
+                val homeUiSkinDecoration = rememberHomeUiSkinDecoration(LocalUiSkinState.current)
                 ProfileScreen(
                     initialEditAccount = currentKey is BiliPaiNavKey.ProfileAccountEdit,
                     onBack = onBack,
@@ -694,6 +752,10 @@ internal fun DesktopFeatureRouteHost(
                         onNavigate(BiliPaiNavKey.BangumiDetail(seasonId = seasonId, epId = epId))
                     },
                     onBangumiMoreClick = { onNavigate(BiliPaiNavKey.Bangumi(initialType = 1)) },
+                    skinBackgroundImagePath = homeUiSkinDecoration?.profileBackgroundImagePath,
+                    skinSquaredBackgroundImagePath = homeUiSkinDecoration?.profileSquaredBackgroundImagePath,
+                    skinVideoBackgroundPath = homeUiSkinDecoration?.profileVideoBackgroundPath,
+                    skinVideoPlayMode = homeUiSkinDecoration?.profileVideoPlayMode,
                 )
             }
 
@@ -1448,6 +1510,7 @@ internal fun DesktopFeatureRouteHost(
                     viewModel = settingsViewModel,
                     onBack = onBack,
                     onNavigateToIconSettings = { onNavigate(BiliPaiNavKey.IconSettings) },
+                    onOpenSkinCatalog = { onNavigate(BiliPaiNavKey.PluginSkinCatalog) },
                 )
             }
 
@@ -2034,9 +2097,13 @@ private fun DesktopPlayerCompanionPanel(
             }
     }
 
+    val atmosphereSpec = rememberThemeAtmosphereSpec()
     Column(
         modifier = modifier
-            .background(AppSurfaceTokens.chromeBackground())
+            .themeAtmosphereBackground(
+                spec = atmosphereSpec,
+                baseColor = AppSurfaceTokens.chromeBackground(),
+            )
             .border(width = 0.5.dp, color = AppSurfaceTokens.divider()),
     ) {
         Row(

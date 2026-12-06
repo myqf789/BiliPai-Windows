@@ -20,6 +20,8 @@ actual fun platformSdkInt(): Int = 33
 
 actual fun platformSupportsGraphicsBlurEffect(): Boolean = true
 
+actual fun platformSupportsOffscreenBackdropCapture(): Boolean = false
+
 actual fun platformDynamicDarkColorScheme(context: PlatformContext): ColorScheme? = null
 
 actual fun platformDynamicLightColorScheme(context: PlatformContext): ColorScheme? = null

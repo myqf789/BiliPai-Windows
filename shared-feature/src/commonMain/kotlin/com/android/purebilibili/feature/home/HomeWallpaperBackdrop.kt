@@ -151,7 +151,14 @@ fun HomeWallpaperBackdrop(
             .fillMaxSize()
             .background(baseColor)
     ) {
-        if (!appearance.visible) return@Box
+        if (!appearance.visible) {
+            com.android.purebilibili.core.theme.ThemeAtmosphereBackdrop(
+                baseColor = baseColor,
+                showSkinTopArtwork = true,
+                modifier = Modifier.fillMaxSize(),
+            )
+            return@Box
+        }
 
         val selection = LocalHomeWallpaperSelection.current
         val isTablet = LocalWindowSizeClass.current.isTablet

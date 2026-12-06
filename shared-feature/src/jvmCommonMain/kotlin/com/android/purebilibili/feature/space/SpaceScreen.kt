@@ -993,6 +993,12 @@ fun SpaceScreen(
                                 .globalWallpaperAwareBackground(MaterialTheme.colorScheme.surface)
                                 .commentThreadNavigationBlur { spaceCommentBlurProgress },
                         ) {
+                        if (!com.android.purebilibili.core.ui.LocalGlobalWallpaperBackdropVisible.current) {
+                            com.android.purebilibili.core.theme.ThemeAtmosphereBackdrop(
+                                showSkinTopArtwork = false,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                         SpaceContent(
                             state = state,
                             gridState = gridState,

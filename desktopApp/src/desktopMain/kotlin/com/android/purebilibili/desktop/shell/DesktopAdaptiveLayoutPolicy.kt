@@ -2,6 +2,10 @@ package com.android.purebilibili.desktop.shell
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.android.purebilibili.core.store.AppNavigationSettings
+import com.android.purebilibili.core.store.HomeSettings
+import com.android.purebilibili.core.store.navigation.PhoneDockPlacement
+import com.android.purebilibili.core.store.navigation.SidebarPlacement
 import com.android.purebilibili.core.util.AppDisplayContext
 import com.android.purebilibili.core.util.AppWindowAdaptiveInfo
 import com.android.purebilibili.core.util.WindowSizeClass
@@ -88,6 +92,12 @@ enum class DesktopDualPaneSideTab(val label: String) {
     CONTROLS("播放控制"),
 }
 
+enum class DesktopNavigationBarLayoutMode {
+    LEFT_SIDEBAR,
+    RIGHT_SIDEBAR,
+    BOTTOM_DOCK,
+}
+
 data class DesktopAdaptiveLayoutSpec(
     val widthDp: Dp,
     val isDualPane: Boolean,
@@ -102,6 +112,24 @@ object DesktopAdaptiveLayoutPolicy {
     val SIDEBAR_WIDTH_DP: Dp = 352.dp
 
     fun isDualPaneWidth(widthDp: Dp): Boolean = widthDp >= DUAL_PANE_BREAKPOINT_DP
+
+    fun resolveNavigationLayoutMode(
+        navigationSettings: AppNavigationSettings,
+        @Suppress("UNUSED_PARAMETER") homeSettings: HomeSettings = HomeSettings(),
+    ): DesktopNavigationBarLayoutMode {
+        return if (navigationSettings.tabletUseSidebar) {
+            when (navigationSettings.sidebarPlacement) {
+                SidebarPlacement.Right -> DesktopNavigationBarLayoutMode.RIGHT_SIDEBAR
+                SidebarPlacement.Left -> DesktopNavigationBarLayoutMode.LEFT_SIDEBAR
+            }
+        } else {
+            when (navigationSettings.phoneDockPlacement) {
+                PhoneDockPlacement.Left -> DesktopNavigationBarLayoutMode.LEFT_SIDEBAR
+                PhoneDockPlacement.Right -> DesktopNavigationBarLayoutMode.RIGHT_SIDEBAR
+                PhoneDockPlacement.Horizontal -> DesktopNavigationBarLayoutMode.BOTTOM_DOCK
+            }
+        }
+    }
 
     fun resolveLayoutSpec(widthDp: Dp): DesktopAdaptiveLayoutSpec {
         val dualPane = isDualPaneWidth(widthDp)

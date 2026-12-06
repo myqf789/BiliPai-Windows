@@ -4,5 +4,11 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import com.android.purebilibili.core.platform.PlatformContext
 
-actual fun readSeedWallpaperColorScheme(context: PlatformContext, isDark: Boolean): ColorScheme =
-    createSeedColorScheme(seedColor = Color(0xFFFB7299), style = SeedPaletteStyle.Standard, isDark = isDark)
+actual fun readSeedWallpaperColorScheme(context: PlatformContext, isDark: Boolean): ColorScheme {
+    val seed = readSystemWallpaperSeed(context) ?: Color(0xFFFB7299)
+    return createSeedColorScheme(
+        seedColor = seed,
+        isDark = isDark,
+        style = SeedPaletteStyle.Standard,
+    )
+}

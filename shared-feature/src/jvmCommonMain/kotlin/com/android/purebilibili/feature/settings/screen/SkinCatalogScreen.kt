@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
@@ -45,6 +46,8 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.android.purebilibili.core.platform.LocalPlatformContext
 import com.android.purebilibili.core.platform.PlatformContext
+import com.android.purebilibili.core.platform.PlatformFilePicker
+import com.android.purebilibili.core.platform.PlatformToastBridge
 import com.android.purebilibili.core.plugin.skin.InstalledUiSkinPackage
 import com.android.purebilibili.core.plugin.skin.SkinCatalog
 import com.android.purebilibili.core.plugin.skin.SkinCatalogEntry
@@ -61,7 +64,9 @@ import com.android.purebilibili.core.store.SettingsManager
 import com.android.purebilibili.core.ui.AppContentColors
 import com.android.purebilibili.core.ui.AppShapes
 import com.android.purebilibili.core.ui.ContainerLevel
+import com.android.purebilibili.core.ui.components.AppAdaptiveSwitch
 import com.android.purebilibili.core.ui.components.AppCircularProgressIndicator
+import com.android.purebilibili.core.ui.components.AppIcon
 import com.android.purebilibili.core.ui.components.AppLazyVerticalGrid as LazyVerticalGrid
 import com.android.purebilibili.core.ui.components.AppLiquidAwareSearchField
 import com.android.purebilibili.core.ui.components.AppSurface
@@ -172,6 +177,50 @@ fun SkinCatalogScreen(
     val state by stateHolder.state.collectAsStateWithLifecycle()
     val uiSkinState by rememberUiSkinState(context)
     var installedPackages by remember { mutableStateOf(uiSkinStore.listInstalledPackages()) }
+    var isImportingLocalPackage by remember { mutableStateOf(false) }
+
+    val launchLocalSkinImport: () -> Unit = {
+        scope.launch {
+            val picked = PlatformFilePicker.pickOpenFile(
+                listOf("application/zip", "application/octet-stream", "*/*")
+            ) ?: return@launch
+            isImportingLocalPackage = true
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bytes = picked.source.readBytes()
+                        ?: throw IllegalArgumentException("无法读取装扮包文件")
+                    val importPackage = UiSkinImportPackageResolver.resolve(
+                        inputBytes = bytes,
+                        remotePackageFetcher = ::downloadUiSkinRemotePackage,
+                    ).getOrThrow()
+                    val preview = uiSkinStore.previewPackage(importPackage.packageBytes).getOrThrow()
+                    uiSkinStore.installPreview(preview, importPackage.packageBytes).getOrThrow()
+                }
+            }
+            isImportingLocalPackage = false
+            result.onSuccess { installed ->
+                installedPackages = uiSkinStore.listInstalledPackages()
+                UiSkinSettingsStore.setSelection(
+                    context = context,
+                    selection = UiSkinSelection(
+                        enabled = true,
+                        selectedSkinId = installed.skinId,
+                        selectedInstallId = installed.installId,
+                        disabledSurfaces = emptySet(),
+                        customFanNumber = uiSkinState.customFanNumber,
+                        tonePolicy = uiSkinState.tonePolicy,
+                    )
+                )
+                if (UiSkinSurface.PROFILE in installed.manifest.surfaces) {
+                    SettingsManager.setProfileBgUseSkin(context, true)
+                }
+                PlatformToastBridge.show(context, "已导入并启用装扮：${installed.displayName}")
+                onInstalled()
+            }.onFailure { error ->
+                PlatformToastBridge.show(context, resolveUiSkinImportErrorMessage(error.message))
+            }
+        }
+    }
 
     val installedByDisplayName = remember(installedPackages) {
         installedPackages.associateBy { it.displayName }
@@ -344,6 +393,93 @@ fun SkinCatalogScreen(
                         )
                     }
                 }
+                AppSurface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable(enabled = !isImportingLocalPackage) { launchLocalSkinImport() },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AppIcon(
+                            rememberSettingsVector("ph_folder_open_24", "ms_folder_open_24"),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        AppText(
+                            text = if (isImportingLocalPackage) "导入中…" else "导入 .bpskin",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                    }
+                }
+            }
+            uiSkinState.activeSkin?.let { activeSkin ->
+                AppSurface(
+                    shape = AppShapes.container(ContainerLevel.Card),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.88f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        AppIcon(
+                            rememberSettingsVector("ph_paint_brush_24", "ms_brush_fill_24"),
+                            contentDescription = null,
+                            tint = AppContentColors.accent(),
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            AppText(
+                                text = "当前装扮：${activeSkin.displayName}",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = AppContentColors.primaryText(),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            AppText(
+                                text = if (uiSkinState.enabled) {
+                                    "已全局生效（顶栏/侧栏/动态/个人空间/底栏）"
+                                } else {
+                                    "已安装，当前已停用"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = AppContentColors.secondaryText(),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        AppAdaptiveSwitch(
+                            checked = uiSkinState.enabled,
+                            onCheckedChange = { enabled ->
+                                UiSkinSettingsStore.setSelection(
+                                    context = context,
+                                    selection = UiSkinSelection(
+                                        enabled = enabled,
+                                        selectedSkinId = activeSkin.skinId,
+                                        selectedInstallId = activeSkin.installId,
+                                        disabledSurfaces = uiSkinState.disabledSurfaces,
+                                        customFanNumber = uiSkinState.customFanNumber,
+                                        tonePolicy = uiSkinState.tonePolicy,
+                                    )
+                                )
+                            },
+                        )
+                    }
+                }
             }
             if (filteredThemes.isEmpty()) {
                 Box(
@@ -427,6 +563,37 @@ fun SkinCatalogScreen(
                     }
                     stateHolder.closePreview()
                     onInstalled()
+                }
+            } else null,
+            onDisableExisting = if (existingInstalled != null && isActive) {
+                {
+                    UiSkinSettingsStore.setSelection(
+                        context = context,
+                        selection = UiSkinSelection(
+                            enabled = false,
+                            selectedSkinId = existingInstalled.skinId,
+                            selectedInstallId = existingInstalled.installId,
+                            disabledSurfaces = uiSkinState.disabledSurfaces,
+                            customFanNumber = uiSkinState.customFanNumber,
+                            tonePolicy = uiSkinState.tonePolicy,
+                        )
+                    )
+                    stateHolder.closePreview()
+                }
+            } else null,
+            onDeleteExisting = if (existingInstalled != null) {
+                {
+                    uiSkinStore.deleteInstalledPackage(existingInstalled.installId).onSuccess {
+                        installedPackages = uiSkinStore.listInstalledPackages()
+                        if (isActive) {
+                            UiSkinSettingsStore.setSelection(
+                                context = context,
+                                selection = UiSkinSelection(enabled = false)
+                            )
+                        }
+                        stateHolder.closePreview()
+                        PlatformToastBridge.show(context, "已卸载装扮：${existingInstalled.displayName}")
+                    }
                 }
             } else null,
             onInstall = { confirmInstall(entry, onInstalled) },
@@ -635,6 +802,8 @@ private fun SkinCatalogPreviewDialog(
     isActive: Boolean,
     onDismiss: () -> Unit,
     onActivateExisting: (() -> Unit)? = null,
+    onDisableExisting: (() -> Unit)? = null,
+    onDeleteExisting: (() -> Unit)? = null,
     onInstall: () -> Unit,
 ) {
     com.android.purebilibili.core.ui.AppAlertDialog(
@@ -657,6 +826,20 @@ private fun SkinCatalogPreviewDialog(
                     AppText(error, color = AppContentColors.error(), style = MaterialTheme.typography.bodySmall)
                 } else if (previewData != null) {
                     UiSkinCompositionPreview(data = previewData)
+                    if (!entry.colorSecondPage.isNullOrBlank() || !entry.tailColor.isNullOrBlank()) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AppText(
+                                text = "主题色板",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = AppContentColors.secondaryText(),
+                            )
+                            entry.colorSecondPage?.let { ColorChip(it) }
+                            entry.tailColor?.let { ColorChip(it) }
+                        }
+                    }
                     AppText(
                         text = "可点击上方胶囊切换预览「沉底原画」「悬浮液态玻璃」与「渐进模糊顶栏」三种实际装扮效果；安装后还可在插件中心单独开关任一部件。",
                         style = MaterialTheme.typography.bodySmall,
@@ -676,6 +859,7 @@ private fun SkinCatalogPreviewDialog(
         },
         confirmButton = {
             when {
+                isActive && onDisableExisting != null -> AppTextButton(onClick = onDisableExisting) { AppText("停用装扮") }
                 isActive -> AppTextButton(onClick = onDismiss) { AppText("当前生效中") }
                 onActivateExisting != null -> AppTextButton(onClick = onActivateExisting) { AppText("立即启用") }
                 installed -> AppTextButton(onClick = onDismiss) { AppText("完成") }
@@ -689,7 +873,14 @@ private fun SkinCatalogPreviewDialog(
         },
         dismissButton = {
             if (!installing) {
-                AppTextButton(onClick = onDismiss) { AppText("关闭") }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (onDeleteExisting != null) {
+                        AppTextButton(onClick = onDeleteExisting) {
+                            AppText("卸载", color = AppContentColors.error())
+                        }
+                    }
+                    AppTextButton(onClick = onDismiss) { AppText("关闭") }
+                }
             }
         }
     )

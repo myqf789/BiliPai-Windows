@@ -900,6 +900,7 @@ class DynamicViewModel : ViewModel() {
             config = PagingConfig(pageSize = 1, initialLoadSize = 1, prefetchDistance = 1, enablePlaceholders = false),
             sourceFactory = {
                 dynamicPagingSource { offset, _ ->
+                    TokenManager.awaitRestore()
                     DynamicRepository.loadDynamicPage(hostMid = uid, offset = offset).getOrThrow()
                 }
             },
@@ -1081,6 +1082,7 @@ class DynamicViewModel : ViewModel() {
                         ).incrementalPrependedCount > 0
                     },
                     loadPage = { offset, updateBaseline ->
+                        TokenManager.awaitRestore()
                         check(!TokenManager.sessDataCache.isNullOrEmpty()) { "未登录，请先登录" }
                         DynamicRepository.loadDynamicPage(
                             type = requestType, offset = offset, updateBaseline = updateBaseline

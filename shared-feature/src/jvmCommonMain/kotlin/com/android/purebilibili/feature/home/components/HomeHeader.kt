@@ -2622,6 +2622,24 @@ internal fun HomeHeader(
                         .clearAndSetSemantics {}
                 )
             }
+        } else if (uiSkinDecoration != null) {
+            val headerTint = (uiSkinDecoration.liquidGlassSurfaceTint ?: uiSkinDecoration.topAtmosphereTint)
+                .takeIf { it != Color.Unspecified }
+            if (headerTint != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .homeHeaderDeferredHeight(pinnedChromeContentHeightProvider)
+                        .background(
+                            Brush.verticalGradient(
+                                0.00f to headerTint.copy(alpha = if (isLightMode) 0.22f else 0.18f),
+                                0.65f to headerTint.copy(alpha = if (isLightMode) 0.10f else 0.08f),
+                                1.00f to Color.Transparent,
+                            )
+                        )
+                        .clearAndSetSemantics {}
+                )
+            }
         }
         CompositionLocalProvider(
             com.android.purebilibili.core.ui.LocalGlobalWallpaperBackdropVisible provides (

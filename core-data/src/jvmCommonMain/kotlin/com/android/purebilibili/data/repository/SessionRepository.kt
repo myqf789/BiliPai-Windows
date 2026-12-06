@@ -31,7 +31,8 @@ object SessionRepository {
         require(sessData.isNotBlank()) { "登录数据缺少 SESSDATA" }
         val resolvedMid = mid.takeIf { it > 0L } ?: cookies["DedeUserID"]?.toLongOrNull() ?: 0L
         val selectedBuvid = buvid3.ifBlank { cookies["buvid3"].orEmpty() }
-            .ifBlank { java.util.UUID.randomUUID().toString() + "infoc" }
+            .ifBlank { TokenManager.buvid3Cache.orEmpty() }
+            .ifBlank { java.util.UUID.randomUUID().toString().replace("-", "") + "infoc" }
         val session = AccountCookieSession.from(sessData, csrf, resolvedMid, selectedBuvid)
         AccountCookieStore.replace(context, session, cookies + session.seed)
         TokenManager.applyStoredSession(

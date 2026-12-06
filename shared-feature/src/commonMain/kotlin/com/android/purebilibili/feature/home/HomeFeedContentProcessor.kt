@@ -36,6 +36,13 @@ internal fun selectHomeFeedIncomingVideos(
     }
 }
 
+internal fun shouldCommitHomeFeedMerge(
+    incomingCount: Int,
+    mergedCount: Int,
+    useIncrementalRecommendRefresh: Boolean,
+    preserveLoadedPages: Boolean,
+): Boolean = incomingCount > 0 || ((useIncrementalRecommendRefresh || preserveLoadedPages) && mergedCount > 0)
+
 internal data class PreparedHomeFeedMerge(
     val incomingVideos: List<VideoItem>,
     val videos: kotlinx.collections.immutable.ImmutableList<VideoItem>,

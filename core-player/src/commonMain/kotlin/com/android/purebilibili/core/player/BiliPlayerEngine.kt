@@ -118,6 +118,8 @@ interface BiliPlayerEngine : AutoCloseable {
 
     fun setVideoEnabled(enabled: Boolean)
 
+    fun setHardwareDecodeEnabled(enabled: Boolean) {}
+
     fun setAnime4KShaders(paths: List<String>)
 
     fun addExternalSubtitle(path: String)

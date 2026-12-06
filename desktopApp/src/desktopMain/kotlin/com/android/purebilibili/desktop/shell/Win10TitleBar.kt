@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -94,46 +95,65 @@ fun Win10TitleBar(
                         awaitPointerEventScope {
                             while (true) {
                                 val event = awaitPointerEvent()
-                                if (event.type == PointerEventType.Press) {
+                                if (event.type == PointerEventType.Press && event.buttons.isPrimaryPressed) {
                                     val now = System.currentTimeMillis()
                                     if (now - lastClickMs <= 320L) {
                                         lastClickMs = 0L
                                         onToggleMaximize()
                                     } else {
                                         lastClickMs = now
-                                        if (window != null && Win10NativeWindowSupport.beginNativeWindowDrag(window)) {
-                                            // Native Win32 caption drag & Aero Snap took over.
+                                        if (window != null) {
+                                            Win10NativeWindowSupport.beginNativeWindowDrag(window)
                                         }
                                     }
                                 }
                             }
                         }
                     }
-                    .pointerInput(window, windowState) {
-                        detectDragGestures(
-                            onDragStart = {
-                                val pointer = runCatching { MouseInfo.getPointerInfo().location }.getOrNull()
-                                dragStartMouseX = pointer?.x ?: 0
-                                dragStartMouseY = pointer?.y ?: 0
-                                dragStartWindowX = windowState.position.x.value.toInt()
-                                dragStartWindowY = windowState.position.y.value.toInt()
-                            },
-                            onDrag = { change, _ ->
-                                change.consume()
-                                val pointer = runCatching { MouseInfo.getPointerInfo().location }.getOrNull()
-                                    ?: return@detectDragGestures
-                                if (windowState.placement == WindowPlacement.Maximized) {
-                                    windowState.placement = WindowPlacement.Floating
-                                }
-                                val dx = pointer.x - dragStartMouseX
-                                val dy = pointer.y - dragStartMouseY
-                                windowState.position = WindowPosition(
-                                    (dragStartWindowX + dx).dp,
-                                    (dragStartWindowY + dy).dp,
+                    .then(
+                        if (window == null || !Win10NativeWindowSupport.isWindowsHost()) {
+                            Modifier.pointerInput(window, windowState) {
+                                detectDragGestures(
+                                    onDragStart = {
+                                        val pointer = runCatching { MouseInfo.getPointerInfo().location }.getOrNull()
+                                        dragStartMouseX = pointer?.x ?: 0
+                                        dragStartMouseY = pointer?.y ?: 0
+                                        dragStartWindowX = windowState.position.x.value.toInt()
+                                        dragStartWindowY = windowState.position.y.value.toInt()
+                                    },
+                                    onDrag = { change, _ ->
+                                        change.consume()
+                                        val pointer = runCatching { MouseInfo.getPointerInfo().location }.getOrNull()
+                                            ?: return@detectDragGestures
+                                        if (windowState.placement == WindowPlacement.Maximized) {
+                                            windowState.placement = WindowPlacement.Floating
+                                        }
+                                        val dx = pointer.x - dragStartMouseX
+                                        val dy = pointer.y - dragStartMouseY
+                                        windowState.position = WindowPosition(
+                                            (dragStartWindowX + dx).dp,
+                                            (dragStartWindowY + dy).dp,
+                                        )
+                                    },
+                                    onDragEnd = {
+                                        val pointer = runCatching { MouseInfo.getPointerInfo().location }.getOrNull()
+                                            ?: return@detectDragGestures
+                                        val usable = java.awt.GraphicsEnvironment
+                                            .getLocalGraphicsEnvironment()
+                                            .maximumWindowBounds
+                                        when (Win10NativeWindowSupport.resolveWindowEdgeSnapTarget(pointer.x, pointer.y, usable)) {
+                                            Win10EdgeSnapTarget.LEFT -> onSnapLeft()
+                                            Win10EdgeSnapTarget.RIGHT -> onSnapRight()
+                                            Win10EdgeSnapTarget.MAXIMIZE -> windowState.placement = WindowPlacement.Maximized
+                                            Win10EdgeSnapTarget.NONE -> Unit
+                                        }
+                                    },
                                 )
-                            },
-                        )
-                    }
+                            }
+                        } else {
+                            Modifier
+                        },
+                    )
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

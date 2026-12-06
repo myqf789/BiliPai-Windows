@@ -17,6 +17,8 @@ expect fun platformSdkInt(): Int
 
 expect fun platformSupportsGraphicsBlurEffect(): Boolean
 
+expect fun platformSupportsOffscreenBackdropCapture(): Boolean
+
 expect fun platformDynamicDarkColorScheme(context: PlatformContext): ColorScheme?
 
 expect fun platformDynamicLightColorScheme(context: PlatformContext): ColorScheme?

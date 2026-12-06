@@ -1,6 +1,7 @@
 package com.android.purebilibili.feature.settings
 
 import com.android.purebilibili.core.platform.PlatformContext
+import com.android.purebilibili.core.util.Logger
 
 internal actual fun persistImageSaveTreePermission(
     context: PlatformContext,
@@ -10,7 +11,9 @@ internal actual fun persistImageSaveTreePermission(
 internal actual fun updatePlatformDiagnosticsEnabled(
     context: PlatformContext,
     enabled: Boolean,
-) = Unit
+) {
+    Logger.configureEnhancedDiagnosticLogging(context, enabled)
+}
 
 internal actual fun openAppOpenByDefaultSettings(context: PlatformContext): Boolean = runCatching {
     val osName = System.getProperty("os.name").orEmpty()

@@ -109,6 +109,8 @@ import com.android.purebilibili.core.ui.LocalBottomBarVisible
 import com.android.purebilibili.core.ui.AppSurfaceTokens
 import com.android.purebilibili.core.ui.motion.AppMotionTokens
 import com.android.purebilibili.core.ui.LoadingAnimation
+import com.android.purebilibili.core.theme.ThemeAtmosphereBackdrop
+import com.android.purebilibili.core.theme.themeAtmosphereBackground
 import com.android.purebilibili.core.ui.globalWallpaperAwareBackground
 import com.android.purebilibili.core.ui.rememberBackToTopButtonEnabled
 import com.android.purebilibili.core.ui.rememberAppDynamicIcon
@@ -521,6 +523,12 @@ fun DynamicScreen(
         null
     }
     val scope = rememberCoroutineScope()
+    val effectivePublishSkinDecoration = publishSkinDecoration
+        ?: com.android.purebilibili.feature.home.components.rememberDynamicPublishSkinDecoration(
+            com.android.purebilibili.core.plugin.skin.LocalUiSkinState.current
+        )
+    val atmosphereSpec = com.android.purebilibili.core.theme.rememberThemeAtmosphereSpec()
+    val globalWallpaperVisible = com.android.purebilibili.core.ui.LocalGlobalWallpaperBackdropVisible.current
     val onDynamicTopActionsCollapsedChange: (Boolean) -> Unit = { collapsed ->
         scope.launch {
             SettingsManager.setDynamicTopActionsCollapsed(context, collapsed)
@@ -861,13 +869,20 @@ fun DynamicScreen(
         containerColor = Color.Transparent // 透明背景以显示渐变
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize()) {
-            // 背景层 - 自适应 MaterialTheme
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .globalWallpaperAwareBackground()
-            ) {
-                 // 移除光晕 Canvas，保持纯净背景
+            // 背景层 - 自适应主题色与皮肤氛围（静态 0 FPS 径向晕染）
+            if (globalWallpaperVisible) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .globalWallpaperAwareBackground()
+                )
+            } else {
+                ThemeAtmosphereBackdrop(
+                    baseColor = AppSurfaceTokens.background(),
+                    showSkinTopArtwork = true,
+                    spec = atmosphereSpec,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
 
             //  [新增] 模式切换动画
@@ -984,7 +999,16 @@ fun DynamicScreen(
                                             Modifier
                                         }
                                     )
-                                    .globalWallpaperAwareBackground(AppSurfaceTokens.background())
+                                    .then(
+                                        if (globalWallpaperVisible) {
+                                            Modifier.globalWallpaperAwareBackground(AppSurfaceTokens.background())
+                                        } else {
+                                            Modifier.themeAtmosphereBackground(
+                                                spec = atmosphereSpec,
+                                                baseColor = AppSurfaceTokens.background(),
+                                            )
+                                        }
+                                    )
                             ) {
                             HorizontalPager(
                                 state = pagerState,
@@ -1159,7 +1183,7 @@ fun DynamicScreen(
                                     },
                                     actionDockCollapsed = dynamicTopActionsCollapsed,
                                     onActionDockCollapsedChange = onDynamicTopActionsCollapsedChange,
-                                    publishSkinDecoration = publishSkinDecoration,
+                                    publishSkinDecoration = effectivePublishSkinDecoration,
                                     dockBackdrop = dynamicDockBackdrop,
                                     hazeState = dynamicTopBarHazeState,
                                     indicatorPositionProvider = dynamicTabIndicatorPositionProvider,
@@ -1404,7 +1428,7 @@ fun DynamicScreen(
                                     },
                                     actionDockCollapsed = dynamicTopActionsCollapsed,
                                     onActionDockCollapsedChange = onDynamicTopActionsCollapsedChange,
-                                    publishSkinDecoration = publishSkinDecoration,
+                                    publishSkinDecoration = effectivePublishSkinDecoration,
                                     dockBackdrop = dynamicDockBackdrop,
                                     hazeState = dynamicTopBarHazeState,
                                     indicatorPositionProvider = dynamicTabIndicatorPositionProvider,

@@ -951,6 +951,13 @@ class LoginViewModel(
         val expectedIdentity = TokenManager.accountIdentity.value
         val cookieSession = com.android.purebilibili.core.network.AccountCookieSession.main()
         NetworkModule.clearRuntimeCookies()
+        // 补齐风控设备指纹 Cookie (buvid3/buvid4 + ExClimbWuzhi)，避免 TV/HD 登录后首页 Web WBI 接口被拦截或返回空列表。
+        try {
+            com.android.purebilibili.core.network.BuvidManager.ensureWebRiskCookies(forceRefresh = true)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+        }
         val response = NetworkModule.api.getNavInfo()
         val navData = response.data
         check(response.code == 0 && navData != null && navData.isLogin && navData.mid > 0L) {

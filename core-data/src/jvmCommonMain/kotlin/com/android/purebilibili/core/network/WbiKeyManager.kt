@@ -149,6 +149,17 @@ object WbiKeyManager {
         } else {
             0
         }
+        if (data.ticket.isNotBlank()) {
+            val ticketCookies = buildMap {
+                put("bili_ticket", data.ticket)
+                if (data.createdAt > 0 && data.ttl > 0) {
+                    put("bili_ticket_expires", (data.createdAt + data.ttl).toString())
+                }
+            }
+            runCatching {
+                AccountCookieStore.update(NetworkModule.appContext, AccountCookieSession.main(), ticketCookies)
+            }
+        }
         return Pair(imgKey, subKey)
     }
 

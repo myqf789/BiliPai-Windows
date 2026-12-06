@@ -212,6 +212,12 @@ fun DynamicSidebar(
     val headerBlurActive = themeConfig.headerBlurEnabled && !glassWallpaperSidebar &&
         recoverableBlurEnabled(sidebarHazeState)
     val wallpaperSource = LocalGlobalWallpaperBackdropSource.current
+    val uiSkinState = com.android.purebilibili.core.plugin.skin.LocalUiSkinState.current
+    val homeSkinDecoration = com.android.purebilibili.feature.home.components.rememberHomeUiSkinDecoration(uiSkinState)
+    val atmosphereSpec = com.android.purebilibili.core.theme.rememberThemeAtmosphereSpec()
+    val skinSideTint = homeSkinDecoration?.sideBackgroundTint?.takeIf { it != Color.Transparent && it != Color.Unspecified }
+    val skinSideImagePath = homeSkinDecoration?.sideBackgroundImagePath
+    val skinBottomTrimPath = homeSkinDecoration?.sideBottomTrimImagePath
     val returnIconBackdrop = if (themeConfig.liquidGlassEnabled) {
         // Sample the sidebar list so avatars behind the back button remain visible
         // through its glass. The wallpaper source alone does not contain page content.
@@ -307,8 +313,47 @@ fun DynamicSidebar(
                 } else Modifier.background(sidebarContainerColor)
             )
     ) {
-        // 内容层 - 使用 Box 重新组织布局以支持模糊
+        // 内容层 - 使用 Box 重新组织布局以支持模糊与皮肤氛围
         Box(modifier = Modifier.fillMaxSize()) {
+            if (!glassWallpaperSidebar) {
+                val washTint = skinSideTint ?: atmosphereSpec.primaryGlow
+                val washAlpha = if (skinSideTint != null) 0.14f else 0.08f
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                colors = listOf(
+                                    washTint.copy(alpha = washAlpha),
+                                    Color.Transparent,
+                                    washTint.copy(alpha = washAlpha * 1.25f),
+                                )
+                            )
+                        )
+                )
+                if (!skinSideImagePath.isNullOrBlank()) {
+                    coil3.compose.AsyncImage(
+                        model = com.android.purebilibili.feature.home.localFileImageModel(skinSideImagePath),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        alpha = 0.16f,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                }
+                if (!skinBottomTrimPath.isNullOrBlank()) {
+                    coil3.compose.AsyncImage(
+                        model = com.android.purebilibili.feature.home.localFileImageModel(skinBottomTrimPath),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        alignment = Alignment.BottomCenter,
+                        alpha = 0.28f,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .heightIn(max = AppSpacingTokens.TripleExtraLarge * 2),
+                    )
+                }
+            }
             // 可滚动内容 - 作为模糊源
             LazyColumn(
                 state = userListState,

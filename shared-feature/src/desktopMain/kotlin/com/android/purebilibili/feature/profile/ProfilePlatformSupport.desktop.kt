@@ -140,12 +140,24 @@ internal actual fun ProfileSkinVideoSurface(
     activePlayback: Boolean,
     modifier: Modifier,
 ) {
-    AsyncImage(
-        model = File(videoPath),
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        modifier = modifier,
-    )
+    val cleanLower = videoPath.substringBefore('?').lowercase()
+    val isImageAsset = cleanLower.endsWith(".png") ||
+        cleanLower.endsWith(".jpg") ||
+        cleanLower.endsWith(".jpeg") ||
+        cleanLower.endsWith(".webp") ||
+        cleanLower.endsWith(".gif")
+    if (isImageAsset) {
+        AsyncImage(
+            model = File(videoPath),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = modifier,
+        )
+    } else {
+        // Desktop avoids passing .mp4/.mov video files into Coil ImageRequest (which fails to decode).
+        // Keep the underlying static skin/profile artwork visible while layering a subtle ambient wash.
+        androidx.compose.foundation.layout.Box(modifier = modifier)
+    }
 }
 
 @Composable
