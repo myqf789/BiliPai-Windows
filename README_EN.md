@@ -15,6 +15,8 @@
 
 A Windows 10 x64 desktop port of [BiliPai](https://github.com/jay3-yy/BiliPai), built with **Kotlin Multiplatform (KMP)** and **Compose Multiplatform Desktop** with an emphasis on low memory/CPU overhead and native Windows integration.
 
+![BiliPai main window — liquid-glass redesign (in development)](docs/assets/bilipai-main-window.png)
+
 ## Highlights
 
 - **Zero-Copy Video Playback**: Embeds a native Win32 `HWND` via `libmpv` (`vo=gpu`, `gpu-api=d3d11`, `hwdec=d3d11va/dxva2`), supports runtime Anime4K GLSL shaders, and releases video/GPU resources (`vid=no`, `vo=null`) in audio-only listen mode or tray background mode.
