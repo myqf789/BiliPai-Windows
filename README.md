@@ -15,6 +15,8 @@
 
 A Windows 10 x64 desktop port of [BiliPai](https://github.com/jay3-yy/BiliPai) built with **Kotlin Multiplatform (KMP)** and **Compose Multiplatform Desktop**, focused on low memory/CPU overhead, zero-copy video rendering, and native desktop integration.
 
+![BiliPai 主窗口——液态玻璃改版（开发中）](docs/assets/bilipai-main-window.png)
+
 ## Highlights / 核心特性
 
 - **Zero-Copy Video Playback**：基于 `libmpv` 实现 Win32 原生 `HWND` 零拷贝视频嵌入（`vo=gpu`, `gpu-api=d3d11`, `hwdec=d3d11va/dxva2`），支持运行时热切换 Anime4K GLSL 超分着色器，并在「听视频」或托盘后台模式下执行 `vid=no` / `vo=null` 释放显存。
