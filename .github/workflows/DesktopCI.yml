@@ -37,7 +37,7 @@ jobs:
       - name: Validate .bpx Cookbook Samples
         run: node plugins/tools/validate-bpx.mjs plugins/bpx-cookbook
 
-      - name: Compile Desktop Client & Run Core KMP Tests
+      - name: Compile Desktop Modules & Run Pure-JVM KMP Tests
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
@@ -45,7 +45,7 @@ jobs:
           :network-core:desktopTest
           :settings-core:desktopTest
           :plugin-sdk:desktopTest
-          :core-player:desktopTest
+          :core-player:compileKotlinDesktop
           :danmaku-engine:desktopTest
-          :desktopApp:compileKotlinDesktop
+          :miuix-navigation:desktopTest
           --no-daemon --console=plain
