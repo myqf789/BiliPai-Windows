@@ -427,6 +427,7 @@ class DesktopPlayerSessionController(
 
     fun selectQuality(qualityId: Int) {
         val current = mutableUiState.value
+        if (current.selectedQualityId == qualityId) return
         val option = current.qualityOptions.firstOrNull { it.qualityId == qualityId } ?: return
         val engineSnapshot = engine.state.value
         val resumeMs = engineSnapshot.positionMs
@@ -460,6 +461,7 @@ class DesktopPlayerSessionController(
 
     fun selectAudioTrack(audioId: Int) {
         val current = mutableUiState.value
+        if (current.selectedAudioId == audioId) return
         val option = current.audioOptions.firstOrNull { it.audioId == audioId } ?: return
         val selectedQuality = current.qualityOptions.firstOrNull { it.qualityId == current.selectedQualityId }
             ?: current.qualityOptions.firstOrNull()
@@ -494,6 +496,7 @@ class DesktopPlayerSessionController(
 
     fun selectCdn(index: Int) {
         val current = mutableUiState.value
+        if (current.selectedCdnIndex == index) return
         val cdn = current.cdnOptions.getOrNull(index) ?: return
         val engineSnapshot = engine.state.value
         val resumeMs = engineSnapshot.positionMs

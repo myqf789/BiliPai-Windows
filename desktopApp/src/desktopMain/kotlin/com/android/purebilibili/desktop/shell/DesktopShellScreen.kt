@@ -412,36 +412,28 @@ fun DesktopShellScreen(
                                         }
                                     }
 
-                                    if (showBottomDock && isDesktopPlayerRoute(currentKey)) {
-                                        Column(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .fillMaxHeight(),
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .fillMaxWidth()
-                                                    .then(contentModifier),
-                                            ) {
-                                                routeHostContent()
-                                            }
-                                            renderBottomDock(Modifier.fillMaxWidth())
-                                        }
-                                    } else {
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight(),
+                                    ) {
+                                        val dockBelowPlayer = showBottomDock && isDesktopPlayerRoute(currentKey)
                                         Box(
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .fillMaxHeight(),
+                                                .fillMaxWidth(),
                                         ) {
                                             Box(modifier = contentModifier) {
                                                 routeHostContent()
                                             }
-                                            if (showBottomDock) {
+                                            if (showBottomDock && !dockBelowPlayer) {
                                                 renderBottomDock(
                                                     Modifier.align(Alignment.BottomCenter),
                                                 )
                                             }
+                                        }
+                                        if (dockBelowPlayer) {
+                                            renderBottomDock(Modifier.fillMaxWidth())
                                         }
                                     }
 

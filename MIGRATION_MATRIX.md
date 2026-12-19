@@ -1,6 +1,6 @@
 # BiliPai Android → Windows 10 KMP/Desktop 迁移架构与追踪矩阵
 
-> **文档状态**：Phase 4 Step 4.5 已完成 `v0.11.8 (642)` 全量合流回归、35+ 路页面离屏渲染验收与双产物重新打包核验（分支 `feat/win10-kmp-desktop`，`:shared-feature:desktopTest` + `:desktopApp:desktopTest` 全绿，`BiliPai-0.11.8.msi` 与 `BiliPai-Win10-x64-portable.zip` 独立 `BiliPai.exe` `--headless-check` / `--smoke-player` 实测通过）  
+> **文档状态**：Phase 4 Step 4.6 已完成 `v0.11.9 (643)` 首页/动态/历史记录加载修复与全屏/画质切换卡顿优化（分支 `feat/win10-kmp-desktop`，89 套桌面测试 / 417 项测试全绿，本机 `E:\桌面\BiliPai\` 已原地升级并保留用户 `data/` 会话，`BiliPai-0.11.9.msi` 与 `BiliPai-Win10-x64-portable.zip` 独立 `BiliPai.exe` `--headless-check` / `--smoke-player` 实测通过）  
 > **目标分支**：`feat/win10-kmp-desktop`（上游基准版本已同步至 `0.11.7 (641)`，`origin/main` `ab04c85f0`，三方合并提交 `3aa483f17`，GPLv3）  
 > **基准规范**：[AGENTS.md](AGENTS.md)、[docs-site/public/llms.txt](docs-site/public/llms.txt)、[docs-site/public/llms-full.txt](docs-site/public/llms-full.txt)、[docs-site/reference/spec.md](docs-site/reference/spec.md)  
 > **环境基线**：`JAVA_HOME=E:\tools\jdk-21`、`GRADLE_USER_HOME=E:\GradleUserHome`、Gradle Wrapper `9.5.0`、AGP `9.3.2`、Kotlin `2.4.21`（注：根目录 `llms.txt` / `STRUCTURE_GUIDELINES.adoc` / `docs/wiki/README.md` 未检出，实际架构与规范文档位于 `docs-site/`、`docs/wiki/`、`compose_stability.conf`、`ci-lint/` 与 `scripts/`）。
@@ -268,3 +268,18 @@ flowchart TB
   - `BiliPai-0.11.8.msi`：`249,897,934` bytes（SHA-256 `7fb1ecbd388f3c71f428f28f835bbb35b5246da38e0c8df607f6db9cf9b7b83b`）
   - `BiliPai-Win10-x64-portable.zip`：`248,549,113` bytes（SHA-256 `dc4b1d46f310e457d549e98a77a3cd5423a1862b22a41751b1d6ca5bef71aefa`）
   - 独立打包产物 `BiliPai.exe --smoke-player` 实测：`mpvApi=131079`、`shaders=7`、`danmaku=2/2`、`subtitles=1`、`listenMode=no/null->1`、`processRSS=194.39 MiB`、`jvmHeapUsed=16.79 MiB`。
+
+#### Phase 4 Step 4.6 `v0.11.9 (643)` 首页/动态/历史记录加载修复与全屏/切画质卡顿优化（`[Verified]` — 2026-12-20）
+- **首页与动态无法加载根因修复（Issue #1）**：
+  - `ContentFilterRules.kt` 新增 `seedDefaultIfUnset()`；`DesktopRuntimeBootstrap.kt` 启动期先 `awaitRestore(2_000L)` 等待 `TokenManager` 会话恢复，再预置默认 `ContentFilterSnapshot()` 并将 `ContentFilterRules.collect(...)` 拆入独立协程（加 `onStart`/`catch` 回退，不再阻塞在 `JsonPluginManager.initialize` 之后），消除 `HomeViewModel.uiState` 与 `DynamicViewModel.uiState` 在 `filterNotNull()` 上永久卡死的问题。
+- **桌面端历史记录无限骨架屏修复**：
+  - `DesktopRouteHost.kt` 进入 `BiliPaiNavKey.History` / `HistorySearch` 时补调 `LaunchedEffect(historyViewModel) { historyViewModel.enterBrowsingSession() }`（与 Android `AppNavigation` 对齐），并在 `DesktopVersionAndUpdatePolicyTest` 新增回归测试验证会话激活与幂等性。
+- **全屏退出与切换画质卡顿修复（Issue #1）**：
+  - `DesktopRouteHost.kt` 与 `DesktopShellScreen.kt` 将 `DesktopPlayerHostScreen` 收敛到单一持久化 Compose 调用点，避免全屏/双栏/单栏切换卸载重建 `Win32MpvVideoCanvas`（不再触发 `wid=0` 销毁重建 D3D11 交换链）。
+  - `Main.kt` 记住全屏前的窗口态（`lastWindowedPlacement`），退出全屏时恢复原最大化/浮动状态。
+  - `MpvPlayerEngine.kt` 将 Swing/Compose EDT 线程发起的 `libmpv` 命令异步卸载至专用单线程执行器（`BiliPai-mpv-cmd-*`），改为 `change-list audio-files set` 单次并加载 DASH 音视频轨，去重 `attachWindowHandle` 并增加 `desiredVideoEnabled` 守卫防止初始 `vid="auto"` 竞态覆盖听视频态；`DesktopPlayerSessionController.kt` 对重复点击当前画质/音轨/CDN 做幂等跳过；`DesktopTrayController.kt` 改用打包图标 `bilipai-icon.png`。
+- **测试与双产物实测**：
+  - `:core-data:desktopTest`（65 suites / 339 tests）、`:core-player:desktopTest`（6 suites / 15 tests）、`:shared-feature:desktopTest`（8 suites / 22 tests）、`:desktopApp:desktopTest`（10 suites / 41 tests）全部 0 失败通过。
+  - `BiliPai-0.11.9.msi`：`249,914,316` bytes（SHA-256 `2ba466b1b0edffdf00b4200b5b1b689bbfe5f4307b7eecb1213adc8411d93e37`）
+  - `BiliPai-Win10-x64-portable.zip`：`248,563,464` bytes（SHA-256 `bc2d99496ded26102f7a8aac39f57ecb18da469607b34382ac42407f48261dd8`）
+  - 独立打包产物 `BiliPai.exe --smoke-player` 实测：`mpvApi=131079`、`shaders=7`、`danmaku=2/2`、`hitTest=OK`、`subtitles=1`、`listenMode=no/null->1`、`processRSS=187.63 MiB`、`jvmHeapUsed=18.84 MiB`、`processCpuTimeMs=5656`。

@@ -53,6 +53,10 @@ object DesktopPlayerSmokeRunner {
                 val nativeDir = LibMpvLoader.loadedDirectory()?.toString().orEmpty()
                 val apiVersion = engine.clientApiVersion()
 
+                // Headless engines start with videoEnabled=false; enable logical video decoding (vo remains null)
+                // so danmaku spatial hit-testing runs outside listen mode.
+                controller.setListenMode(false)
+
                 // 1. Anime4K shader chain load & clear
                 controller.setAnime4KPreset(Anime4KPresetMode.EFFICIENCY)
                 val efficiencyShaders = controller.uiState.value.engineState.activeAnime4KShaders

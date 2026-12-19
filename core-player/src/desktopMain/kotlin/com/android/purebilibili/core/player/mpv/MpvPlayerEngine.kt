@@ -16,8 +16,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import javax.swing.SwingUtilities
 
 object MpvPlayerOptions {
     fun defaultInitOptions(
@@ -85,10 +88,16 @@ class MpvPlayerEngine(
         private val instanceIdCounter = AtomicLong(1L)
     }
 
+    private val engineInstanceId = instanceIdCounter.getAndIncrement()
     private val mpv: LibMpvNative = LibMpvLoader.load(nativeDirOverride)
     private val handle: Pointer
     private val closed = AtomicBoolean(false)
     private val commandLock = Any()
+    private val commandExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "BiliPai-mpv-cmd-$engineInstanceId").apply {
+            isDaemon = true
+        }
+    }
 
     private val mutableState = MutableStateFlow(
         PlayerEngineState(
@@ -108,6 +117,9 @@ class MpvPlayerEngine(
 
     @Volatile
     private var pendingAudioUrl: String? = null
+
+    @Volatile
+    private var desiredVideoEnabled: Boolean = !headless
 
     @Volatile
     private var danmakuTrackPath: String? = null
@@ -141,9 +153,32 @@ class MpvPlayerEngine(
         observeDefaultProperties()
         mpv.mpv_request_log_messages(handle, "warn")
 
-        eventThread = Thread(::runEventLoop, "BiliPai-mpv-events-${instanceIdCounter.getAndIncrement()}").apply {
+        eventThread = Thread(::runEventLoop, "BiliPai-mpv-events-$engineInstanceId").apply {
             isDaemon = true
             start()
+        }
+    }
+
+    private fun runCommandOrOffloadEdt(block: () -> Unit) {
+        if (closed.get()) return
+        if (SwingUtilities.isEventDispatchThread()) {
+            runCatching {
+                commandExecutor.execute {
+                    if (!closed.get()) {
+                        synchronized(commandLock) {
+                            if (!closed.get()) {
+                                block()
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            synchronized(commandLock) {
+                if (!closed.get()) {
+                    block()
+                }
+            }
         }
     }
 
@@ -164,13 +199,22 @@ class MpvPlayerEngine(
 
     override fun load(source: PlaybackMediaSource, playWhenReady: Boolean) {
         if (closed.get()) return
-        synchronized(commandLock) {
-            if (closed.get()) return
+        mutableState.update {
+            it.copy(
+                status = PlayerEngineStatus.LOADING,
+                buffering = true,
+                playing = false,
+                errorCode = 0,
+                errorMessage = null,
+            )
+        }
+        runCommandOrOffloadEdt {
             applyRequestHeaders(source.headers)
             setFlagPropertyLocked("pause", !playWhenReady)
 
             val startSeconds = source.startPositionMs.coerceAtLeast(0L) / 1000.0
             setStringPropertyLocked("start", if (source.startPositionMs > 0L) "+$startSeconds" else "none")
+            commandLocked("change-list", "audio-files", "clr", "")
             setStringPropertyLocked("audio-files", "")
             pendingAudioUrl = null
 
@@ -181,7 +225,13 @@ class MpvPlayerEngine(
                 }
                 is PlaybackMediaSource.Dash -> {
                     configureLiveOptionsLocked(lowLatency = false)
-                    pendingAudioUrl = source.audioUrl?.takeIf { it.isNotBlank() }
+                    val dashAudio = source.audioUrl?.takeIf { it.isNotBlank() }
+                    if (dashAudio != null) {
+                        val attachRc = commandLocked("change-list", "audio-files", "set", dashAudio)
+                        if (attachRc < 0) {
+                            pendingAudioUrl = dashAudio
+                        }
+                    }
                     source.videoUrl
                 }
                 is PlaybackMediaSource.Segmented -> {
@@ -192,16 +242,6 @@ class MpvPlayerEngine(
                     configureLiveOptionsLocked(lowLatency = source.lowLatency)
                     source.url
                 }
-            }
-
-            mutableState.update {
-                it.copy(
-                    status = PlayerEngineStatus.LOADING,
-                    buffering = true,
-                    playing = false,
-                    errorCode = 0,
-                    errorMessage = null,
-                )
             }
 
             val rc = commandLocked("loadfile", targetUri, "replace")
@@ -221,16 +261,14 @@ class MpvPlayerEngine(
 
     override fun play() {
         if (closed.get()) return
-        synchronized(commandLock) {
-            if (closed.get()) return
+        runCommandOrOffloadEdt {
             setFlagPropertyLocked("pause", false)
         }
     }
 
     override fun pause() {
         if (closed.get()) return
-        synchronized(commandLock) {
-            if (closed.get()) return
+        runCommandOrOffloadEdt {
             setFlagPropertyLocked("pause", true)
         }
     }
@@ -238,8 +276,7 @@ class MpvPlayerEngine(
     override fun seekTo(positionMs: Long) {
         if (closed.get()) return
         val seconds = positionMs.coerceAtLeast(0L) / 1000.0
-        synchronized(commandLock) {
-            if (closed.get()) return
+        runCommandOrOffloadEdt {
             commandLocked("seek", seconds.toString(), "absolute")
         }
     }
@@ -247,47 +284,34 @@ class MpvPlayerEngine(
     override fun setSpeed(speed: Float) {
         if (closed.get()) return
         val normalized = speed.toDouble().coerceIn(0.1, 8.0)
-        synchronized(commandLock) {
-            if (closed.get()) return
+        mutableState.update { it.copy(speed = normalized.toFloat()) }
+        runCommandOrOffloadEdt {
             setDoublePropertyLocked("speed", normalized)
         }
-        mutableState.update { it.copy(speed = normalized.toFloat()) }
     }
 
     override fun setVolume(volume: Float) {
         if (closed.get()) return
         val clamped = volume.coerceIn(0f, 1.5f)
-        synchronized(commandLock) {
-            if (closed.get()) return
+        mutableState.update { it.copy(volume = clamped) }
+        runCommandOrOffloadEdt {
             setDoublePropertyLocked("volume", clamped * 100.0)
         }
-        mutableState.update { it.copy(volume = clamped) }
     }
 
     override fun setMute(muted: Boolean) {
         if (closed.get()) return
-        synchronized(commandLock) {
-            if (closed.get()) return
+        mutableState.update { it.copy(muted = muted) }
+        runCommandOrOffloadEdt {
             setFlagPropertyLocked("mute", muted)
         }
-        mutableState.update { it.copy(muted = muted) }
     }
 
     override fun setVideoEnabled(enabled: Boolean) {
         if (closed.get()) return
-        synchronized(commandLock) {
-            if (closed.get()) return
-            if (!enabled) {
-                setStringPropertyLocked("vid", "no")
-                setStringPropertyLocked("vo", "null")
-            } else {
-                val targetVo = if (headless) "null" else "gpu"
-                setStringPropertyLocked("vo", targetVo)
-                setStringPropertyLocked("vid", "auto")
-            }
-        }
+        desiredVideoEnabled = enabled
+        val targetVo = if (!enabled || headless) "null" else "gpu"
         mutableState.update { current ->
-            val targetVo = if (!enabled || headless) "null" else "gpu"
             current.copy(
                 videoEnabled = enabled,
                 decoderStats = current.decoderStats.copy(
@@ -296,15 +320,20 @@ class MpvPlayerEngine(
                 ),
             )
         }
+        runCommandOrOffloadEdt {
+            if (!enabled) {
+                setStringPropertyLocked("vid", "no")
+                setStringPropertyLocked("vo", "null")
+            } else {
+                setStringPropertyLocked("vo", targetVo)
+                setStringPropertyLocked("vid", "auto")
+            }
+        }
     }
 
     override fun setHardwareDecodeEnabled(enabled: Boolean) {
         if (closed.get()) return
         val targetHwdec = if (enabled) "d3d11va,dxva2" else "no"
-        synchronized(commandLock) {
-            if (closed.get()) return
-            setStringPropertyLocked("hwdec", targetHwdec)
-        }
         mutableState.update { current ->
             val updatedHwdec = if (enabled) {
                 current.decoderStats.hwdecCurrent.takeUnless { it.equals("no", ignoreCase = true) }.orEmpty()
@@ -323,13 +352,16 @@ class MpvPlayerEngine(
                 ),
             )
         }
+        runCommandOrOffloadEdt {
+            setStringPropertyLocked("hwdec", targetHwdec)
+        }
     }
 
     override fun setAnime4KShaders(paths: List<String>) {
         if (closed.get()) return
         val cleaned = paths.map { it.trim() }.filter { it.isNotEmpty() }
-        synchronized(commandLock) {
-            if (closed.get()) return
+        mutableState.update { it.copy(activeAnime4KShaders = cleaned) }
+        runCommandOrOffloadEdt {
             if (cleaned.isEmpty()) {
                 commandLocked("change-list", "glsl-shaders", "clr", "")
                 setStringPropertyLocked("glsl-shaders", "")
@@ -337,58 +369,55 @@ class MpvPlayerEngine(
                 setStringPropertyLocked("glsl-shaders", cleaned.joinToString(File.pathSeparator))
             }
         }
-        mutableState.update { it.copy(activeAnime4KShaders = cleaned) }
     }
 
     override fun addExternalSubtitle(path: String) {
         if (closed.get() || path.isBlank()) return
         externalSubtitlePath = path
-        synchronized(commandLock) {
-            if (closed.get()) return
+        mutableState.update { it.copy(externalSubtitlePath = path, externalSubtitleVisible = true) }
+        runCommandOrOffloadEdt {
             commandLocked("sub-add", path, "select")
         }
-        mutableState.update { it.copy(externalSubtitlePath = path, externalSubtitleVisible = true) }
     }
 
     override fun setExternalSubtitleVisible(visible: Boolean) {
         if (closed.get()) return
-        synchronized(commandLock) {
-            if (closed.get()) return
+        mutableState.update { it.copy(externalSubtitleVisible = visible) }
+        runCommandOrOffloadEdt {
             setStringPropertyLocked("sub-visibility", if (visible) "yes" else "no")
         }
-        mutableState.update { it.copy(externalSubtitleVisible = visible) }
     }
 
     override fun setDanmakuAssTrack(path: String) {
         if (closed.get() || path.isBlank()) return
         danmakuTrackPath = path
-        synchronized(commandLock) {
-            if (closed.get()) return
+        mutableState.update { it.copy(danmakuAssTrackPath = path) }
+        runCommandOrOffloadEdt {
             val mode = if (externalSubtitlePath.isNullOrBlank()) "select" else "auto"
             commandLocked("sub-add", path, mode)
         }
-        mutableState.update { it.copy(danmakuAssTrackPath = path) }
     }
 
     override fun reloadDanmakuAssTrack() {
         if (closed.get() || danmakuTrackPath.isNullOrBlank()) return
-        synchronized(commandLock) {
-            if (closed.get()) return
+        runCommandOrOffloadEdt {
             commandLocked("sub-reload")
         }
     }
 
     override fun attachWindowHandle(hwnd: Long) {
         if (closed.get()) return
-        synchronized(commandLock) {
-            if (closed.get()) return
+        if (mutableState.value.attachedWindowHandle == hwnd) return
+        mutableState.update { it.copy(attachedWindowHandle = hwnd) }
+        runCommandOrOffloadEdt {
             setStringPropertyLocked("wid", if (hwnd != 0L) hwnd.toString() else "0")
         }
-        mutableState.update { it.copy(attachedWindowHandle = hwnd) }
     }
 
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
+        commandExecutor.shutdown()
+        runCatching { commandExecutor.awaitTermination(1_000L, TimeUnit.MILLISECONDS) }
         runCatching { mpv.mpv_wakeup(handle) }
         if (Thread.currentThread() != eventThread) {
             runCatching { eventThread.join(2_000L) }
@@ -458,6 +487,7 @@ class MpvPlayerEngine(
         synchronized(commandLock) {
             if (!closed.get()) {
                 setStringPropertyLocked("start", "none")
+                commandLocked("change-list", "audio-files", "clr", "")
                 if (!audioUrl.isNullOrBlank()) {
                     commandLocked("audio-add", audioUrl, "select")
                 }
@@ -562,7 +592,9 @@ class MpvPlayerEngine(
             }
             "vid" -> readStringValue(prop.format, valuePtr)?.let { vidVal ->
                 val enabled = !vidVal.equals("no", ignoreCase = true)
-                mutableState.update { it.copy(videoEnabled = enabled) }
+                if (enabled == desiredVideoEnabled) {
+                    mutableState.update { it.copy(videoEnabled = enabled) }
+                }
             }
             "vo" -> readStringValue(prop.format, valuePtr)?.let { voVal ->
                 mutableState.update {

@@ -236,12 +236,24 @@ fun main(args: Array<String>) {
                     ?.let(::BitmapPainter)
             }.getOrNull()
         }
-        LaunchedEffect(uiState.isFullscreen) {
-            windowState.placement = if (uiState.isFullscreen) {
-                WindowPlacement.Fullscreen
-            } else {
-                WindowPlacement.Floating
+        var lastWindowedPlacement by remember {
+            mutableStateOf(
+                windowState.placement.takeUnless { it == WindowPlacement.Fullscreen }
+                    ?: WindowPlacement.Floating
+            )
+        }
+        val applyFullscreenPlacement: (Boolean) -> Unit = { fullscreen ->
+            if (fullscreen) {
+                if (windowState.placement != WindowPlacement.Fullscreen) {
+                    lastWindowedPlacement = windowState.placement
+                    windowState.placement = WindowPlacement.Fullscreen
+                }
+            } else if (windowState.placement == WindowPlacement.Fullscreen) {
+                windowState.placement = lastWindowedPlacement
             }
+        }
+        LaunchedEffect(uiState.isFullscreen) {
+            applyFullscreenPlacement(uiState.isFullscreen)
         }
 
             Window(
@@ -307,11 +319,7 @@ fun main(args: Array<String>) {
                             onSnapLeft = { Win10NativeWindowSupport.snapWindow(windowState, Win10SnapSide.LEFT) },
                             onSnapRight = { Win10NativeWindowSupport.snapWindow(windowState, Win10SnapSide.RIGHT) },
                             onRequestFullscreenToggle = { fullscreen ->
-                                windowState.placement = if (fullscreen) {
-                                    WindowPlacement.Fullscreen
-                                } else {
-                                    WindowPlacement.Floating
-                                }
+                                applyFullscreenPlacement(fullscreen)
                             },
                             onCloseWindow = {
                                 trayController.close()

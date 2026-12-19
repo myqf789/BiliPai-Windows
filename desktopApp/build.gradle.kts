@@ -117,7 +117,7 @@ compose.desktop {
                 org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi,
             )
             packageName = "BiliPai"
-            packageVersion = "0.11.8"
+            packageVersion = "0.11.9"
             description = "BiliPai Windows 10 KMP Desktop Client"
             vendor = "BiliPai"
             modules(

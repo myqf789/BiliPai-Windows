@@ -24,6 +24,7 @@ import java.awt.RenderingHints
 import java.awt.SystemTray
 import java.awt.TrayIcon
 import java.awt.image.BufferedImage
+import javax.imageio.ImageIO
 import javax.swing.SwingUtilities
 
 enum class DesktopTrayMenuAction {
@@ -148,6 +149,13 @@ class AwtDesktopTrayAdapter : DesktopTrayAdapter {
     }
 
     private fun createTrayIconImage(): BufferedImage {
+        val loaded = runCatching {
+            AwtDesktopTrayAdapter::class.java.classLoader
+                ?.getResourceAsStream("bilipai-icon.png")
+                ?.use(ImageIO::read)
+        }.getOrNull()
+        if (loaded != null) return loaded
+
         val size = 32
         val image = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
         val g = image.createGraphics()

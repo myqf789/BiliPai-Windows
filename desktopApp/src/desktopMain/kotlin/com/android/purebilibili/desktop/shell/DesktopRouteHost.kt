@@ -1001,11 +1001,24 @@ private fun DesktopNonPlayerRouteContent(
             is BiliPaiNavKey.HistorySearch -> {
                 val historyViewModel: HistoryViewModel = viewModel()
                 val searchKey = currentKey as? BiliPaiNavKey.HistorySearch
+                LaunchedEffect(historyViewModel) {
+                    historyViewModel.enterBrowsingSession()
+                }
                 CommonListScreen(
                     viewModel = historyViewModel,
                     onBack = onBack,
                     initialSearchQuery = searchKey?.query.orEmpty(),
                     isSearchDestination = searchKey != null,
+                    onOpenSearchDestination = null,
+                    onRecapUpsClick = { window, stats ->
+                        onNavigate(
+                            BiliPaiNavKey.PersonalRecapUps(
+                                window = window,
+                                stats = stats.copy(watchTimestampsMs = emptyList()),
+                            )
+                        )
+                    },
+                    onOpenPersonalRecap = { onNavigate(BiliPaiNavKey.PersonalRecap) },
                     onUpClick = { mid -> onNavigate(BiliPaiNavKey.Space(mid = mid)) },
                     onVideoClick = { lookupKey, cid, cover, isVertical ->
                         val item = historyViewModel.getHistoryItem(lookupKey)
@@ -1933,15 +1946,6 @@ private fun DesktopPlayerRouteWorkspace(
         return
     }
 
-    if (playerState.isFullscreen) {
-        DesktopPlayerHostScreen(
-            controller = controller,
-            onRequestFullscreenToggle = onRequestFullscreenToggle,
-            modifier = Modifier.fillMaxSize(),
-        )
-        return
-    }
-
     val sidebarContent: @Composable (Modifier) -> Unit = { sidebarModifier ->
         DesktopPlayerCompanionPanel(
             selectedTab = dualPaneSideTab,
@@ -1989,23 +1993,11 @@ private fun DesktopPlayerRouteWorkspace(
         )
     }
 
-    if (layoutSpec.isDualPane) {
-        Row(modifier = Modifier.fillMaxSize()) {
-            DesktopPlayerHostScreen(
-                controller = controller,
-                onRequestFullscreenToggle = onRequestFullscreenToggle,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-            )
-            sidebarContent(
-                Modifier
-                    .width(layoutSpec.sidebarWidthDp)
-                    .fillMaxHeight()
-            )
-        }
-    } else {
-        Column(modifier = Modifier.fillMaxSize()) {
+    // Keep DesktopPlayerHostScreen at a single persistent Compose call site across
+    // Fullscreen <-> DualPane <-> NarrowPane transitions so Win32MpvVideoCanvas (HWND / wid)
+    // is never disposed or recreated on fullscreen toggle.
+    Column(modifier = Modifier.fillMaxSize()) {
+        if (!playerState.isFullscreen && !layoutSpec.isDualPane) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2040,21 +2032,38 @@ private fun DesktopPlayerRouteWorkspace(
                     style = MaterialTheme.typography.labelSmall,
                 )
             }
-            when (narrowPaneTab) {
-                DesktopNarrowPaneTab.VIDEO -> {
-                    DesktopPlayerHostScreen(
-                        controller = controller,
-                        onRequestFullscreenToggle = onRequestFullscreenToggle,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
+        }
+
+        val showVideoPane = playerState.isFullscreen ||
+            layoutSpec.isDualPane ||
+            narrowPaneTab == DesktopNarrowPaneTab.VIDEO
+
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        ) {
+            if (showVideoPane) {
+                DesktopPlayerHostScreen(
+                    controller = controller,
+                    onRequestFullscreenToggle = onRequestFullscreenToggle,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                )
+            }
+            if (!playerState.isFullscreen) {
+                if (layoutSpec.isDualPane) {
+                    sidebarContent(
+                        Modifier
+                            .width(layoutSpec.sidebarWidthDp)
+                            .fillMaxHeight()
                     )
-                }
-                DesktopNarrowPaneTab.COMMENTS_AND_RECS -> {
+                } else if (narrowPaneTab == DesktopNarrowPaneTab.COMMENTS_AND_RECS) {
                     sidebarContent(
                         Modifier
                             .weight(1f)
-                            .fillMaxWidth()
+                            .fillMaxHeight()
                     )
                 }
             }

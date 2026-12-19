@@ -69,11 +69,13 @@ class DesktopPlayerSessionControllerTest {
         override val state: StateFlow<PlayerEngineState> = mutableState.asStateFlow()
 
         var reloadDanmakuCalls = 0
+        var loadCalls = 0
         var lastLoadedSource: PlaybackMediaSource? = null
         var hwDecodeEnabled: Boolean? = null
         var hwDecodeCalls = 0
 
         override fun load(source: PlaybackMediaSource, playWhenReady: Boolean) {
+            loadCalls++
             lastLoadedSource = source
             mutableState.update {
                 it.copy(
@@ -524,9 +526,17 @@ class DesktopPlayerSessionControllerTest {
                 assertEquals(80, controller.uiState.value.selectedQualityId)
                 assertEquals(30280, controller.uiState.value.selectedAudioId)
                 assertEquals(2, controller.uiState.value.cdnOptions.size)
+                assertEquals(1, engine.loadCalls)
+
+                // Re-clicking already active quality/audio/CDN must be a no-op (no stream reload stall)
+                controller.selectQuality(80)
+                controller.selectAudioTrack(30280)
+                controller.selectCdn(0)
+                assertEquals(1, engine.loadCalls)
 
                 engine.seekTo(18_500L)
                 controller.selectQuality(64)
+                assertEquals(2, engine.loadCalls)
                 assertEquals(64, lastQualitySelected)
                 assertEquals(18_500L, (engine.lastLoadedSource as PlaybackMediaSource.Dash).startPositionMs)
 

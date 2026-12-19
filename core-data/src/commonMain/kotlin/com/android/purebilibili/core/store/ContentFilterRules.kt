@@ -111,6 +111,11 @@ object ContentFilterRules {
     @Volatile private var processCollectorPrepared = false
 
     fun prepareProcessCollector() { processCollectorPrepared = true }
+    fun seedDefaultIfUnset(defaultSnapshot: ContentFilterSnapshot = ContentFilterSnapshot()) {
+        if (mutableCurrent.value == null) {
+            mutableCurrent.value = defaultSnapshot
+        }
+    }
     fun setKeywordFilteringEnabled(value: Boolean) { enabled.value = value }
     fun setAdFilteringEnabled(value: Boolean) { adEnabled.value = value }
     fun setDanmakuFilteringEnabled(value: Boolean) { danmakuEnabled.value = value }

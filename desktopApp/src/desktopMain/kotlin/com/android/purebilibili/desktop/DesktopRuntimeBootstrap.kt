@@ -30,8 +30,11 @@ import com.android.purebilibili.feature.plugin.googlecast.GoogleCastPlugin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -49,8 +52,8 @@ object DesktopRuntimeBootstrap {
 
     fun initialize(
         appPlatformContext: PlatformContext,
-        appVersionName: String = "0.11.8",
-        appVersionCode: Int = 642,
+        appVersionName: String = "0.11.9",
+        appVersionCode: Int = 643,
         githubRepoSlug: String = "myqf789/BiliPai-Windows",
         applyVisualDefaults: Boolean = true,
         collectContentFilterRulesFlow: Boolean = true,
@@ -87,8 +90,16 @@ object DesktopRuntimeBootstrap {
             PlayerSettingsCache.init(appPlatformContext)
             registerBuiltinPlugins()
             ContentFilterRules.prepareProcessCollector()
+            ContentFilterRules.seedDefaultIfUnset()
 
             runBlocking(Dispatchers.IO) {
+                TokenManager.awaitRestore(2_000L)
+                withTimeoutOrNull(500L) {
+                    runCatching {
+                        val initialRules = ContentFilterRules.observeSettings(appPlatformContext).first()
+                        ContentFilterRules.seedDefaultIfUnset(initialRules)
+                    }
+                }
                 if (applyVisualDefaults) {
                     runCatching {
                         SettingsManager.applyDesktopRecommendedVisualDefaultsIfNeeded(appPlatformContext)
@@ -112,6 +123,24 @@ object DesktopRuntimeBootstrap {
             if (initializedContextKey != contextKey) {
                 initializedContextKey = contextKey
                 bootstrapScope.launch {
+                    if (collectContentFilterRulesFlow) {
+                        launch {
+                            val blockedMidsFlow = BlockedUpRepository(appPlatformContext)
+                                .getAllBlockedUps()
+                                .onStart { emit(emptyList()) }
+                                .catch { err ->
+                                    PlatformLog.w("DesktopBootstrap", "BlockedUpRepository flow fallback", err)
+                                    emit(emptyList())
+                                }
+                                .map { users -> users.map { it.mid }.toSet() }
+                            runCatching {
+                                ContentFilterRules.collect(appPlatformContext, blockedMidsFlow)
+                            }.onFailure { err ->
+                                PlatformLog.w("DesktopBootstrap", "ContentFilterRules collector stopped", err)
+                                ContentFilterRules.seedDefaultIfUnset()
+                            }
+                        }
+                    }
                     if (prewarmNetworkStorage) {
                         launch {
                             runCatching { NetworkModule.prewarmHomeHosts() }
@@ -122,14 +151,9 @@ object DesktopRuntimeBootstrap {
                                 .onFailure { err -> PlatformLog.w("DesktopBootstrap", "WBI storage prewarm failed", err) }
                         }
                     }
-                    runCatching { JsonPluginManager.initialize(appPlatformContext) }
-                        .onFailure { err -> PlatformLog.w("DesktopBootstrap", "JsonPluginManager init failed", err) }
-                    if (collectContentFilterRulesFlow) {
-                        ContentFilterRules.collect(
-                            appPlatformContext,
-                            BlockedUpRepository(appPlatformContext).getAllBlockedUps()
-                                .map { users -> users.map { it.mid }.toSet() },
-                        )
+                    launch {
+                        runCatching { JsonPluginManager.initialize(appPlatformContext) }
+                            .onFailure { err -> PlatformLog.w("DesktopBootstrap", "JsonPluginManager init failed", err) }
                     }
                 }
             }
