@@ -1,0 +1,51 @@
+name: Desktop CI
+
+on:
+  push:
+    branches:
+      - feat/win10-kmp-desktop
+  pull_request:
+    branches:
+      - feat/win10-kmp-desktop
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: desktop-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-desktop:
+    name: Windows Desktop Build & Tests
+    runs-on: windows-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Validate .bpx Cookbook Samples
+        run: node plugins/tools/validate-bpx.mjs plugins/bpx-cookbook
+
+      - name: Compile Desktop Client & Run Core KMP Tests
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: >-
+          .\gradlew.bat
+          :network-core:desktopTest
+          :settings-core:desktopTest
+          :plugin-sdk:desktopTest
+          :core-player:desktopTest
+          :danmaku-engine:desktopTest
+          :desktopApp:compileKotlinDesktop
+          --no-daemon --console=plain

@@ -24,17 +24,17 @@ body:
     attributes:
       label: 软件版本
       description: |
-        请输入你正在使用的BiliPai版本。
-      placeholder: 例如1.0.1
+        请输入你正在使用的 BiliPai-Windows 版本（及安装方式：MSI 或 Portable ZIP）。
+      placeholder: 例如：v0.11.7-win10 (Portable ZIP)
     validations:
       required: true
   - type: input
     id: device
     attributes:
-      label: 设备信息
+      label: 系统与硬件环境
       description: |
-        请输入你遇到错误的设备的信息。
-      placeholder: 例如：OPPO Find X3 Pro, Android 13, arm64。
+        请输入你遇到错误的操作系统版本与显卡/CPU信息。
+      placeholder: 例如：Windows 10 22H2 (Build 19045) x64, RTX 3060 / Intel UHD 630
     validations:
       required: true
   - type: textarea
