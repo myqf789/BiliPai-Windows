@@ -2,7 +2,7 @@
 
 <img src="docs/images/233娘.jpeg" height="84" alt="BiliPai" />
 
-# BiliPai for Windows 10 (`v0.11.7-win10`)
+# BiliPai for Windows 10 (`v0.11.8-win10`)
 
 **Lightweight Windows 10 x64 desktop port of BiliPai built with Kotlin Multiplatform & Compose Multiplatform**
 
@@ -11,7 +11,7 @@
 [![Desktop CI](https://github.com/myqf789/BiliPai-Windows/actions/workflows/DesktopCI.yml/badge.svg?branch=feat%2Fwin10-kmp-desktop)](https://github.com/myqf789/BiliPai-Windows/actions/workflows/DesktopCI.yml)
 ![Kotlin Multiplatform](https://img.shields.io/badge/Kotlin-Multiplatform-7F52FF?style=flat-square&logo=kotlin&logoColor=white)
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%20x64-0078D6?style=flat-square&logo=windows&logoColor=white)
-![Version](https://img.shields.io/badge/Release-v0.11.7--win10-34C759?style=flat-square)
+![Version](https://img.shields.io/badge/Release-v0.11.8--win10-34C759?style=flat-square)
 ![License](https://img.shields.io/badge/License-GPL--3.0-FF3B30?style=flat-square)
 
 </div>
@@ -43,8 +43,9 @@ flowchart LR
 
 可在 [GitHub Releases](../../releases) 下载预编译安装包（均已内置 `jlink` 精简运行时、原生解码库与 Anime4K 着色器）：
 
-- `BiliPai-0.11.7.msi` — Windows 10 x64 安装包
+- `BiliPai-0.11.8.msi` — Windows 10 x64 安装包
 - `BiliPai-Win10-x64-portable.zip` — 免安装便携版压缩包（配置与缓存默认保存在同级 `data/` 目录）
+- `SHA256SUMS.txt` — 安装包 SHA-256 校验值清单
 
 ## Build & Run / 从源码构建
 

@@ -12,10 +12,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.android.purebilibili.core.bridge.CoreFeatureRuntime
 import com.android.purebilibili.core.ui.AppAlertDialog
 import com.android.purebilibili.core.ui.components.AppTextButton
 
 const val OFFICIAL_GITHUB_URL = "https://github.com/jay3-yy/BiliPai/"
+fun currentOfficialGithubUrl(): String = "https://github.com/${CoreFeatureRuntime.githubRepoSlug}/"
 /** 官方 Telegram 频道（公告 / 发布） */
 const val OFFICIAL_TELEGRAM_CHANNEL_URL = "https://t.me/bilipai666"
 /** 官方 Telegram 交流群（话题入口） */

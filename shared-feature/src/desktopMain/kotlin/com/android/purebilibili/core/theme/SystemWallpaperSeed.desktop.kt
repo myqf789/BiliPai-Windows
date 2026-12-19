@@ -9,6 +9,7 @@ import javax.imageio.ImageIO
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 private const val WIN10_ACCENT_CACHE_TTL_MS = 15_000L
 
@@ -160,16 +161,16 @@ internal fun sampleDominantColorFromBufferedImage(image: BufferedImage): Color? 
 
     return if (totalWeight > 0.01) {
         Color(
-            red = (weightedR / totalWeight).toInt().coerceIn(0, 255),
-            green = (weightedG / totalWeight).toInt().coerceIn(0, 255),
-            blue = (weightedB / totalWeight).toInt().coerceIn(0, 255),
+            red = (weightedR / totalWeight).roundToInt().coerceIn(0, 255),
+            green = (weightedG / totalWeight).roundToInt().coerceIn(0, 255),
+            blue = (weightedB / totalWeight).roundToInt().coerceIn(0, 255),
             alpha = 0xFF,
         )
     } else if (fallbackCount > 0) {
         Color(
-            red = (fallbackR / fallbackCount).toInt().coerceIn(0, 255),
-            green = (fallbackG / fallbackCount).toInt().coerceIn(0, 255),
-            blue = (fallbackB / fallbackCount).toInt().coerceIn(0, 255),
+            red = (fallbackR / fallbackCount).roundToInt().coerceIn(0, 255),
+            green = (fallbackG / fallbackCount).roundToInt().coerceIn(0, 255),
+            blue = (fallbackB / fallbackCount).roundToInt().coerceIn(0, 255),
             alpha = 0xFF,
         )
     } else {

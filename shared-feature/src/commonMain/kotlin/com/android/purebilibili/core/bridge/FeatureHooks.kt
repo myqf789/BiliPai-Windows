@@ -20,6 +20,12 @@ object CoreFeatureRuntime {
     var versionCode: Int = 624
 
     @Volatile
+    var isDesktopRuntime: Boolean = false
+
+    @Volatile
+    var githubRepoSlug: String = "jay3-yy/BiliPai"
+
+    @Volatile
     var isLargeScreenOverride: Boolean? = null
 
     @Volatile

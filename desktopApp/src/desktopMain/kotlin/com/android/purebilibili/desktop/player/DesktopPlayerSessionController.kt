@@ -18,7 +18,6 @@ import com.android.purebilibili.core.player.SystemMediaPlaybackState
 import com.android.purebilibili.core.player.NoOpSystemMediaBridge
 import com.android.purebilibili.core.player.dash.buildLocalDashManifest
 import com.android.purebilibili.core.player.mpv.MpvPlayerEngine
-import com.android.purebilibili.core.plugin.BuiltinPluginIds
 import com.android.purebilibili.core.plugin.PluginManager
 import com.android.purebilibili.core.store.SettingsManager
 import com.android.purebilibili.core.subtitle.SubtitleCue
@@ -1028,7 +1027,7 @@ class DesktopPlayerSessionController(
             PluginManager.pluginsFlow
                 .map { infos ->
                     infos.firstOrNull {
-                        it.plugin is Anime4KPlugin || it.plugin.id == BuiltinPluginIds.VIDEO_ENHANCEMENT
+                        it.plugin is Anime4KPlugin || it.plugin.id == "anime4k"
                     }
                 }
                 .flatMapLatest { info ->

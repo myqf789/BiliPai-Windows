@@ -10,6 +10,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.android.purebilibili.core.bridge.CoreFeatureRuntime
 import com.android.purebilibili.core.platform.LocalPlatformContext
 import com.android.purebilibili.core.platform.PlatformToastBridge
 import com.android.purebilibili.core.store.SettingsManager
@@ -18,8 +19,11 @@ import com.android.purebilibili.core.theme.LocalAppUiStyle
 import kotlinx.coroutines.launch
 import java.io.File
 
-internal const val GITHUB_RELEASE_DOWNLOAD_URL = "https://github.com/jay3-yy/BiliPai/releases/latest"
-internal const val GITHUB_TEST_DOWNLOAD_URL = "https://github.com/jay3-yy/BiliPai/releases"
+internal fun currentGithubReleaseDownloadUrl(): String =
+    "https://github.com/${CoreFeatureRuntime.githubRepoSlug}/releases/latest"
+
+internal fun currentGithubTestDownloadUrl(): String =
+    "https://github.com/${CoreFeatureRuntime.githubRepoSlug}/releases"
 
 /** Owns update state and delegates rendering to the active theme's native dialog. */
 @Composable
@@ -111,8 +115,8 @@ fun AppUpdateDialogHost(
     val actions = AppUpdateDialogActions(
         onPrimaryAction = onPrimaryAction,
         onCancelDownload = { AppUpdateDownloadCoordinator.cancel(context) },
-        onOpenRelease = { uriHandler.openUri(GITHUB_RELEASE_DOWNLOAD_URL) },
-        onOpenTestRelease = { uriHandler.openUri(GITHUB_TEST_DOWNLOAD_URL) },
+        onOpenRelease = { uriHandler.openUri(currentGithubReleaseDownloadUrl()) },
+        onOpenTestRelease = { uriHandler.openUri(currentGithubTestDownloadUrl()) },
         onMirrorSelect = { mirrorSource = it },
         onMirrorAction = {
             if (mirrorSource == AppUpdateMirror.CUSTOM && mirrorPreference.customPrefix.isEmpty()) {

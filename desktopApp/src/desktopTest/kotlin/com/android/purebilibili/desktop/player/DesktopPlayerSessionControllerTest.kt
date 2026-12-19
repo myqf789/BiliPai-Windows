@@ -12,7 +12,6 @@ import com.android.purebilibili.core.player.PlayerDecoderStats
 import com.android.purebilibili.core.player.PlayerEngineState
 import com.android.purebilibili.core.player.PlayerEngineStatus
 import com.android.purebilibili.core.player.mpv.MpvPlayerEngine
-import com.android.purebilibili.core.plugin.BuiltinPluginIds
 import com.android.purebilibili.core.plugin.PluginManager
 import com.android.purebilibili.core.store.SettingsManager
 import com.android.purebilibili.core.subtitle.SubtitleCue
@@ -633,6 +632,7 @@ class DesktopPlayerSessionControllerTest {
 
         MpvPlayerEngine(headless = true).use { mpvEngine ->
             assertEquals("d3d11va,dxva2", mpvEngine.getPropertyString("hwdec"))
+            mpvEngine.setVideoEnabled(true)
             mpvEngine.setHardwareDecodeEnabled(false)
             assertEquals("no", mpvEngine.getPropertyString("hwdec"))
             assertEquals(PlayerDecoderBackend.SOFTWARE, mpvEngine.state.value.decoderStats.backend)
@@ -676,16 +676,16 @@ class DesktopPlayerSessionControllerTest {
 
             runBlocking {
                 withTimeout(3_000L) {
-                    PluginManager.awaitPluginReady(BuiltinPluginIds.VIDEO_ENHANCEMENT, awaitContentRules = false)
+                    PluginManager.awaitPluginReady("anime4k", awaitContentRules = false)
                 }
                 val pluginInfoBefore = PluginManager.pluginsFlow.value.first {
-                    it.plugin.id == BuiltinPluginIds.VIDEO_ENHANCEMENT
+                    it.plugin.id == "anime4k"
                 }
                 val anime4kPlugin = pluginInfoBefore.plugin as Anime4KPlugin
                 val previousEnabled = pluginInfoBefore.enabled
                 val previousPreset = anime4kPlugin.configState.value.preset
                 if (previousEnabled) {
-                    PluginManager.setEnabled(BuiltinPluginIds.VIDEO_ENHANCEMENT, false)
+                    PluginManager.setEnabled("anime4k", false)
                 }
 
                 val engine = FakeBiliPlayerEngine()
@@ -762,7 +762,7 @@ class DesktopPlayerSessionControllerTest {
 
                         // 4. Anime4KPlugin enable + preset switching sync
                         anime4kPlugin.setPreset(Anime4KPreset.FAST)
-                        PluginManager.setEnabled(BuiltinPluginIds.VIDEO_ENHANCEMENT, true)
+                        PluginManager.setEnabled("anime4k", true)
                         awaitCondition("Anime4K FAST -> EFFICIENCY synced") {
                             controller.uiState.value.anime4KPreset == Anime4KPresetMode.EFFICIENCY &&
                                 engine.state.value.activeAnime4KShaders.size == 7
@@ -774,14 +774,14 @@ class DesktopPlayerSessionControllerTest {
                                 engine.state.value.activeAnime4KShaders.size == 6
                         }
 
-                        PluginManager.setEnabled(BuiltinPluginIds.VIDEO_ENHANCEMENT, false)
+                        PluginManager.setEnabled("anime4k", false)
                         awaitCondition("Anime4K disabled -> OFF synced") {
                             controller.uiState.value.anime4KPreset == Anime4KPresetMode.OFF &&
                                 engine.state.value.activeAnime4KShaders.isEmpty()
                         }
                     } finally {
                         anime4kPlugin.setPreset(previousPreset)
-                        PluginManager.setEnabled(BuiltinPluginIds.VIDEO_ENHANCEMENT, previousEnabled)
+                        PluginManager.setEnabled("anime4k", previousEnabled)
                     }
                 }
             }

@@ -2,7 +2,7 @@
 
 <img src="docs/images/233娘.jpeg" height="84" alt="BiliPai" />
 
-# BiliPai for Windows 10 (`v0.11.7-win10`)
+# BiliPai for Windows 10 (`v0.11.8-win10`)
 
 **A lightweight Windows 10 x64 desktop client for BiliBili built with Kotlin Multiplatform & Compose Desktop**
 
@@ -11,7 +11,7 @@
 [![Desktop CI](https://github.com/myqf789/BiliPai-Windows/actions/workflows/DesktopCI.yml/badge.svg?branch=feat%2Fwin10-kmp-desktop)](https://github.com/myqf789/BiliPai-Windows/actions/workflows/DesktopCI.yml)
 ![Kotlin Multiplatform](https://img.shields.io/badge/Kotlin-Multiplatform-7F52FF?style=flat-square&logo=kotlin&logoColor=white)
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%20x64-0078D6?style=flat-square&logo=windows&logoColor=white)
-![Version](https://img.shields.io/badge/Release-v0.11.7--win10-34C759?style=flat-square)
+![Version](https://img.shields.io/badge/Release-v0.11.8--win10-34C759?style=flat-square)
 ![License](https://img.shields.io/badge/License-GPL--3.0-FF3B30?style=flat-square)
 
 </div>
@@ -43,8 +43,9 @@ flowchart LR
 
 Prebuilt packages are available on [GitHub Releases](../../releases) (both bundle a minimized `jlink` JRE, native playback libraries, and Anime4K shaders):
 
-- `BiliPai-0.11.7.msi` — Windows 10 x64 installer
+- `BiliPai-0.11.8.msi` — Windows 10 x64 installer
 - `BiliPai-Win10-x64-portable.zip` — Portable Windows 10 x64 archive storing configs and caches in a local `data/` folder
+- `SHA256SUMS.txt` — SHA-256 checksums for release packages
 
 ## Build & Run
 

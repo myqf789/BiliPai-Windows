@@ -28,7 +28,7 @@ actual fun rememberLegacyWriteStoragePermissionRequester(onResult: (Boolean) -> 
 }
 
 actual fun openDonationPaymentApp(context: PlatformContext, channelName: String): String? {
-    PlatformShareBridge.copyToClipboard(context, "BiliPai", GITHUB_URL)
+    PlatformShareBridge.copyToClipboard(context, "BiliPai", currentOfficialGithubUrl())
     PlatformToastBridge.show(context, "桌面端暂无移动端支付客户端，已复制项目主页链接")
     return null
 }

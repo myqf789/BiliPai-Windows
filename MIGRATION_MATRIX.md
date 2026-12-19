@@ -1,6 +1,6 @@
 # BiliPai Android → Windows 10 KMP/Desktop 迁移架构与追踪矩阵
 
-> **文档状态**：Phase 4 已完成并通过全量桌面回归、35 路页面离屏渲染验收与双产物实机核验（分支 `feat/win10-kmp-desktop`，含 `:desktopApp:desktopTest` `32/32` 含全页面 `ImageComposeScene` 渲染检验、`BiliPai-Win10-x64-portable.zip` 与 `BiliPai-0.11.7.msi` 实测）  
+> **文档状态**：Phase 4 Step 4.5 已完成 `v0.11.8 (642)` 全量合流回归、35+ 路页面离屏渲染验收与双产物重新打包核验（分支 `feat/win10-kmp-desktop`，`:shared-feature:desktopTest` + `:desktopApp:desktopTest` 全绿，`BiliPai-0.11.8.msi` 与 `BiliPai-Win10-x64-portable.zip` 独立 `BiliPai.exe` `--headless-check` / `--smoke-player` 实测通过）  
 > **目标分支**：`feat/win10-kmp-desktop`（上游基准版本已同步至 `0.11.7 (641)`，`origin/main` `ab04c85f0`，三方合并提交 `3aa483f17`，GPLv3）  
 > **基准规范**：[AGENTS.md](AGENTS.md)、[docs-site/public/llms.txt](docs-site/public/llms.txt)、[docs-site/public/llms-full.txt](docs-site/public/llms-full.txt)、[docs-site/reference/spec.md](docs-site/reference/spec.md)  
 > **环境基线**：`JAVA_HOME=E:\tools\jdk-21`、`GRADLE_USER_HOME=E:\GradleUserHome`、Gradle Wrapper `9.5.0`、AGP `9.3.2`、Kotlin `2.4.21`（注：根目录 `llms.txt` / `STRUCTURE_GUIDELINES.adoc` / `docs/wiki/README.md` 未检出，实际架构与规范文档位于 `docs-site/`、`docs/wiki/`、`compose_stability.conf`、`ci-lint/` 与 `scripts/`）。
@@ -256,4 +256,15 @@ flowchart TB
   - `BiliPlayerEngine.kt`、`MpvPlayerEngine.kt`、`DesktopPlayerSessionController.kt` 联动硬件解码开关（`hwdec`）、默认倍速、完整弹幕样式/屏蔽设置及 `Anime4KPlugin` 预设，并使用真实 `AppRuntimeContext` 初始化 `PlaybackProgressManager`。
 - **主题装扮扩展与 0 FPS 桌面氛围感**：新增 `ThemeAtmosphereBackdrop.kt`，打通 Win10 DWM 主题色/壁纸取色（`SystemWallpaperSeed.desktop.kt`、`SeedWallpaperColorScheme.desktop.kt`、`WallpaperColorCompatibility.kt/.desktop.kt`），修复 `.json` 皮肤资源回退与 `.mp4` 防误入 Coil（`UiSkinComposition.desktop.kt`、`ProfilePlatformSupport.desktop.kt`），并将氛围背景与皮肤插槽扩展至首页、动态、我的、设置、分类、分区、空间与播放器伴随侧栏，且补充 `.bpskin` 导入/切换与 `SkinCatalogScreen` 交互。
 - **登录后首页推荐与动态页加载修复**：修复 `TokenManager.kt` DataStore/DPAPI 状态恢复与会话失效清理、`WbiKeyManager.kt` 票据与缓存失效、`BuvidManager.kt` Web 风控 Cookie 激活（`buvid3`/`buvid4`）、`SessionRepository.kt` 凭据保存、`VideoRepository.kt` 单源 `WEB` 降级回退至 `MOBILE`/`DESKTOP`/`guestApi`、`HomeViewModel.kt` 账号切换后空流骨架屏死锁，以及 `DynamicRepository.kt` / `DynamicFeedPageDataSource.kt` / `DynamicViewModel.kt` 的风控重试与 `DynamicPersonalFeedApi` gRPC 回退。
-- **当前验证进度记录**：暂停前首轮运行通过 `:core-data:desktopTest`（`336/336`）与 `:core-player:desktopTest`（`15/15`）；随后追加动态页修复（`#225`）与 `:shared-feature` 两处编译修补（`#227`），新一轮 `:core-data` / `:core-player` / `:shared-feature` / `:desktopApp` 联合测试在 `:shared-feature:compileKotlinDesktop` 阶段被按指令停机，桌面安装包尚未重新导出覆盖安装。
+- **当前验证进度记录**：已完成合流修复，并进入 Step 4.5 `v0.11.8` 发布验收。
+
+#### Phase 4 Step 4.5 `v0.11.8 (642)` 合流收敛、Windows 原生更新通道与首轮正式打包发布（`[Verified]` — 2026-12-19）
+- **跨模块可见性与单测收敛**：修复 Step 4.4 合流遗留的 `HomeWallpaperSelection`、`BuiltinPluginIds`、`localFileImageModel`、`DesktopRouteHost` `layoutSpec` 传递及 `SystemWallpaperSeed.desktop.kt` 加权采样四舍五入精度问题；`:shared-feature:desktopTest`（8 套件全绿）与 `:desktopApp:desktopTest`（10 套件含 35+ 路页面 `ImageComposeScene` 浅色渲染与 `libmpv-2.dll` 冒烟校验）100% 通过。
+- **Windows 桌面端版本、应用图标与在线更新通道补齐**：
+  - `DesktopRuntimeBootstrap` 注入 `isDesktopRuntime = true`、`versionName = "0.11.8"`、`versionCode = 642` 与 `githubRepoSlug = "myqf789/BiliPai-Windows"`，修复桌面端设置页仍显示 `0.10.6 (624)` 及在线更新误查上游 Android `.apk` 的问题。
+  - `AppUpdateModels` / `AppUpdateAssetSelectionPolicy` / `AppUpdateChecker` / `AppUpdateMirrorPolicy` 新增桌面端 `.msi` / 便携 `.zip` 识别与镜像加速校验支持，不影响 Android 端原有 `.apk` 更新逻辑。
+  - 生成并挂载多尺寸高清 Windows 应用图标 `desktopApp/icons/bilipai.ico`（16/32/48/256 px）与窗口图标 `bilipai-icon.png`，替代 Compose Desktop 默认占位图标。
+- **`v0.11.8` 双产物打包与独立可执行文件实测**：
+  - `BiliPai-0.11.8.msi`：`249,897,934` bytes（SHA-256 `7fb1ecbd388f3c71f428f28f835bbb35b5246da38e0c8df607f6db9cf9b7b83b`）
+  - `BiliPai-Win10-x64-portable.zip`：`248,549,113` bytes（SHA-256 `dc4b1d46f310e457d549e98a77a3cd5423a1862b22a41751b1d6ca5bef71aefa`）
+  - 独立打包产物 `BiliPai.exe --smoke-player` 实测：`mpvApi=131079`、`shaders=7`、`danmaku=2/2`、`subtitles=1`、`listenMode=no/null->1`、`processRSS=194.39 MiB`、`jvmHeapUsed=16.79 MiB`。

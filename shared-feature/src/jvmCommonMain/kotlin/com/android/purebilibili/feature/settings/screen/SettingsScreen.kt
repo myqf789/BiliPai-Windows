@@ -361,12 +361,12 @@ fun SettingsScreen(
     val onTelegramClick: () -> Unit = { uriHandler.openUri(OFFICIAL_TELEGRAM_CHANNEL_URL) }
     val onTelegramGroupClick: () -> Unit = { uriHandler.openUri(OFFICIAL_TELEGRAM_GROUP_URL) }
     val onTwitterClick: () -> Unit = { uriHandler.openUri("https://x.com/YangY_0x00") }
-    val onGithubClick: () -> Unit = { uriHandler.openUri(OFFICIAL_GITHUB_URL) }
+    val onGithubClick: () -> Unit = { uriHandler.openUri(currentOfficialGithubUrl()) }
     val onVerificationClick: () -> Unit = {
         uriHandler.openUri(
             currentReleaseEvidence?.verificationMetadata?.attestationUrl
                 ?: currentReleaseEvidence?.releaseUrl
-                ?: OFFICIAL_GITHUB_URL
+                ?: currentOfficialGithubUrl()
         )
     }
     val onBuildSourceClick: () -> Unit = {
@@ -374,14 +374,14 @@ fun SettingsScreen(
             buildVerificationState.workflowRunUrl
                 ?: installedBuildProvenance.workflowRunUrl
                     .takeIf { it.isNotBlank() }
-                ?: OFFICIAL_GITHUB_URL
+                ?: currentOfficialGithubUrl()
         )
     }
     val onBuildFingerprintClick: () -> Unit = {
         uriHandler.openUri(
             currentReleaseEvidence?.verificationMetadata?.attestationUrl
                 ?: currentReleaseEvidence?.releaseUrl
-                ?: OFFICIAL_GITHUB_URL
+                ?: currentOfficialGithubUrl()
         )
     }
     val onDisclaimerClick: () -> Unit = { showReleaseDisclaimerDialog = true }

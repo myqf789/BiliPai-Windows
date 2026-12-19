@@ -49,7 +49,9 @@ object DesktopRuntimeBootstrap {
 
     fun initialize(
         appPlatformContext: PlatformContext,
-        appVersionName: String = "0.11.7",
+        appVersionName: String = "0.11.8",
+        appVersionCode: Int = 642,
+        githubRepoSlug: String = "myqf789/BiliPai-Windows",
         applyVisualDefaults: Boolean = true,
         collectContentFilterRulesFlow: Boolean = true,
         prewarmNetworkStorage: Boolean = true,
@@ -57,6 +59,10 @@ object DesktopRuntimeBootstrap {
         val contextKey = appPlatformContext.storageConfig.configDir
         synchronized(this) {
             CoreFeatureRuntime.isDebugBuild = false
+            CoreFeatureRuntime.isDesktopRuntime = true
+            CoreFeatureRuntime.versionName = appVersionName
+            CoreFeatureRuntime.versionCode = appVersionCode
+            CoreFeatureRuntime.githubRepoSlug = githubRepoSlug
             SharedFeatureInit.ensureWired()
             PluginManager.initialize(appPlatformContext)
             NetworkModule.init(

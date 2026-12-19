@@ -1,5 +1,6 @@
 package com.android.purebilibili.feature.settings
 
+import com.android.purebilibili.core.bridge.CoreFeatureRuntime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -23,7 +24,8 @@ internal data class AppUpdateReleaseCandidate(
 )
 
 object AppUpdateChecker {
-    private const val RELEASES_API = "https://api.github.com/repos/jay3-yy/BiliPai/releases"
+    private fun releasesApiUrl(): String =
+        "https://api.github.com/repos/${CoreFeatureRuntime.githubRepoSlug}/releases"
     private const val CONNECT_TIMEOUT_MS = 6000
     private const val READ_TIMEOUT_MS = 8000
     private val releaseJson = Json { ignoreUnknownKeys = true }
@@ -34,7 +36,7 @@ object AppUpdateChecker {
         includePrerelease: Boolean = false
     ): Result<AppUpdateCheckResult> = withContext(Dispatchers.IO) {
         runCatching {
-            val release = fetchRemoteText(RELEASES_API, required = false)
+            val release = fetchRemoteText(releasesApiUrl(), required = false)
                 ?.let { selectLatestReleaseCandidate(it, includePrerelease = includePrerelease) }
                 ?: throw IllegalStateException(
                     if (includePrerelease) {
@@ -152,7 +154,8 @@ object AppUpdateChecker {
 
     internal fun selectLatestReleaseCandidate(
         rawReleaseJson: String,
-        includePrerelease: Boolean = false
+        includePrerelease: Boolean = false,
+        desktopRuntime: Boolean = CoreFeatureRuntime.isDesktopRuntime,
     ): AppUpdateReleaseCandidate? {
         val releasesJson = runCatching {
             releaseJson.parseToJsonElement(rawReleaseJson).jsonArray
@@ -162,7 +165,12 @@ object AppUpdateChecker {
             .mapNotNull { releaseElement ->
                 parseReleaseCandidateElement(releaseElement)
             }
-            .filter { (includePrerelease || !it.isPrerelease) && it.assets.any(AppUpdateAsset::isApk) }
+            .filter { candidate ->
+                (includePrerelease || !candidate.isPrerelease) &&
+                    candidate.assets.any { asset ->
+                        if (desktopRuntime) asset.isWindowsDesktopPackage else asset.isApk
+                    }
+            }
 
         return candidates
             .mapNotNull { candidate ->
@@ -185,7 +193,7 @@ object AppUpdateChecker {
         if (tagName.isBlank()) return null
         val releaseUrl = releaseObject["html_url"]?.jsonPrimitive?.content
             ?.takeIf { it.isNotBlank() }
-            ?: "https://github.com/jay3-yy/BiliPai/releases"
+            ?: "https://github.com/${CoreFeatureRuntime.githubRepoSlug}/releases"
         val releaseNotes = releaseObject["body"]?.jsonPrimitive?.content.orEmpty().trim()
         val publishedAt = releaseObject["published_at"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
         val isPrerelease = releaseObject["prerelease"]?.jsonPrimitive?.content?.toBooleanStrictOrNull() ?: false

@@ -76,7 +76,7 @@ class DesktopLoginHomeFeedFallbackTest {
             resolveSingleSourceFallbackNotice(HomeFeedSource.MOBILE, HomeFeedSource.WEB),
         )
         assertEquals(
-            "网页端推荐暂不可用，已切换移动端推荐",
+            "网页端推荐暂不可用，已切换手机端推荐",
             resolveSingleSourceFallbackNotice(HomeFeedSource.WEB, HomeFeedSource.MOBILE),
         )
     }

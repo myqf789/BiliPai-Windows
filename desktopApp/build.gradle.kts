@@ -117,7 +117,7 @@ compose.desktop {
                 org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi,
             )
             packageName = "BiliPai"
-            packageVersion = "0.11.7"
+            packageVersion = "0.11.8"
             description = "BiliPai Windows 10 KMP Desktop Client"
             vendor = "BiliPai"
             modules(
@@ -133,6 +133,7 @@ compose.desktop {
             )
             appResourcesRootDir.set(layout.buildDirectory.dir("generated-app-resources"))
             windows {
+                iconFile.set(project.file("icons/bilipai.ico"))
                 perUserInstall = true
                 dirChooser = true
                 menu = true
@@ -185,7 +186,7 @@ val stagePortableBundle = tasks.register<Sync>("stagePortableBundle") {
             dataRoot.resolve(sub).mkdirs()
         }
         dataRoot.resolve(".portable").writeText(
-            "portable=true\napp=BiliPai\nversion=0.11.7\n",
+            "portable=true\napp=BiliPai\nversion=0.11.8\n",
             Charsets.UTF_8,
         )
         dataRoot.resolve("config/portable-paths.properties").writeText(

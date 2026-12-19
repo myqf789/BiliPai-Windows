@@ -95,7 +95,6 @@ import com.android.purebilibili.feature.home.components.resolveBottomNavItemLabe
 import com.android.purebilibili.feature.home.components.resolveHomeNavigationBarIcon
 import com.android.purebilibili.feature.home.components.shouldShowBottomBarIcon
 import com.android.purebilibili.feature.home.components.shouldShowBottomBarText
-import com.android.purebilibili.feature.home.localFileImageModel
 import com.android.purebilibili.feature.home.resolveHomeWallpaperBackdropAppearance
 import com.android.purebilibili.navigation.resolveVisibleBottomBarItems
 import com.android.purebilibili.navigation3.BiliPaiNavBackStackController
@@ -107,6 +106,7 @@ import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.blur.Backdrop
 import java.awt.Window
+import java.io.File
 
 @Composable
 fun DesktopShellScreen(
@@ -670,7 +670,7 @@ private fun DesktopBottomNavigationDock(
                             if (showIcon) {
                                 if (skinIconPath != null) {
                                     AsyncImage(
-                                        model = localFileImageModel(skinIconPath),
+                                        model = File(skinIconPath),
                                         contentDescription = label,
                                         contentScale = ContentScale.Fit,
                                         modifier = Modifier.size(22.dp),
@@ -727,7 +727,7 @@ private fun DesktopBottomBarSkinTrimOverlay(
         val trimImagePath = decoration.bottomTrimImagePath
         if (!trimImagePath.isNullOrBlank()) {
             AsyncImage(
-                model = localFileImageModel(trimImagePath),
+                model = File(trimImagePath),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 alpha = if (liquidGlassEnabled) 0.78f else if (blurEnabled) 0.90f else 1f,

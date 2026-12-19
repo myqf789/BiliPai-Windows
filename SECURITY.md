@@ -6,8 +6,8 @@ Security fixes are applied to the latest Windows 10 desktop snapshot line on `fe
 
 | Version | Supported |
 | --- | --- |
-| `0.11.7-win10` (`feat/win10-kmp-desktop`) | Yes |
-| `< 0.11.7` | No |
+| `0.11.8-win10` (`feat/win10-kmp-desktop`) | Yes |
+| `< 0.11.8` | No |
 
 ## Scope & Local Security Model
 

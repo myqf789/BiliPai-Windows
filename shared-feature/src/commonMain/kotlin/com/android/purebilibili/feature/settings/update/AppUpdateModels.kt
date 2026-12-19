@@ -11,6 +11,11 @@ data class AppUpdateAsset(
         get() = name.endsWith(".apk", ignoreCase = true) ||
             contentType.equals("application/vnd.android.package-archive", ignoreCase = true)
 
+    val isWindowsDesktopPackage: Boolean
+        get() = name.endsWith(".msi", ignoreCase = true) ||
+            (name.endsWith(".zip", ignoreCase = true) && !name.startsWith("Source code", ignoreCase = true)) ||
+            name.endsWith(".exe", ignoreCase = true)
+
     val isBuildMetadata: Boolean
         get() = name.equals("build-metadata.json", ignoreCase = true) ||
             name.endsWith("-build-metadata.json", ignoreCase = true)

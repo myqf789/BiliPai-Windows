@@ -1,8 +1,28 @@
 package com.android.purebilibili.feature.settings
 
+import com.android.purebilibili.core.bridge.CoreFeatureRuntime
+
 fun selectPreferredAppUpdateAsset(
-    assets: List<AppUpdateAsset>
+    assets: List<AppUpdateAsset>,
+    desktopRuntime: Boolean = CoreFeatureRuntime.isDesktopRuntime,
 ): AppUpdateAsset? {
+    if (desktopRuntime) {
+        return assets
+            .asSequence()
+            .filter { it.isWindowsDesktopPackage }
+            .sortedWith(
+                compareBy<AppUpdateAsset> { asset ->
+                    val lowercaseName = asset.name.lowercase()
+                    when {
+                        lowercaseName.endsWith(".msi") -> 0
+                        "portable" in lowercaseName && lowercaseName.endsWith(".zip") -> 1
+                        lowercaseName.endsWith(".exe") -> 2
+                        else -> 3
+                    }
+                }.thenByDescending { it.sizeBytes }
+            )
+            .firstOrNull()
+    }
     return assets
         .asSequence()
         .filter { it.isApk }

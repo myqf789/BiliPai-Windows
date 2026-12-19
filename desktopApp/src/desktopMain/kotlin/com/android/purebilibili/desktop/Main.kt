@@ -10,6 +10,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
@@ -51,7 +53,7 @@ import com.android.purebilibili.core.ui.blur.ProvideUnifiedBlurIntensity
 import com.android.purebilibili.core.ui.blur.rememberRecoverableHazeState
 import com.android.purebilibili.core.ui.common.ProvideAppTextSelectionHost
 import com.android.purebilibili.core.ui.motion.rememberSystemReduceMotion
-import com.android.purebilibili.core.ui.wallpaper.HomeWallpaperSelection
+import com.android.purebilibili.core.store.home.HomeWallpaperSelection
 import com.android.purebilibili.core.ui.wallpaper.LocalGlobalWallpaperUri
 import com.android.purebilibili.core.ui.wallpaper.LocalHomeWallpaperSelection
 import com.android.purebilibili.desktop.player.DesktopPlayerSessionController
@@ -79,6 +81,7 @@ import com.android.purebilibili.plugin.sdk.DesktopPluginPlatformContext
 import com.android.purebilibili.plugin.sdk.PluginPlatformContext
 import java.awt.Dimension
 import java.awt.Frame
+import javax.imageio.ImageIO
 import kotlin.math.roundToInt
 import kotlin.system.exitProcess
 
@@ -224,6 +227,15 @@ fun main(args: Array<String>) {
         }
 
         val uiState by controller.uiState.collectAsState()
+        val appWindowIconPainter = remember {
+            runCatching {
+                DesktopRuntimeBootstrap::class.java.classLoader
+                    ?.getResourceAsStream("bilipai-icon.png")
+                    ?.use(ImageIO::read)
+                    ?.toComposeImageBitmap()
+                    ?.let(::BitmapPainter)
+            }.getOrNull()
+        }
         LaunchedEffect(uiState.isFullscreen) {
             windowState.placement = if (uiState.isFullscreen) {
                 WindowPlacement.Fullscreen
@@ -241,6 +253,7 @@ fun main(args: Array<String>) {
                 visible = mainWindowVisible,
                 state = windowState,
                 title = "BiliPai",
+                icon = appWindowIconPainter,
                 undecorated = true,
                 resizable = true,
             ) {

@@ -355,6 +355,7 @@ internal fun DesktopFeatureRouteHost(
             DesktopNonPlayerRouteContent(
                 currentKey = routeKey,
                 controller = controller,
+                layoutSpec = layoutSpec,
                 onNavigate = onNavigate,
                 onReplaceTop = onReplaceTop,
                 onBack = onBack,
@@ -367,6 +368,7 @@ internal fun DesktopFeatureRouteHost(
 private fun DesktopNonPlayerRouteContent(
     currentKey: BiliPaiNavKey,
     controller: DesktopPlayerSessionController,
+    layoutSpec: DesktopAdaptiveLayoutSpec,
     onNavigate: (BiliPaiNavKey) -> Unit,
     onReplaceTop: (BiliPaiNavKey) -> Unit,
     onBack: () -> Unit,

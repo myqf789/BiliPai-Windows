@@ -105,6 +105,7 @@ report.md
 !llms.txt
 !README.md
 !README_EN.md
+!MIGRATION_MATRIX.md
 !CONTRIBUTING.md
 !SECURITY.md
 !CODE_OF_CONDUCT.md
@@ -208,3 +209,4 @@ docs-site/.vitepress/dist/
 
 # Win10 native runtime binaries (kept locally / fetched via checksum manifest)
 desktopApp/native/win-x64/*.dll
+/gradlew-win10.bat

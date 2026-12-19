@@ -1,5 +1,6 @@
 package com.android.purebilibili.feature.settings
 
+import com.android.purebilibili.core.bridge.CoreFeatureRuntime
 import com.android.purebilibili.core.network.policy.GithubMirrorSettings
 import com.android.purebilibili.core.network.policy.GithubMirrorSource
 import com.android.purebilibili.core.network.policy.normalizeGithubMirrorPrefix
@@ -16,7 +17,9 @@ fun resolveAppUpdateMirrorUrl(
     customPrefix: String,
     assetUrl: String,
 ): String? {
-    if (!assetUrl.startsWith("https://github.com/jay3-yy/BiliPai/releases/download/")) return null
+    val activePrefix = "https://github.com/${CoreFeatureRuntime.githubRepoSlug}/releases/download/"
+    val upstreamPrefix = "https://github.com/jay3-yy/BiliPai/releases/download/"
+    if (!assetUrl.startsWith(activePrefix) && !assetUrl.startsWith(upstreamPrefix)) return null
     val prefix = resolveGithubMirrorPrefix(source, customPrefix) ?: return null
     return prefix + assetUrl
 }
